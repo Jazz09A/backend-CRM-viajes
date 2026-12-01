@@ -57,7 +57,7 @@ interface ColumnaCocina {
 
 interface BloqueConteo {
   titulo: string;
-  filas: { opcion: string; cantidad: number }[];
+  filas: { opcion: string; cantidad: number; pasajeros: string }[];
   total: number;
 }
 
@@ -710,10 +710,15 @@ export class ExportacionesService {
       ordenClaves.push(clave);
     }
 
-    const conteos = new Map<string, Map<string, number>>();
-    const sumar = (clave: string, opcion: string) => {
-      const mapa = conteos.get(clave) ?? new Map<string, number>();
-      mapa.set(opcion, (mapa.get(opcion) ?? 0) + 1);
+    // opción → cantidad y quiénes la eligieron (para que cocina sepa a quién
+    // pedirle cada comida).
+    const conteos = new Map<string, Map<string, { cantidad: number; quienes: string[] }>>();
+    const sumar = (clave: string, opcion: string, quien: string) => {
+      const mapa = conteos.get(clave) ?? new Map<string, { cantidad: number; quienes: string[] }>();
+      const entrada = mapa.get(opcion) ?? { cantidad: 0, quienes: [] };
+      entrada.cantidad += 1;
+      if (!entrada.quienes.includes(quien)) entrada.quienes.push(quien);
+      mapa.set(opcion, entrada);
       conteos.set(clave, mapa);
     };
 
@@ -739,6 +744,9 @@ export class ExportacionesService {
       const campos = comidaPorVersion.get(String(row.form_version_id ?? '')) ?? [];
 
       // clave de bloque → etiquetas elegidas por el pasajero.
+      const codigo = String(row.codigo ?? '');
+      const nombre = String(row.nombre ?? '');
+      const quien = codigo ? `${nombre} (${codigo})` : nombre;
       const porClave = new Map<string, string[]>();
       for (const campo of campos) {
         const clave = claveDe(campo);
@@ -747,7 +755,7 @@ export class ExportacionesService {
         );
         if (etiquetas.length === 0) continue;
         porClave.set(clave, [...(porClave.get(clave) ?? []), ...etiquetas]);
-        for (const etiqueta of etiquetas) sumar(clave, etiqueta);
+        for (const etiqueta of etiquetas) sumar(clave, etiqueta, quien);
       }
 
       const celda = (clave: string) => {
@@ -756,7 +764,6 @@ export class ExportacionesService {
       };
 
       const alergias = respuestas['detalle_alergias'];
-      const codigo = String(row.codigo ?? '');
       const fila: Record<string, unknown> = {
         reserva: codigo,
         titular: titulares.get(codigo) ?? '',
@@ -775,7 +782,11 @@ export class ExportacionesService {
 
     const bloques: BloqueConteo[] = ordenClaves.map((clave) => {
       const filasConteo = [...(conteos.get(clave)?.entries() ?? [])]
-        .map(([opcion, cantidad]) => ({ opcion, cantidad }))
+        .map(([opcion, entrada]) => ({
+          opcion,
+          cantidad: entrada.cantidad,
+          pasajeros: entrada.quienes.join(', '),
+        }))
         .sort((a, b) => b.cantidad - a.cantidad || a.opcion.localeCompare(b.opcion, 'es'));
       return {
         titulo: tituloBloque.get(clave) ?? clave,
@@ -797,8 +808,10 @@ export class ExportacionesService {
 
   private hojaResumenCocina(wb: Workbook, datos: DatosCocina) {
     const ws: Worksheet = wb.addWorksheet('Resumen');
-    ws.getColumn(1).width = 36;
-    ws.getColumn(2).width = 12;
+    const TOTAL_COLUMNAS = 3;
+    ws.getColumn(1).width = 30;
+    ws.getColumn(2).width = 10;
+    ws.getColumn(3).width = 70;
 
     const bordeSuave = { style: 'thin' as const, color: { argb: BORDE_SUAVE } };
     const estiloTitulo = {
@@ -821,24 +834,25 @@ export class ExportacionesService {
       border: { top: bordeSuave },
     };
 
-    const filaTitulo = ws.addRow([datos.titulo, '']);
-    ws.mergeCells(`A${filaTitulo.number}:B${filaTitulo.number}`);
+    const filaTitulo = ws.addRow([datos.titulo, '', '']);
+    ws.mergeCells(`A${filaTitulo.number}:C${filaTitulo.number}`);
     filaTitulo.height = 24;
     ws.getCell('A1').style = estiloTitulo;
 
     for (const bloque of datos.bloques) {
-      const filaSeccion = ws.addRow([bloque.titulo.toUpperCase(), '']);
-      ws.mergeCells(`A${filaSeccion.number}:B${filaSeccion.number}`);
-      for (let c = 1; c <= 2; c++) filaSeccion.getCell(c).style = estiloSeccion;
+      const filaSeccion = ws.addRow([bloque.titulo.toUpperCase(), '', '']);
+      ws.mergeCells(`A${filaSeccion.number}:C${filaSeccion.number}`);
+      for (let c = 1; c <= TOTAL_COLUMNAS; c++) filaSeccion.getCell(c).style = estiloSeccion;
 
-      const filaEncabezado = ws.addRow(['Opción', 'Cantidad']);
-      for (let c = 1; c <= 2; c++) filaEncabezado.getCell(c).style = estiloEncabezado;
+      const filaEncabezado = ws.addRow(['Opción', 'Cantidad', 'Pasajeros']);
+      for (let c = 1; c <= TOTAL_COLUMNAS; c++) filaEncabezado.getCell(c).style = estiloEncabezado;
 
       bloque.filas.forEach((fila, indice) => {
-        const row = ws.addRow([fila.opcion, fila.cantidad]);
+        const row = ws.addRow([fila.opcion, fila.cantidad, fila.pasajeros]);
         row.getCell(2).alignment = { horizontal: 'right' };
+        row.getCell(3).alignment = { wrapText: true, vertical: 'top' };
         if (indice % 2 === 1) {
-          for (let c = 1; c <= 2; c++) {
+          for (let c = 1; c <= TOTAL_COLUMNAS; c++) {
             row.getCell(c).fill = {
               type: 'pattern',
               pattern: 'solid',
@@ -848,14 +862,14 @@ export class ExportacionesService {
         }
       });
 
-      const filaTotal = ws.addRow(['Total', bloque.total]);
+      const filaTotal = ws.addRow(['Total', bloque.total, '']);
       filaTotal.getCell(2).alignment = { horizontal: 'right' };
-      for (let c = 1; c <= 2; c++) filaTotal.getCell(c).style = estiloTotal;
+      for (let c = 1; c <= TOTAL_COLUMNAS; c++) filaTotal.getCell(c).style = estiloTotal;
     }
 
     ws.autoFilter = {
       from: { row: 3, column: 1 },
-      to: { row: ws.rowCount, column: 2 },
+      to: { row: ws.rowCount, column: TOTAL_COLUMNAS },
     };
     ws.views = [{ state: 'frozen', ySplit: 1 }];
     ws.pageSetup = { orientation: 'landscape', fitToPage: true, fitToWidth: 1 };
