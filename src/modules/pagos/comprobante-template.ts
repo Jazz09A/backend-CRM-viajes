@@ -18,6 +18,10 @@ export interface ComprobanteData {
     ubicacion: string;
     rif: string;
   };
+  /** Data URL del logo de la empresa ('' si no está configurado). */
+  logoDataUrl: string;
+  /** Data URL de la firma de la empresa ('' si no está configurada). */
+  firmaEmpresaDataUrl: string;
   /** Código legible del recibo (p. ej. `REC-VJ-2026-00012-02`). */
   numero: string;
   /** `true` cuando el pago lo reportó el cliente y aún no está aprobado. */
@@ -101,7 +105,9 @@ export function generarHtmlComprobante(datos: ComprobanteData): string {
     padding-bottom: 14px;
     margin-bottom: 18px;
   }
-  .marca { display: flex; flex-direction: column; gap: 2px; }
+  .marca { display: flex; align-items: center; gap: 12px; }
+  .marca .logo { height: 48px; width: auto; display: block; }
+  .marca-texto { display: flex; flex-direction: column; gap: 2px; }
   .marca-nombre { font-size: 22px; font-weight: 800; color: #1e3a8a; letter-spacing: -0.02em; }
   .marca-datos { font-size: 10px; color: #6b7280; line-height: 1.5; }
   .documento { text-align: right; }
@@ -172,6 +178,29 @@ export function generarHtmlComprobante(datos: ComprobanteData): string {
     color: #374151;
     line-height: 1.5;
   }
+  .firma {
+    margin-top: 22px;
+    display: flex;
+    justify-content: flex-end;
+  }
+  .firma-bloque { width: 240px; text-align: center; }
+  .firma-caja {
+    height: 62px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+  }
+  .firma-caja img { max-height: 60px; max-width: 220px; object-fit: contain; }
+  .firma-linea { border-top: 1px solid #9ca3af; margin-top: 4px; }
+  .firma-rol {
+    margin-top: 5px;
+    font-size: 9px;
+    color: #6b7280;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+  .firma-nombre { font-size: 11px; font-weight: 700; color: #1f2937; margin-top: 2px; }
+  .firma-fecha { font-size: 9px; color: #9ca3af; margin-top: 2px; }
   .pie {
     margin-top: 26px;
     padding-top: 10px;
@@ -187,11 +216,14 @@ export function generarHtmlComprobante(datos: ComprobanteData): string {
   <div class="hoja">
     <header class="cabecera">
       <div class="marca">
-        <span class="marca-nombre">${escapar(datos.agencia.nombre)}</span>
-        <span class="marca-datos">
-          ${escapar(datos.agencia.ubicacion)}<br />
-          ${escapar(datos.agencia.telefono)} · RIF ${escapar(datos.agencia.rif)}
-        </span>
+        ${datos.logoDataUrl ? `<img class="logo" src="${datos.logoDataUrl}" alt="${escapar(datos.agencia.nombre)}" />` : ''}
+        <div class="marca-texto">
+          <span class="marca-nombre">${escapar(datos.agencia.nombre)}</span>
+          <span class="marca-datos">
+            ${escapar(datos.agencia.ubicacion)}<br />
+            ${escapar(datos.agencia.telefono)} · RIF ${escapar(datos.agencia.rif)}
+          </span>
+        </div>
       </div>
       <div class="documento">
         <div class="documento-titulo">Comprobante de pago</div>
@@ -248,6 +280,18 @@ export function generarHtmlComprobante(datos: ComprobanteData): string {
         </div>
       </div>
       <div class="aviso">${escapar(MENSAJE_ESTADO[datos.estado])}</div>
+    </section>
+
+    <section class="firma">
+      <div class="firma-bloque">
+        <div class="firma-caja">
+          ${datos.firmaEmpresaDataUrl ? `<img src="${datos.firmaEmpresaDataUrl}" alt="Firma de la empresa" />` : ''}
+        </div>
+        <div class="firma-linea"></div>
+        <div class="firma-rol">Por la empresa</div>
+        <div class="firma-nombre">${escapar(datos.agencia.nombre)}</div>
+        <div class="firma-fecha">Emitido: ${escapar(datos.emitidoEn)}</div>
+      </div>
     </section>
 
     <footer class="pie">

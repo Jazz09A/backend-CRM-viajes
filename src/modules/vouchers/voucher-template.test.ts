@@ -14,7 +14,6 @@ const datos = (parcial: Partial<VoucherTemplateData> = {}): VoucherTemplateData 
     { nombre: 'Ana Pérez', nota: '', documento: 'V-12345678', selecciones: [] },
   ],
   totalUsd: '100.00',
-  pagos: [],
   verifToken: 'tok',
   qrDataUrl: 'data:image/png;base64,x',
   terminosVersion: '3',
@@ -38,8 +37,8 @@ describe('generarHtmlVoucher', () => {
     assert.match(html, /data:image/);
   });
 
-  it('sin pasajeros ni pagos no rompe: secciones vacías', () => {
-    const html = generarHtmlVoucher(datos({ pasajeros: [], pagos: [] }));
+  it('sin pasajeros no rompe: secciones vacías', () => {
+    const html = generarHtmlVoucher(datos({ pasajeros: [] }));
     assert.match(html, /Pasajeros \(0\)/);
     assert.doesNotMatch(html, /class="pasajero"/);
     assert.match(html, /Total: \$100\.00 USD/);
@@ -103,19 +102,12 @@ describe('generarHtmlVoucher', () => {
     assert.match(html, /Salida: Farmatodo Trocha/);
   });
 
-  it('pagos listan método, monto y estado con su clase CSS', () => {
-    const html = generarHtmlVoucher(
-      datos({
-        pagos: [
-          { metodo: 'Pago móvil', monto: '50.00', estado: 'aprobado' },
-          { metodo: 'Efectivo', monto: '50.00', estado: 'pendiente' },
-        ],
-      }),
-    );
-    assert.match(html, /Pago móvil/);
-    assert.match(html, /\$50\.00 USD/);
-    assert.match(html, /estado-aprobado/);
-    assert.match(html, /estado-pendiente/);
+  it('muestra sólo el total de la reserva, sin desglose de abonos', () => {
+    const html = generarHtmlVoucher(datos({ totalUsd: '250.00' }));
+    assert.match(html, /Total: \$250\.00 USD/);
+    // Los abonos se documentan en su propio comprobante de pago.
+    assert.doesNotMatch(html, /class="pago"/);
+    assert.doesNotMatch(html, /estado-aprobado|estado-pendiente/);
   });
 
   it('bloque de firmas: empresa con imagen, cliente con datos y fallback', () => {
