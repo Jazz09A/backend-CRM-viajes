@@ -5,6 +5,7 @@ import { PasajeroDocumentoImagen1794026342823 } from './1794026342823-PasajeroDo
 import { PagoNaceAprobado1794026342824 } from './1794026342824-PagoNaceAprobado';
 import { EdadesInfanteGratis1794026342825 } from './1794026342825-EdadesInfanteGratis';
 import { TourDocumento1794026342826 } from './1794026342826-TourDocumento';
+import { PagoRecibo1794026342827 } from './1794026342827-PagoRecibo';
 
 /**
  * Migraciones versionadas (spec: producción usa migraciones, no synchronize).
@@ -21,4 +22,5 @@ export const MIGRATIONS = [
   PagoNaceAprobado1794026342824,
   EdadesInfanteGratis1794026342825,
   TourDocumento1794026342826,
+  PagoRecibo1794026342827,
 ];

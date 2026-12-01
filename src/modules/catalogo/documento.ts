@@ -163,8 +163,8 @@ export function campoSaborDesayuno(): Record<string, unknown> {
   return {
     id: 'sabor_desayuno',
     label: '¿Qué sabor de empanada deseas?',
-    ayuda: 'El desayuno incluye empanadas: elige uno o dos sabores para cada pasajero.',
-    tipo: 'multiselect',
+    ayuda: 'El desayuno incluye empanadas: elige un sabor para cada pasajero.',
+    tipo: 'select',
     alcance: 'por_pasajero',
     obligatorio: true,
     aplica_a: ['Adulto', 'Tercera Edad', 'Niño'],

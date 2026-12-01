@@ -201,7 +201,7 @@ describe('Documento de tour (el catálogo como contrato)', () => {
     // Y desayuno con empanadas → selección obligatoria del relleno.
     const desayuno = campos.find((c) => c.id === 'sabor_desayuno');
     assert.ok(desayuno);
-    assert.equal(desayuno.tipo, 'multiselect');
+    assert.equal(desayuno.tipo, 'select');
     assert.equal(desayuno.alcance, 'por_pasajero');
     assert.equal(desayuno.obligatorio, true);
     assert.deepEqual(

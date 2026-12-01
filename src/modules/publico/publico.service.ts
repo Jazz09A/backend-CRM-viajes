@@ -34,6 +34,7 @@ import { ReservaStateMachine } from '../reservas/reserva-state-machine';
 import { ConfiguracionService } from '../configuracion/configuracion.service';
 import { CuposService } from '../cupos/cupos.service';
 import { PagosService } from '../pagos/pagos.service';
+import { ComprobanteService } from '../pagos/comprobante.service';
 import { ArchivosService } from '../archivos/archivos.service';
 import { VouchersService } from '../vouchers/vouchers.service';
 import {
@@ -134,6 +135,7 @@ export class PublicoService {
     private readonly pagosService: PagosService,
     private readonly archivosService: ArchivosService,
     private readonly vouchersService: VouchersService,
+    private readonly comprobanteService: ComprobanteService,
   ) {}
 
   // -------------------------------------------------------------------------
@@ -1604,6 +1606,12 @@ export class PublicoService {
     // de la reserva ni congelar el hold. La agencia confirma la reserva cuando
     // le corresponde y registra el pago definitivo desde el panel.
     await this.pagosService.recalcularEstadoPago(reserva.id);
+    // Comprobante de acuse (mejor esfuerzo: si falla, se regenera al descargar).
+    try {
+      await this.comprobanteService.generarEnSegundoPlano(guardado.id);
+    } catch {
+      // El pago ya quedó reportado; el recibo se regenera al descargarlo.
+    }
     return { pago_id: guardado.id };
   }
 
@@ -1612,7 +1620,15 @@ export class PublicoService {
     const ctx = await this.cargarContexto(reserva.id);
     const metodos = await this.metodos.find();
     const clavePorId = new Map(metodos.map((m) => [m.id, m.clave]));
-    return ctx.pagos.map((p) => pagoPublico(p, clavePorId.get(p.metodo_id) ?? 'otro'));
+    return Promise.all(
+      ctx.pagos.map(async (p) => {
+        const base = pagoPublico(p, clavePorId.get(p.metodo_id) ?? 'otro');
+        if (!p.recibo_archivo_id) return base;
+        // Sólo se promete el recibo si el PDF sigue disponible en el storage.
+        const existe = await this.archivosService.existe(p.recibo_archivo_id);
+        return existe ? { ...base, recibo_url: await this.archivosService.obtenerUrlFirmada(p.recibo_archivo_id) } : base;
+      }),
+    );
   }
 
   async solicitarCorreccionPublica(token: string, pagoId: string, body: { referencia?: string; monto?: string; comprobante?: Record<string, unknown> }) {

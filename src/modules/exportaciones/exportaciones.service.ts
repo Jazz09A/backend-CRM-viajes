@@ -217,6 +217,7 @@ export class ExportacionesService {
         break;
       case 'cocina':
         await this.hojaCocina(wb, filtros);
+        await this.hojaDesayunos(wb, filtros);
         break;
       default:
         throw ApiError.validacion(`Tipo de exportación no soportado: ${tipo}`);
@@ -581,6 +582,91 @@ export class ExportacionesService {
       for (const [opcion, cantidad] of ordenadas) {
         ws.addRow({ opcion, cantidad });
       }
+    }
+  }
+
+  /**
+   * Detalle de desayunos: una fila por pasajero con su sabor de empanada.
+   *
+   * La hoja `Cocina` resume los conteos; esta hoja permite armar la lista de
+   * cocina con nombre y apellido. El sabor se guarda como `valor` de la
+   * opción y se traduce a su etiqueta con la definición del formulario de la
+   * reserva. Los formularios viejos guardaban un array (multiselect): se unen
+   * los sabores con ", ".
+   */
+  private async hojaDesayunos(wb: Workbook, filtros: Record<string, unknown>) {
+    const fechaTourId = filtros.fecha_tour_id as string;
+    if (!fechaTourId) throw ApiError.validacion('fecha_tour_id es requerido');
+
+    const d = this.ds.options.type as string;
+    const rows = await this.ds.query(
+      `SELECT p.nombre, p.categoria, p.respuestas, p.es_titular,
+              r.codigo, r.form_version_id
+       FROM pasajero p
+       JOIN reserva r ON r.id = p.reserva_id
+       WHERE r.fecha_tour_id = ${ph(d, 0)} AND r.estado != 'cancelada'
+       ORDER BY r.codigo, p.orden`,
+      [fechaTourId],
+    );
+
+    // Etiqueta legible de cada opción, por versión del formulario.
+    const versiones = await this.ds.query(
+      `SELECT v.id, v.definicion
+       FROM tour_form_version v
+       JOIN fecha_tour f ON f.tour_id = v.tour_id
+       WHERE f.id = ${ph(d, 0)}`,
+      [fechaTourId],
+    );
+    const etiquetasPorVersion = new Map<string, Map<string, string>>();
+    for (const version of versiones) {
+      const definicion =
+        typeof version.definicion === 'string' ? JSON.parse(version.definicion) : version.definicion;
+      const campos = Array.isArray(definicion?.campos) ? definicion.campos : [];
+      const etiquetas = new Map<string, string>();
+      for (const campo of campos) {
+        if (!/sabor|desayuno|empanada/i.test(String(campo?.id ?? ''))) continue;
+        for (const opcion of Array.isArray(campo?.opciones) ? campo.opciones : []) {
+          if (typeof opcion?.valor === 'string') etiquetas.set(opcion.valor, String(opcion.label ?? opcion.valor));
+        }
+      }
+      etiquetasPorVersion.set(String(version.id), etiquetas);
+    }
+
+    const titulares = new Map<string, string>();
+    for (const row of rows) {
+      if (row.es_titular) titulares.set(String(row.codigo ?? ''), String(row.nombre ?? ''));
+    }
+
+    const ws = wb.addWorksheet('Desayunos');
+    ws.columns = [
+      { header: 'Reserva', key: 'reserva', width: 15 },
+      { header: 'Titular', key: 'titular', width: 30 },
+      { header: 'Pasajero', key: 'pasajero', width: 30 },
+      { header: 'Categoría', key: 'categoria', width: 15 },
+      { header: 'Sabor de empanada', key: 'sabor', width: 30 },
+    ];
+
+    for (const row of rows) {
+      const respuestas =
+        typeof row.respuestas === 'string' ? JSON.parse(row.respuestas) : row.respuestas;
+      const sabores: string[] = [];
+      for (const [clave, valor] of Object.entries(respuestas ?? {})) {
+        if (!/sabor|desayuno|empanada/i.test(clave)) continue;
+        const opciones = Array.isArray(valor) ? valor : [valor];
+        for (const opcion of opciones) {
+          if (typeof opcion === 'string' && opcion.trim()) sabores.push(opcion.trim());
+        }
+      }
+      if (sabores.length === 0) continue;
+
+      const etiquetas = etiquetasPorVersion.get(String(row.form_version_id ?? ''));
+      ws.addRow({
+        reserva: row.codigo ?? '',
+        titular: titulares.get(String(row.codigo ?? '')) ?? '',
+        pasajero: row.nombre ?? '',
+        categoria: row.categoria ?? '',
+        sabor: sabores.map((sabor) => etiquetas?.get(sabor) ?? sabor).join(', '),
+      });
     }
   }
 
