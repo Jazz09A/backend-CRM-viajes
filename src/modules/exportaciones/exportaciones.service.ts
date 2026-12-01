@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { ConfigService } from '@nestjs/config';
 import { DataSource, Repository } from 'typeorm';
-import { Workbook } from 'exceljs';
+import { Workbook, Worksheet } from 'exceljs';
 import { AppConfig } from '../../config/configuration';
 import {
   Archivo,
@@ -18,6 +18,7 @@ import { afectados, ph } from '../../common/sql.util';
 import { ArchivosService } from '../archivos/archivos.service';
 import { UsuarioActual } from '../../common/decorators/current-user.decorator';
 import { Rol } from '../../common/decorators/roles.decorator';
+import { esCampoComida, horaLegible, type CampoDef } from '../reservas/domain';
 
 const PERMISOS_POR_TIPO: Record<TipoExportacion, Rol[]> = {
   reservas: ['superadmin', 'administrador', 'operador', 'validador'],
@@ -27,6 +28,51 @@ const PERMISOS_POR_TIPO: Record<TipoExportacion, Rol[]> = {
   pagos: ['superadmin', 'administrador', 'validador'],
   manifest: ['superadmin', 'administrador', 'operador', 'guia'],
   cocina: ['superadmin', 'administrador', 'operador', 'guia'],
+};
+
+const SIN_SELECCION = 'Sin selección';
+
+const RELLENO_TITULO = 'FF1F4E79';
+const RELLENO_SECCION = 'FF0F6E6B';
+const RELLENO_CEBRA = 'FFF4F7FB';
+const RELLENO_TOTAL = 'FFE8EEF5';
+const TINTA_BLANCA = 'FFFFFFFF';
+const BORDE_SUAVE = 'FFD0D7DE';
+
+type RolComida = 'desayuno' | 'almuerzo' | 'menu_infantil' | 'extra';
+
+interface CampoComidaExport {
+  id: string;
+  label: string;
+  rol: RolComida;
+  etiquetas: Map<string, string>;
+}
+
+interface ColumnaCocina {
+  header: string;
+  key: string;
+  width: number;
+  wrap?: boolean;
+}
+
+interface BloqueConteo {
+  titulo: string;
+  filas: { opcion: string; cantidad: number }[];
+  total: number;
+}
+
+interface DatosCocina {
+  titulo: string;
+  columnas: ColumnaCocina[];
+  filas: Record<string, unknown>[];
+  bloques: BloqueConteo[];
+}
+
+const CATEGORIAS_LEGIBLES: Record<string, string> = {
+  adulto: 'Adulto',
+  nino: 'Niño',
+  tercera_edad: 'Tercera edad',
+  infante: 'Infante',
 };
 
 const NOMBRES_ARCHIVO: Record<TipoExportacion, string> = {
@@ -216,8 +262,7 @@ export class ExportacionesService {
         await this.hojaManifest(wb, filtros);
         break;
       case 'cocina':
-        await this.hojaCocina(wb, filtros);
-        await this.hojaDesayunos(wb, filtros);
+        await this.hojasCocina(wb, filtros);
         break;
       default:
         throw ApiError.validacion(`Tipo de exportación no soportado: ${tipo}`);
@@ -352,25 +397,27 @@ export class ExportacionesService {
     );
   }
 
+  /** Respuestas persistidas: objeto o JSON string según el driver. */
+  private comoObjeto(valor: unknown): Record<string, unknown> {
+    if (valor && typeof valor === 'object') return valor as Record<string, unknown>;
+    if (typeof valor === 'string' && valor) {
+      try {
+        const obj = JSON.parse(valor);
+        return obj && typeof obj === 'object' ? (obj as Record<string, unknown>) : {};
+      } catch {
+        return {};
+      }
+    }
+    return {};
+  }
+
   /**
    * Punto de salida de un pasajero: el suyo si lo definió (salidas
    * personalizadas por miembro), si no el global de la reserva.
    */
   private puntoDeRespuestas(row: Record<string, unknown>, puntos: Map<string, string>): string {
-    const parse = (valor: unknown): Record<string, unknown> | null => {
-      if (valor && typeof valor === 'object') return valor as Record<string, unknown>;
-      if (typeof valor === 'string' && valor) {
-        try {
-          const obj = JSON.parse(valor);
-          return obj && typeof obj === 'object' ? (obj as Record<string, unknown>) : null;
-        } catch {
-          return null;
-        }
-      }
-      return null;
-    };
-    const propias = parse(row.respuestas) ?? {};
-    const globales = parse(row.respuestas_globales) ?? {};
+    const propias = this.comoObjeto(row.respuestas);
+    const globales = this.comoObjeto(row.respuestas_globales);
     const clave = [propias['punto_abordaje'], globales['punto_abordaje']].find((v) => typeof v === 'string' && v);
     if (!clave) return '';
     const claveStr = String(clave);
@@ -524,84 +571,30 @@ export class ExportacionesService {
     }
   }
 
-  private async hojaCocina(wb: Workbook, filtros: Record<string, unknown>) {
+  /**
+   * Libro de cocina de una salida: hoja **Resumen** con el conteo por
+   * opción y hoja **Detalle** con una fila por pasajero (comidas, punto de
+   * salida, teléfono y alergias). El detalle incluye a todos los pasajeros
+   * de reservas no canceladas —quien no eligió queda como «Sin selección»—
+   * para que cocina vea la salida completa.
+   */
+  private async hojasCocina(wb: Workbook, filtros: Record<string, unknown>) {
     const fechaTourId = filtros.fecha_tour_id as string;
     if (!fechaTourId) throw ApiError.validacion('fecha_tour_id es requerido');
 
-    const ws = wb.addWorksheet('Cocina');
-    ws.columns = [
-      { header: 'Opción', key: 'opcion', width: 30 },
-      { header: 'Cantidad', key: 'cantidad', width: 12 },
-    ];
-
-    // Conteo de selecciones de almuerzo (campo 'almuerzo' del formulario).
-    // Se agrega en memoria para mantener portabilidad sqlite/postgres.
     const d = this.ds.options.type as string;
-    const rows = await this.ds.query(
-      `SELECT p.respuestas
-       FROM pasajero p
-       JOIN reserva r ON r.id = p.reserva_id
-       WHERE r.fecha_tour_id = ${ph(d, 0)} AND r.estado != 'cancelada'`,
+    const [salida] = await this.ds.query(
+      `SELECT t.nombre AS tour, ft.fecha_salida, ft.hora_salida
+       FROM fecha_tour ft
+       JOIN tour t ON t.id = ft.tour_id
+       WHERE ft.id = ${ph(d, 0)}`,
       [fechaTourId],
     );
+    if (!salida) throw ApiError.noEncontrado('Salida');
 
-    const conteoAlmuerzo = new Map<string, number>();
-    const conteoDesayuno = new Map<string, number>();
-
-    for (const row of rows) {
-      const respuestas = typeof row.respuestas === 'string' ? JSON.parse(row.respuestas) : row.respuestas;
-      const almuerzo = respuestas?.almuerzo;
-      if (almuerzo) conteoAlmuerzo.set(almuerzo, (conteoAlmuerzo.get(almuerzo) ?? 0) + 1);
-
-      // Sabores de desayuno (empanadas). El id del campo se autogenera con un
-      // sufijo cuando se agrega desde la biblioteca, así que se detecta por
-      // nombre y no por id exacto.
-      for (const [clave, valor] of Object.entries(respuestas ?? {})) {
-        if (!/sabor|desayuno/i.test(clave)) continue;
-        const opciones = Array.isArray(valor) ? valor : [valor];
-        for (const opt of opciones) {
-          if (typeof opt !== 'string' || !opt) continue;
-          conteoDesayuno.set(opt, (conteoDesayuno.get(opt) ?? 0) + 1);
-        }
-      }
-    }
-
-    // Sección Almuerzo
-    if (conteoAlmuerzo.size > 0) {
-      ws.addRow({ opcion: '--- ALMUERZOS ---', cantidad: '' });
-      const ordenadas = [...conteoAlmuerzo.entries()].sort((a, b) => b[1] - a[1]);
-      for (const [opcion, cantidad] of ordenadas) {
-        ws.addRow({ opcion, cantidad });
-      }
-    }
-
-    // Sección Desayunos
-    if (conteoDesayuno.size > 0) {
-      ws.addRow({ opcion: '--- DESAYUNOS (EMPANADAS) ---', cantidad: '' });
-      const ordenadas = [...conteoDesayuno.entries()].sort((a, b) => b[1] - a[1]);
-      for (const [opcion, cantidad] of ordenadas) {
-        ws.addRow({ opcion, cantidad });
-      }
-    }
-  }
-
-  /**
-   * Detalle de desayunos: una fila por pasajero con su sabor de empanada.
-   *
-   * La hoja `Cocina` resume los conteos; esta hoja permite armar la lista de
-   * cocina con nombre y apellido. El sabor se guarda como `valor` de la
-   * opción y se traduce a su etiqueta con la definición del formulario de la
-   * reserva. Los formularios viejos guardaban un array (multiselect): se unen
-   * los sabores con ", ".
-   */
-  private async hojaDesayunos(wb: Workbook, filtros: Record<string, unknown>) {
-    const fechaTourId = filtros.fecha_tour_id as string;
-    if (!fechaTourId) throw ApiError.validacion('fecha_tour_id es requerido');
-
-    const d = this.ds.options.type as string;
     const rows = await this.ds.query(
-      `SELECT p.nombre, p.categoria, p.respuestas, p.es_titular,
-              r.codigo, r.form_version_id
+      `SELECT p.nombre, p.categoria, p.telefono, p.respuestas, p.es_titular,
+              r.codigo, r.form_version_id, r.respuestas_globales
        FROM pasajero p
        JOIN reserva r ON r.id = p.reserva_id
        WHERE r.fecha_tour_id = ${ph(d, 0)} AND r.estado != 'cancelada'
@@ -609,7 +602,8 @@ export class ExportacionesService {
       [fechaTourId],
     );
 
-    // Etiqueta legible de cada opción, por versión del formulario.
+    // Campos de comida por versión del formulario, con la etiqueta de cada
+    // opción para traducir los valores guardados.
     const versiones = await this.ds.query(
       `SELECT v.id, v.definicion
        FROM tour_form_version v
@@ -617,57 +611,303 @@ export class ExportacionesService {
        WHERE f.id = ${ph(d, 0)}`,
       [fechaTourId],
     );
-    const etiquetasPorVersion = new Map<string, Map<string, string>>();
+    const comidaPorVersion = new Map<string, CampoComidaExport[]>();
     for (const version of versiones) {
       const definicion =
         typeof version.definicion === 'string' ? JSON.parse(version.definicion) : version.definicion;
-      const campos = Array.isArray(definicion?.campos) ? definicion.campos : [];
-      const etiquetas = new Map<string, string>();
-      for (const campo of campos) {
-        if (!/sabor|desayuno|empanada/i.test(String(campo?.id ?? ''))) continue;
-        for (const opcion of Array.isArray(campo?.opciones) ? campo.opciones : []) {
-          if (typeof opcion?.valor === 'string') etiquetas.set(opcion.valor, String(opcion.label ?? opcion.valor));
-        }
-      }
-      etiquetasPorVersion.set(String(version.id), etiquetas);
+      comidaPorVersion.set(String(version.id), this.camposComida(definicion?.campos));
     }
 
+    const puntos = await this.mapaPuntos();
     const titulares = new Map<string, string>();
     for (const row of rows) {
       if (row.es_titular) titulares.set(String(row.codigo ?? ''), String(row.nombre ?? ''));
     }
 
-    const ws = wb.addWorksheet('Desayunos');
-    ws.columns = [
-      { header: 'Reserva', key: 'reserva', width: 15 },
-      { header: 'Titular', key: 'titular', width: 30 },
-      { header: 'Pasajero', key: 'pasajero', width: 30 },
-      { header: 'Categoría', key: 'categoria', width: 15 },
-      { header: 'Sabor de empanada', key: 'sabor', width: 30 },
-    ];
+    const datos = this.armarDatosCocina(salida, rows, comidaPorVersion, puntos, titulares);
+    this.hojaResumenCocina(wb, datos);
+    this.hojaDetalleCocina(wb, datos);
+  }
 
-    for (const row of rows) {
-      const respuestas =
-        typeof row.respuestas === 'string' ? JSON.parse(row.respuestas) : row.respuestas;
-      const sabores: string[] = [];
-      for (const [clave, valor] of Object.entries(respuestas ?? {})) {
-        if (!/sabor|desayuno|empanada/i.test(clave)) continue;
-        const opciones = Array.isArray(valor) ? valor : [valor];
-        for (const opcion of opciones) {
-          if (typeof opcion === 'string' && opcion.trim()) sabores.push(opcion.trim());
+  /**
+   * Campos de comida de una definición de formulario: los marcados con
+   * `grupo: 'comida'` (o los ids legados `almuerzo`/`menu_infantil`) más
+   * los que el id delata como desayuno (`sabor|desayuno|empanada`), para
+   * no perder formularios ya publicados.
+   */
+  private camposComida(definicionCampos: unknown): CampoComidaExport[] {
+    const campos = Array.isArray(definicionCampos) ? definicionCampos : [];
+    const resultado: CampoComidaExport[] = [];
+    for (const bruto of campos) {
+      const campo = bruto as CampoDef;
+      if (!campo || typeof campo.id !== 'string' || !campo.id) continue;
+      const esDesayuno = /sabor|desayuno|empanada/i.test(campo.id);
+      if (!esDesayuno && !esCampoComida(campo)) continue;
+      const etiquetas = new Map<string, string>();
+      for (const opcion of Array.isArray(campo.opciones) ? campo.opciones : []) {
+        if (typeof opcion?.valor === 'string') {
+          etiquetas.set(opcion.valor, String(opcion.label ?? opcion.valor));
         }
       }
-      if (sabores.length === 0) continue;
-
-      const etiquetas = etiquetasPorVersion.get(String(row.form_version_id ?? ''));
-      ws.addRow({
-        reserva: row.codigo ?? '',
-        titular: titulares.get(String(row.codigo ?? '')) ?? '',
-        pasajero: row.nombre ?? '',
-        categoria: row.categoria ?? '',
-        sabor: sabores.map((sabor) => etiquetas?.get(sabor) ?? sabor).join(', '),
-      });
+      const rol: RolComida = esDesayuno
+        ? 'desayuno'
+        : campo.id === 'almuerzo'
+          ? 'almuerzo'
+          : campo.id === 'menu_infantil'
+            ? 'menu_infantil'
+            : 'extra';
+      resultado.push({ id: campo.id, label: String(campo.label ?? campo.id), rol, etiquetas });
     }
+    return resultado;
+  }
+
+  /** Valores guardados de un campo de comida como lista de strings. */
+  private valoresComida(valor: unknown): string[] {
+    const lista = Array.isArray(valor) ? valor : [valor];
+    return lista
+      .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
+      .map((v) => v.trim());
+  }
+
+  /**
+   * Arma el modelo compartido por ambas hojas: columnas y filas del
+   * detalle, y los bloques de conteo del resumen.
+   */
+  private armarDatosCocina(
+    salida: { tour: string; fecha_salida: string; hora_salida: string },
+    rows: Record<string, unknown>[],
+    comidaPorVersion: Map<string, CampoComidaExport[]>,
+    puntos: Map<string, string>,
+    titulares: Map<string, string>,
+  ): DatosCocina {
+    const claveDe = (campo: CampoComidaExport) =>
+      campo.rol === 'extra' ? `extra:${campo.id}` : campo.rol;
+
+    // Campos menu_infantil / extra presentes en las versiones que usan las
+    // reservas de la salida (el detalle muestra columna sólo si existen).
+    const versionesUsadas = new Set(rows.map((r) => String(r.form_version_id ?? '')));
+    let menuLabel: string | null = null;
+    const extras = new Map<string, CampoComidaExport>();
+    for (const versionId of versionesUsadas) {
+      for (const campo of comidaPorVersion.get(versionId) ?? []) {
+        if (campo.rol === 'menu_infantil') menuLabel ??= campo.label;
+        else if (campo.rol === 'extra' && !extras.has(campo.id)) extras.set(campo.id, campo);
+      }
+    }
+
+    const tituloBloque = new Map<string, string>([
+      ['almuerzo', 'Almuerzos'],
+      ['desayuno', 'Desayunos'],
+    ]);
+    const ordenClaves = ['almuerzo', 'desayuno'];
+    if (menuLabel !== null) {
+      tituloBloque.set('menu_infantil', menuLabel);
+      ordenClaves.push('menu_infantil');
+    }
+    for (const campo of extras.values()) {
+      const clave = `extra:${campo.id}`;
+      tituloBloque.set(clave, campo.label);
+      ordenClaves.push(clave);
+    }
+
+    const conteos = new Map<string, Map<string, number>>();
+    const sumar = (clave: string, opcion: string) => {
+      const mapa = conteos.get(clave) ?? new Map<string, number>();
+      mapa.set(opcion, (mapa.get(opcion) ?? 0) + 1);
+      conteos.set(clave, mapa);
+    };
+
+    const columnas: ColumnaCocina[] = [
+      { header: 'Reserva', key: 'reserva', width: 15 },
+      { header: 'Titular', key: 'titular', width: 28 },
+      { header: 'Pasajero', key: 'pasajero', width: 28 },
+      { header: 'Categoría', key: 'categoria', width: 14 },
+      { header: 'Teléfono', key: 'telefono', width: 16 },
+      { header: 'Punto de salida', key: 'punto', width: 34 },
+      { header: 'Desayuno', key: 'desayuno', width: 26 },
+      { header: 'Almuerzo', key: 'almuerzo', width: 26 },
+    ];
+    if (menuLabel !== null) columnas.push({ header: menuLabel, key: 'menu_infantil', width: 24 });
+    for (const campo of extras.values()) {
+      columnas.push({ header: campo.label, key: `extra:${campo.id}`, width: 24 });
+    }
+    columnas.push({ header: 'Alergias', key: 'alergias', width: 42, wrap: true });
+
+    const filas: Record<string, unknown>[] = [];
+    for (const row of rows) {
+      const respuestas = this.comoObjeto(row.respuestas);
+      const campos = comidaPorVersion.get(String(row.form_version_id ?? '')) ?? [];
+
+      // clave de bloque → etiquetas elegidas por el pasajero.
+      const porClave = new Map<string, string[]>();
+      for (const campo of campos) {
+        const clave = claveDe(campo);
+        const etiquetas = this.valoresComida(respuestas[campo.id]).map(
+          (valor) => campo.etiquetas.get(valor) ?? valor,
+        );
+        if (etiquetas.length === 0) continue;
+        porClave.set(clave, [...(porClave.get(clave) ?? []), ...etiquetas]);
+        for (const etiqueta of etiquetas) sumar(clave, etiqueta);
+      }
+
+      const celda = (clave: string) => {
+        const valores = porClave.get(clave);
+        return valores?.length ? valores.join(', ') : SIN_SELECCION;
+      };
+
+      const alergias = respuestas['detalle_alergias'];
+      const codigo = String(row.codigo ?? '');
+      const fila: Record<string, unknown> = {
+        reserva: codigo,
+        titular: titulares.get(codigo) ?? '',
+        pasajero: String(row.nombre ?? ''),
+        categoria: CATEGORIAS_LEGIBLES[String(row.categoria ?? '')] ?? String(row.categoria ?? ''),
+        telefono: String(row.telefono ?? ''),
+        punto: this.puntoDeRespuestas(row, puntos),
+        desayuno: celda('desayuno'),
+        almuerzo: celda('almuerzo'),
+        alergias: typeof alergias === 'string' ? alergias.trim() : '',
+      };
+      if (menuLabel !== null) fila['menu_infantil'] = celda('menu_infantil');
+      for (const campo of extras.values()) fila[`extra:${campo.id}`] = celda(`extra:${campo.id}`);
+      filas.push(fila);
+    }
+
+    const bloques: BloqueConteo[] = ordenClaves.map((clave) => {
+      const filasConteo = [...(conteos.get(clave)?.entries() ?? [])]
+        .map(([opcion, cantidad]) => ({ opcion, cantidad }))
+        .sort((a, b) => b.cantidad - a.cantidad || a.opcion.localeCompare(b.opcion, 'es'));
+      return {
+        titulo: tituloBloque.get(clave) ?? clave,
+        filas: filasConteo,
+        total: filasConteo.reduce((suma, f) => suma + f.cantidad, 0),
+      };
+    });
+
+    const fecha = String(salida.fecha_salida ?? '');
+    const [anio, mes, dia] = fecha.split('-');
+    const fechaLegible = anio && mes && dia ? `${dia}/${mes}/${anio}` : fecha;
+    return {
+      titulo: `Cocina · ${salida.tour} · ${fechaLegible} · ${horaLegible(String(salida.hora_salida ?? ''))}`,
+      columnas,
+      filas,
+      bloques,
+    };
+  }
+
+  private hojaResumenCocina(wb: Workbook, datos: DatosCocina) {
+    const ws: Worksheet = wb.addWorksheet('Resumen');
+    ws.getColumn(1).width = 36;
+    ws.getColumn(2).width = 12;
+
+    const bordeSuave = { style: 'thin' as const, color: { argb: BORDE_SUAVE } };
+    const estiloTitulo = {
+      font: { bold: true, size: 14, color: { argb: TINTA_BLANCA } },
+      fill: { type: 'pattern' as const, pattern: 'solid' as const, fgColor: { argb: RELLENO_TITULO } },
+      alignment: { vertical: 'middle' as const },
+    };
+    const estiloSeccion = {
+      font: { bold: true, color: { argb: TINTA_BLANCA } },
+      fill: { type: 'pattern' as const, pattern: 'solid' as const, fgColor: { argb: RELLENO_SECCION } },
+    };
+    const estiloEncabezado = {
+      font: { bold: true, color: { argb: TINTA_BLANCA } },
+      fill: { type: 'pattern' as const, pattern: 'solid' as const, fgColor: { argb: RELLENO_TITULO } },
+      border: { bottom: { style: 'medium' as const, color: { argb: RELLENO_TITULO } } },
+    };
+    const estiloTotal = {
+      font: { bold: true },
+      fill: { type: 'pattern' as const, pattern: 'solid' as const, fgColor: { argb: RELLENO_TOTAL } },
+      border: { top: bordeSuave },
+    };
+
+    const filaTitulo = ws.addRow([datos.titulo, '']);
+    ws.mergeCells(`A${filaTitulo.number}:B${filaTitulo.number}`);
+    filaTitulo.height = 24;
+    ws.getCell('A1').style = estiloTitulo;
+
+    for (const bloque of datos.bloques) {
+      const filaSeccion = ws.addRow([bloque.titulo.toUpperCase(), '']);
+      ws.mergeCells(`A${filaSeccion.number}:B${filaSeccion.number}`);
+      for (let c = 1; c <= 2; c++) filaSeccion.getCell(c).style = estiloSeccion;
+
+      const filaEncabezado = ws.addRow(['Opción', 'Cantidad']);
+      for (let c = 1; c <= 2; c++) filaEncabezado.getCell(c).style = estiloEncabezado;
+
+      bloque.filas.forEach((fila, indice) => {
+        const row = ws.addRow([fila.opcion, fila.cantidad]);
+        row.getCell(2).alignment = { horizontal: 'right' };
+        if (indice % 2 === 1) {
+          for (let c = 1; c <= 2; c++) {
+            row.getCell(c).fill = {
+              type: 'pattern',
+              pattern: 'solid',
+              fgColor: { argb: RELLENO_CEBRA },
+            };
+          }
+        }
+      });
+
+      const filaTotal = ws.addRow(['Total', bloque.total]);
+      filaTotal.getCell(2).alignment = { horizontal: 'right' };
+      for (let c = 1; c <= 2; c++) filaTotal.getCell(c).style = estiloTotal;
+    }
+
+    ws.autoFilter = {
+      from: { row: 3, column: 1 },
+      to: { row: ws.rowCount, column: 2 },
+    };
+    ws.views = [{ state: 'frozen', ySplit: 1 }];
+    ws.pageSetup = { orientation: 'landscape', fitToPage: true, fitToWidth: 1 };
+  }
+
+  private hojaDetalleCocina(wb: Workbook, datos: DatosCocina) {
+    const ws: Worksheet = wb.addWorksheet('Detalle');
+    ws.columns = datos.columnas.map((columna) => ({
+      header: columna.header,
+      key: columna.key,
+      width: columna.width,
+    }));
+
+    const encabezado = ws.getRow(1);
+    encabezado.height = 28;
+    for (let c = 1; c <= datos.columnas.length; c++) {
+      const columna = datos.columnas[c - 1];
+      encabezado.getCell(c).style = {
+        font: { bold: true, color: { argb: TINTA_BLANCA } },
+        fill: {
+          type: 'pattern',
+          pattern: 'solid',
+          fgColor: { argb: RELLENO_TITULO },
+        },
+        alignment: { vertical: 'middle', wrapText: columna.wrap === true },
+        border: { bottom: { style: 'medium', color: { argb: RELLENO_TITULO } } },
+      };
+    }
+
+    const columnaAlergias = datos.columnas.findIndex((columna) => columna.key === 'alergias') + 1;
+    datos.filas.forEach((fila, indice) => {
+      const row = ws.addRow(fila);
+      if (columnaAlergias > 0) {
+        row.getCell(columnaAlergias).alignment = { wrapText: true, vertical: 'top' };
+      }
+      if (indice % 2 === 1) {
+        for (let c = 1; c <= datos.columnas.length; c++) {
+          row.getCell(c).fill = {
+            type: 'pattern',
+            pattern: 'solid',
+            fgColor: { argb: RELLENO_CEBRA },
+          };
+        }
+      }
+    });
+
+    ws.autoFilter = {
+      from: { row: 1, column: 1 },
+      to: { row: ws.rowCount, column: datos.columnas.length },
+    };
+    ws.views = [{ state: 'frozen', ySplit: 1 }];
+    ws.pageSetup = { orientation: 'landscape', fitToPage: true, fitToWidth: 1 };
   }
 
   private async outbox(tipo: string, payload: Record<string, unknown>) {
