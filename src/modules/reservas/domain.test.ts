@@ -536,6 +536,23 @@ describe('domain — validarCampo', () => {
     assert.equal(validarCampo(con, 1 as unknown as Respuesta, {}).ok, false);
   });
 
+  it('select acepta la respuesta heredada del multiselect (primer valor)', () => {
+    // El sabor del desayuno era multiselect y quedó guardado como array.
+    const con = campo({
+      id: 'sabor_desayuno',
+      tipo: 'select',
+      opciones: [
+        { valor: 'cazon', label: 'Cazón' },
+        { valor: 'pollo', label: 'Pollo' },
+      ],
+    });
+    assert.equal(validarCampo(con, ['cazon'], {}).ok, true);
+    assert.equal(validarCampo(con, ['cazon', 'pollo'], {}).ok, true); // toma el primero
+    assert.equal(validarCampo(con, ['sushi'], {}).ok, false);
+    // Array vacío + opcional = sin responder.
+    assert.equal(validarCampo({ ...con, obligatorio: false }, [], {}).ok, true);
+  });
+
   it('multiselect: no-array, no-strings, duplicados y opciones desconocidas', () => {
     const m = campo({
       id: 'm',

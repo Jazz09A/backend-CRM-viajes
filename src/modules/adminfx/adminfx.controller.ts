@@ -154,6 +154,12 @@ export class AdminFxController {
     return this.service.pagoDetalle(id);
   }
 
+  /** Comprobante de pago (PDF) del abono. Genera el recibo si aún no existe. */
+  @Get('pagos/:id/recibo')
+  recibo(@Param('id') id: string) {
+    return this.service.reciboPago(id);
+  }
+
   @Post('pagos/:id/validar')
   @Roles('superadmin', 'administrador', 'validador')
   validarPago(@Param('id') id: string, @Body() body: Record<string, unknown>, @CurrentUser() user: UsuarioActual) {

@@ -111,7 +111,7 @@ function definicionFormulario(tourClave: string) {
       id: 'sabor_desayuno',
       label: 'Sabor del desayuno',
       ayuda: 'Selecciona el sabor de empanada para cada pasajero.',
-      tipo: 'multiselect',
+      tipo: 'select',
       alcance: 'por_pasajero',
       obligatorio: false,
       grupo: 'comida',

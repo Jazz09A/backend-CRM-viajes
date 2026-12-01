@@ -38,6 +38,7 @@ import { ArchivosService } from '../archivos/archivos.service';
 import { ReservasService } from '../reservas/reservas.service';
 import { ReservaStateMachine } from '../reservas/reserva-state-machine';
 import { PagosService } from '../pagos/pagos.service';
+import { ComprobanteService } from '../pagos/comprobante.service';
 import { ConfiguracionService } from '../configuracion/configuracion.service';
 import { CuposService } from '../cupos/cupos.service';
 import { FechasService } from '../fechas/fechas.service';
@@ -120,6 +121,7 @@ export class AdminFxService {
     private readonly toursService: ToursService,
     private readonly catalogoService: CatalogoService,
     private readonly archivosService: ArchivosService,
+    private readonly comprobanteService: ComprobanteService,
   ) {}
 
   // =========================================================================
@@ -313,6 +315,7 @@ export class AdminFxService {
     if (p.comprobante_archivo_id) {
       fe.comprobante_url = `/api/v1/archivos/${p.comprobante_archivo_id}`;
     }
+    fe.recibo_disponible = Boolean(p.recibo_archivo_id);
     return fe;
   }
 
@@ -591,14 +594,9 @@ export class AdminFxService {
     );
     const creada = resp.reserva as unknown as Reserva;
 
-    // Pago al crear el enlace: se registra aprobado (misma validación,
-    // anti-duplicado y recálculo que el pago manual del panel).
-    if (body.pago) {
-      await this.registrarPagoReserva(creada.id, body.pago, usuarioId);
-    }
-
     // Precio administrado en el alta: se reutiliza `guardarPrecio` (misma
-    // validación, upsert, recálculo y auditoría que en el detalle).
+    // validación, upsert, recálculo y auditoría que en el detalle). Va ANTES
+    // del pago para que el tope del abono tenga el total de la reserva.
     let precio: Record<string, unknown> | null = null;
     if (lineas.length || ajustes.length) {
       const justificacionAlta = String(body.justificacion ?? motivoAlta).trim();
@@ -608,6 +606,11 @@ export class AdminFxService {
         usuarioId,
       )) as Record<string, unknown>;
     }
+
+    // Pago al crear el enlace: se registra aprobado (misma validación,
+    // anti-duplicado y recálculo que el pago manual del panel). Si el monto
+    // supera el total, se rechaza y la reserva queda sin pago.
+    await this.registrarPagoReserva(creada.id, body.pago, usuarioId);
 
     // `guardarPrecio` incrementa `version` y recalcula totales; se releen.
     const actualizada = (await this.reservaRepo.findOne({ where: { id: creada.id } })) ?? creada;
@@ -1184,6 +1187,13 @@ export class AdminFxService {
     return fe;
   }
 
+  /** Comprobante de pago en PDF: lo genera si aún no existe. */
+  async reciboPago(id: string) {
+    const p = await this.pagoRepo.findOne({ where: { id } });
+    if (!p) throw ApiError.noEncontrado('Pago');
+    return this.comprobanteService.urlRecibo(id);
+  }
+
   /**
    * Acciones correctivas sobre un pago. Ya no existe la aprobación: el pago
    * nace aprobado al registrarse. Sólo queda **anular** (con motivo).
@@ -1198,6 +1208,52 @@ export class AdminFxService {
     return { ok: true, saldo_usd: reserva ? (await this.reservaFe(reserva)).saldo_usd : '0.00' };
   }
 
+  /** Comprobante del abono: nunca debe tumbar el registro del pago. */
+  private async generarRecibo(pagoId: string): Promise<void> {
+    try {
+      await this.comprobanteService.generarEnSegundoPlano(pagoId);
+    } catch {
+      // El pago ya quedó registrado; el recibo se regenera al descargarlo.
+    }
+  }
+
+  /** Total, pagado y saldo pendiente de una reserva (misma fórmula que el FE). */
+  private saldoDeReserva(reserva: Reserva): { total: number; pagado: number; saldo: number } {
+    const total = num(reserva.total_usd);
+    const pagado = num(reserva.aprobado_usd) - num(reserva.reembolsado_usd);
+    return { total, pagado, saldo: Math.max(0, total - pagado) };
+  }
+
+  /**
+   * Un abono no puede superar el saldo pendiente ni registrarse cuando la
+   * reserva ya está liquidada. Sólo aplica cuando el total es conocido.
+   */
+  private validarPagoContraSaldo(reserva: Reserva, montoUsd: number): void {
+    const { total, saldo } = this.saldoDeReserva(reserva);
+    if (total <= 0) return;
+    if (saldo <= 0.005) {
+      throw new ApiError(
+        HttpStatus.UNPROCESSABLE_ENTITY,
+        'RESERVA_LIQUIDADA',
+        'La reserva ya está liquidada: no se pueden registrar más pagos.',
+      );
+    }
+    if (montoUsd > saldo + 0.005) {
+      throw new ApiError(
+        HttpStatus.UNPROCESSABLE_ENTITY,
+        'MONTO_EXCEDE_SALDO',
+        `El monto supera el saldo pendiente (USD ${saldo.toFixed(2)}).`,
+        [
+          {
+            campo: 'monto',
+            codigo: 'MONTO_EXCEDE_SALDO',
+            mensaje: `Máximo USD ${saldo.toFixed(2)}.`,
+          },
+        ],
+      );
+    }
+  }
+
   async registrarPagoEfectivo(id: string, body: { monto: string; referencia?: string; nota?: string }, usuarioId: string) {
     const reserva = await this.reservaRepo.findOne({ where: { id } });
     if (!reserva) throw ApiError.noEncontrado('Reserva');
@@ -1205,6 +1261,7 @@ export class AdminFxService {
     if (!efectivo) throw ApiError.validacion('Método efectivo no configurado');
     const monto = Number(body.monto);
     if (!Number.isFinite(monto) || monto <= 0) throw ApiError.validacion('Monto inválido');
+    this.validarPagoContraSaldo(reserva, monto);
     const pago = await this.pagoRepo.save(
       this.pagoRepo.create({
         reserva_id: id,
@@ -1239,7 +1296,9 @@ export class AdminFxService {
         });
       }
     }
-    return { ok: true };
+    // Comprobante del abono (mejor esfuerzo: si falla, se regenera al descargar).
+    await this.generarRecibo(pago.id);
+    return { ok: true, pago_id: pago.id };
   }
 
   /**
@@ -1284,6 +1343,7 @@ export class AdminFxService {
       }
     }
     const montoUsd = moneda === 'VES' ? montoNum / tasa : montoNum;
+    this.validarPagoContraSaldo(reserva, montoUsd);
 
     const referencia = body.referencia?.trim() || null;
     const referenciaNorm = referencia ? referencia.toUpperCase().replace(/[^A-Z0-9]/g, '') : null;
@@ -1342,6 +1402,8 @@ export class AdminFxService {
         });
       }
     }
+    // Comprobante del abono (mejor esfuerzo: si falla, se regenera al descargar).
+    await this.generarRecibo(pago.id);
     return { ok: true, pago_id: pago.id };
   }
 

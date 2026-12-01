@@ -12,7 +12,9 @@ export type PropositoArchivo =
   | 'firma_empresa'
   | 'imagen_tour'
   | 'factura'
-  | 'exportacion';
+  | 'exportacion'
+  /** Comprobante de pago (PDF) generado por la agencia para un abono. */
+  | 'recibo';
 
 @Entity('archivo')
 export class Archivo extends ConTimestamps {
@@ -87,6 +89,8 @@ export class Pago extends ConTimestamps {
   @Column({ type: 'varchar', nullable: true }) referencia_norm?: string | null;
 
   @Column({ type: 'uuid', nullable: true }) comprobante_archivo_id?: string | null;
+  /** PDF del comprobante de este abono (lo genera la agencia). */
+  @Column({ type: 'uuid', nullable: true }) recibo_archivo_id?: string | null;
   @Column({ type: 'simple-json', default: () => "'{}'" }) campos_extra!: Record<string, unknown>;
 
   @Column({ type: 'uuid', nullable: true }) duplicado_de_pago_id?: string | null;
