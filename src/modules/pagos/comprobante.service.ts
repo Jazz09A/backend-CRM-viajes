@@ -13,6 +13,7 @@ import { ApiError } from '../../common/errors';
 import { ArchivosService } from '../archivos/archivos.service';
 import { ConfiguracionService } from '../configuracion/configuracion.service';
 import { VoucherPdfService } from '../vouchers/voucher-pdf.service';
+import { LOGO_ESCAPATE_DATA_URL } from '../vouchers/logo-escapate';
 import {
   ComprobanteData,
   EstadoComprobante,
@@ -133,6 +134,9 @@ export class ComprobanteService {
     const codigo = reserva.codigo || reserva.ref_corta;
     const moneda = pago.moneda === 'USDT' ? 'USDT' : pago.moneda;
     const monto = Number(pago.monto_reportado ?? pago.monto);
+    const firmaArchivoId = config.firma_empresa_archivo_id
+      ? String(config.firma_empresa_archivo_id)
+      : '';
 
     return {
       agencia: {
@@ -143,6 +147,9 @@ export class ComprobanteService {
         ubicacion: String(config.agencia_direccion ?? 'Caracas — Sabana Grande'),
         rif: String(config.agencia_rif ?? 'J-503198427'),
       },
+      // Mismo logo y firma que el voucher: la papelería se ve consistente.
+      logoDataUrl: LOGO_ESCAPATE_DATA_URL,
+      firmaEmpresaDataUrl: await this.dataUrlArchivo(firmaArchivoId),
       numero: `REC-${codigo}-${String(abonoNumero).padStart(2, '0')}`,
       estado,
       emitidoEn: fechaCorta(pago.creado_en ?? pago.fecha_pago),
@@ -175,6 +182,18 @@ export class ComprobanteService {
       await this.asegurarRecibo(pagoId);
     } catch (error) {
       this.logger.warn(`No se pudo generar el comprobante del pago ${pagoId}: ${error}`);
+    }
+  }
+
+  /** Data URL de un archivo del storage ('' si no existe o falla la lectura). */
+  private async dataUrlArchivo(archivoId: string): Promise<string> {
+    if (!archivoId) return '';
+    try {
+      const { buffer, mime } = await this.archivos.obtenerBuffer(archivoId);
+      return `data:${mime};base64,${buffer.toString('base64')}`;
+    } catch {
+      // La firma es decorativa: si el archivo se perdió, el recibo sale sin ella.
+      return '';
     }
   }
 }

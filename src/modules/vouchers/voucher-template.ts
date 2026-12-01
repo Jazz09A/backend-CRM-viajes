@@ -5,7 +5,7 @@
  * - Logo/marca Escapate Tours y datos de la empresa
  * - Código de reserva, tour, salida
  * - Pasajeros con categoría y selecciones
- * - Desglose de pagos
+ * - Total de la reserva (los abonos van en su propio comprobante de pago)
  * - QR de verificación
  * - Firmas y condiciones generales del servicio
  */
@@ -75,12 +75,9 @@ export interface VoucherTemplateData {
     selecciones: string[];
     alergias?: string;
   }[];
+  /** Total de la reserva. El voucher no desglosa los abonos: cada pago
+   *  tiene su propio comprobante. */
   totalUsd: string;
-  pagos: {
-    metodo: string;
-    monto: string;
-    estado: string;
-  }[];
   verifToken: string;
   /** Data URL PNG del QR de verificación (generado localmente, sin red). */
   qrDataUrl: string;
@@ -111,14 +108,6 @@ export function generarHtmlVoucher(datos: VoucherTemplateData): string {
         ${p.selecciones.length > 0 ? `<span>Selecciones: ${p.selecciones.join(', ')}</span>` : ''}
         ${p.alergias ? `<span class="alergia">Alergias: ${p.alergias}</span>` : ''}
       </div>
-    </div>
-  `).join('');
-
-  const pagosHtml = datos.pagos.map((p) => `
-    <div class="pago">
-      <span>${p.metodo}</span>
-      <span>$${p.monto} USD</span>
-      <span class="estado-${p.estado}">${p.estado}</span>
     </div>
   `).join('');
 
@@ -292,15 +281,6 @@ export function generarHtmlVoucher(datos: VoucherTemplateData): string {
       color: #dc2626;
       font-weight: 500;
     }
-    .pago {
-      display: flex;
-      justify-content: space-between;
-      padding: 8px 0;
-      border-bottom: 1px solid #f3f4f6;
-    }
-    .estado-aprobado { color: #16a34a; font-weight: 500; }
-    .estado-pendiente { color: #f59e0b; font-weight: 500; }
-    .estado-rechazado { color: #dc2626; font-weight: 500; }
     .total {
       font-size: 16px;
       font-weight: bold;
@@ -480,8 +460,7 @@ export function generarHtmlVoucher(datos: VoucherTemplateData): string {
   </div>
 
   <div class="section">
-    <div class="section-title">Pagos</div>
-    ${pagosHtml}
+    <div class="section-title">Total de la reserva</div>
     <div class="total">Total: $${datos.totalUsd} USD</div>
   </div>
 

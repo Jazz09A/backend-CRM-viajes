@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import QRCode from 'qrcode';
-import { Archivo, Configuracion, Firma, OutboxEvento, PlantillaTerminosVersion, Reserva, Voucher, Pasajero, Pago, FechaTour, Tour, PuntoSalida, TourFormVersion, TourPuntoAbordaje } from '../../database/entities';
+import { Archivo, Configuracion, Firma, OutboxEvento, PlantillaTerminosVersion, Reserva, Voucher, Pasajero, FechaTour, Tour, PuntoSalida, TourFormVersion, TourPuntoAbordaje } from '../../database/entities';
 import { ApiError } from '../../common/errors';
 import { ArchivosService } from '../archivos/archivos.service';
 import { VoucherPdfService } from './voucher-pdf.service';
@@ -22,7 +22,6 @@ export class VouchersService {
     @InjectRepository(Archivo) private readonly archivos: Repository<Archivo>,
     @InjectRepository(Reserva) private readonly reservas: Repository<Reserva>,
     @InjectRepository(Pasajero) private readonly pasajeros: Repository<Pasajero>,
-    @InjectRepository(Pago) private readonly pagos: Repository<Pago>,
     @InjectRepository(FechaTour) private readonly fechas: Repository<FechaTour>,
     @InjectRepository(Tour) private readonly tours: Repository<Tour>,
     @InjectRepository(Firma) private readonly firmas: Repository<Firma>,
@@ -138,9 +137,8 @@ export class VouchersService {
     const reserva = await this.reservas.findOne({ where: { id: reservaId } });
     if (!reserva) throw ApiError.noEncontrado('Reserva');
 
-    const [pasajeros, pagos, fecha, firmaVigente] = await Promise.all([
+    const [pasajeros, fecha, firmaVigente] = await Promise.all([
       this.pasajeros.find({ where: { reserva_id: reservaId }, order: { orden: 'ASC' } }),
-      this.pagos.find({ where: { reserva_id: reservaId }, order: { creado_en: 'ASC' } }),
       this.fechas.findOne({ where: { id: reserva.fecha_tour_id } }),
       this.firmas.findOne({ where: { reserva_id: reservaId, vigente: true }, order: { creado_en: 'DESC' } }),
     ]);
@@ -282,11 +280,6 @@ export class VouchersService {
         };
       }),
       totalUsd: reserva.total_usd ?? '0.00',
-      pagos: pagos.map((p) => ({
-        metodo: p.metodo_id,
-        monto: p.monto,
-        estado: p.estado,
-      })),
       verifToken,
       qrDataUrl: '',
       firmaEmpresaDataUrl,

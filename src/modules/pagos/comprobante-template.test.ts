@@ -12,6 +12,8 @@ const DATOS: ComprobanteData = {
     ubicacion: 'Caracas — Sabana Grande',
     rif: 'J-503198427',
   },
+  logoDataUrl: 'data:image/png;base64,LOGO',
+  firmaEmpresaDataUrl: 'data:image/png;base64,FIRMA',
   numero: 'REC-VJ-2026-00012-02',
   estado: 'abono',
   emitidoEn: '01/12/2026',
