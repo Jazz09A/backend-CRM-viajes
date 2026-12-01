@@ -671,9 +671,13 @@ function esValorVacio(valor: Respuesta, tipo: string): boolean {
 
 export function validarCampo(
   campo: CampoDef,
-  valor: Respuesta,
+  valorOriginal: Respuesta,
   opcionesAgotadas: Record<string, boolean>,
 ): { ok: boolean; mensaje?: string } {
+  // Respuestas heredadas: el sabor del desayuno era multiselect y quedó
+  // guardado como array. Al pasar a `select` se acepta el primer valor.
+  const valor: Respuesta =
+    campo.tipo === 'select' && Array.isArray(valorOriginal) ? (valorOriginal[0] ?? null) : valorOriginal;
   if (!TIPOS_SOPORTADOS.has(campo.tipo)) {
     return campo.obligatorio
       ? { ok: false, mensaje: 'Hay una pregunta que no se puede mostrar. Contáctanos' }

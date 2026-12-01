@@ -129,6 +129,7 @@ describe('AdminFxService.crearReserva (cargos iniciales)', () => {
       {} as never,
       {} as never,
       {} as never,
+      { generarEnSegundoPlano: async () => undefined } as never,
     );
   });
 
@@ -216,7 +217,8 @@ describe('AdminFxService.crearReserva (cargos iniciales)', () => {
         referencia_interna: 'María Pérez',
         lineas: [{ concepto: 'Alquiler de toldo', cantidad: 2, precio_unit_usd: '10.00' }],
         ajustes: [{ tipo: 'descuento', monto_usd: '5.00', motivo: 'Convenio con el cliente' }],
-        pago: pagoAlta,
+        // El abono no puede superar el total (20 − 5 = 15).
+        pago: { ...pagoAlta, monto: '15.00' },
       },
       usuarioId,
     );
@@ -239,6 +241,25 @@ describe('AdminFxService.crearReserva (cargos iniciales)', () => {
 
     const auditoria = await ds.getRepository(AuditLog).find();
     assert.ok(auditoria.some((a) => a.accion === 'reserva.precio_editado'));
+  });
+
+  it('rechaza un abono mayor al total calculado en el alta', async () => {
+    await assert.rejects(
+      () =>
+        service.crearReserva(
+          {
+            fecha_tour_id: fechaId,
+            lineas: [{ concepto: 'Alquiler de toldo', cantidad: 2, precio_unit_usd: '10.00' }],
+            pago: { ...pagoAlta, monto: '20.01' },
+          },
+          usuarioId,
+        ),
+      (error: { codigo?: string; status?: number }) => {
+        assert.equal(error.status, 422);
+        assert.equal(error.codigo, 'MONTO_EXCEDE_SALDO');
+        return true;
+      },
+    );
   });
 
   it('rechaza el alta inválida sin llegar a crear la reserva', async () => {
