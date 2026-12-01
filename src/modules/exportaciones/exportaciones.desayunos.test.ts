@@ -41,16 +41,15 @@ describe('ExportacionesService · cocina', () => {
     return -1;
   };
 
-  /** Filas {opcion, cantidad} de un bloque del Resumen, hasta su Total. */
+  /** Filas {opcion, cantidad, pasajeros} de un bloque del Resumen. */
   const bloqueResumen = (ws: Worksheet, titulo: string) => {
     const inicio = buscarFila(ws, titulo);
     assert.notEqual(inicio, -1, `no se encontró el bloque ${titulo}`);
-    const filas: { opcion: string; cantidad: number }[] = [];
+    const filas: { opcion: string; cantidad: number; pasajeros: string }[] = [];
     for (let n = inicio + 2; n <= ws.rowCount; n++) {
-      const [opcion, cantidad] = valoresFila(ws, n);
+      const [opcion, cantidad, pasajeros] = valoresFila(ws, n);
       if (opcion === 'Total') break;
-      if (opcion === titulo || opcion === 'Opción') continue;
-      filas.push({ opcion: String(opcion), cantidad: Number(cantidad) });
+      filas.push({ opcion: String(opcion), cantidad: Number(cantidad), pasajeros: String(pasajeros ?? '') });
     }
     return filas;
   };
@@ -226,15 +225,17 @@ describe('ExportacionesService · cocina', () => {
     assert.match(String(ws.getCell('A1').value), /Cocina · Morrocoy · 20\/12\/2026 · 6:30 a\. m\./);
 
     assert.deepEqual(bloqueResumen(ws, 'ALMUERZOS'), [
-      { opcion: 'Casero criollo', cantidad: 1 },
-      { opcion: 'Internacional', cantidad: 1 },
+      { opcion: 'Casero criollo', cantidad: 1, pasajeros: 'María Pérez (VJ-2026-00003)' },
+      { opcion: 'Internacional', cantidad: 1, pasajeros: 'Luis Pérez (VJ-2026-00003)' },
     ]);
     assert.deepEqual(bloqueResumen(ws, 'DESAYUNOS'), [
-      { opcion: 'Cazón', cantidad: 1 },
-      { opcion: 'Pollo', cantidad: 1 },
-      { opcion: 'Queso', cantidad: 1 },
+      { opcion: 'Cazón', cantidad: 1, pasajeros: 'María Pérez (VJ-2026-00003)' },
+      { opcion: 'Pollo', cantidad: 1, pasajeros: 'Luis Pérez (VJ-2026-00003)' },
+      { opcion: 'Queso', cantidad: 1, pasajeros: 'Luis Pérez (VJ-2026-00003)' },
     ]);
-    assert.deepEqual(bloqueResumen(ws, 'MENÚ INFANTIL'), [{ opcion: 'Menú niño', cantidad: 1 }]);
+    assert.deepEqual(bloqueResumen(ws, 'MENÚ INFANTIL'), [
+      { opcion: 'Menú niño', cantidad: 1, pasajeros: 'Luis Pérez (VJ-2026-00003)' },
+    ]);
   });
 
   it('Detalle lista una fila por pasajero con comidas, punto, teléfono y alergias', async () => {
