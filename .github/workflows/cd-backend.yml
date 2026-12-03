@@ -51,15 +51,15 @@ jobs:
           PUBLIC_API_URL: ${{ secrets.PUBLIC_API_URL }}
           FILE_SIGNING_SECRET: ${{ secrets.FILE_SIGNING_SECRET }}
         run: |
+          set -euo pipefail
           mkdir -p ~/.ssh && echo "$DEPLOY_SSH_KEY" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
           ssh-keyscan -p 2222 62.171.175.92 >> ~/.ssh/known_hosts 2>/dev/null
           # La imagen vive en un repo privado: el servidor necesita credenciales
           # de GHCR para poder hacer `docker pull`.
           ssh -p 2222 alvaro@62.171.175.92 \
             "mkdir -p ~/.docker && printf '%s' '{\"auths\":{\"ghcr.io\":{\"auth\":\"'$(printf '%s:%s' "$GHCR_USER" "$GHCR_TOKEN" | base64 -w0)'\"}}}' > ~/.docker/config.json && chmod 600 ~/.docker/config.json"
-          # Crear .env en el servidor desde los secrets de GitHub
-          # Ubicación: /home/alvaro/.env (mismo directorio que docker-compose.yml)
-          # Generar .env localmente y transferir con scp
+          # Crear .env.prod en el servidor desde los secrets de GitHub
+          # (mismo directorio que docker-compose.yml).
           # Quitar channel_binding=require de DATABASE_URL (no soportado por pg driver)
           DATABASE_URL_CLEAN=$(echo "${DATABASE_URL}" | sed 's/&channel_binding=require//g')
           printf '%s\n' \
@@ -89,8 +89,36 @@ jobs:
           chmod 600 /tmp/env.production
           scp -P 2222 /tmp/env.production alvaro@62.171.175.92:/home/alvaro/.env.prod
           ssh -p 2222 alvaro@62.171.175.92 "chmod 600 /home/alvaro/.env.prod"
+
+          # Descargar la imagen con reintentos: el servidor puede tener
+          # conectividad IPv6 inestable hacia GHCR.
+          for intento in 1 2 3; do
+            if ssh -p 2222 alvaro@62.171.175.92 \
+              'docker pull ghcr.io/jazz09a/backend-crm-viajes:latest'; then
+              break
+            fi
+            if [ "$intento" -eq 3 ]; then
+              echo "::error::No se pudo descargar la imagen tras 3 intentos" >&2
+              exit 1
+            fi
+            echo "Reintentando docker pull ($intento/3)…"
+            sleep 15
+          done
+
           ssh -p 2222 alvaro@62.171.175.92 \
-            'docker pull ghcr.io/jazz09a/backend-crm-viajes:latest &&
-             docker compose -f /home/alvaro/docker-compose.yml --env-file /home/alvaro/.env.prod up -d --force-recreate &&
-             sleep 60 &&
-             curl -sf https://api.escapatetour.app/api/v1/ready > /dev/null && echo "BACKEND_OK" || echo "BACKEND_FAILED"'
+            'docker compose -f /home/alvaro/docker-compose.yml --env-file /home/alvaro/.env.prod up -d --force-recreate'
+
+          # El arranque aplica migraciones, seed e importa el catálogo; puede
+          # tardar varios minutos. Esperamos a /ready en vez de un sleep fijo.
+          for intento in $(seq 1 60); do
+            if curl -sf https://api.escapatetour.app/api/v1/ready > /dev/null; then
+              echo "BACKEND_OK"
+              exit 0
+            fi
+            echo "Esperando a la API… ($intento/60)"
+            sleep 10
+          done
+
+          echo "::error::La API no respondió en 10 minutos" >&2
+          ssh -p 2222 alvaro@62.171.175.92 'docker logs --tail 100 agencia-viajes-api' || true
+          exit 1
