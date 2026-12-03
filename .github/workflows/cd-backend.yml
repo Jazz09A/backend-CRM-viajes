@@ -29,14 +29,15 @@ jobs:
         with:
           context: .
           push: true
+          # Deja la imagen también en el Docker del runner para transferirla
+          # al servidor sin depender de su conectividad hacia GHCR.
+          load: true
           tags: ghcr.io/jazz09a/backend-crm-viajes:latest
           platforms: linux/amd64
 
       - name: Desplegar en servidor (docker compose)
         env:
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-          GHCR_USER: ${{ github.actor }}
-          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Secrets de producción
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           JWT_SECRET: ${{ secrets.JWT_SECRET }}
@@ -54,10 +55,6 @@ jobs:
           set -euo pipefail
           mkdir -p ~/.ssh && echo "$DEPLOY_SSH_KEY" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
           ssh-keyscan -p 2222 62.171.175.92 >> ~/.ssh/known_hosts 2>/dev/null
-          # La imagen vive en un repo privado: el servidor necesita credenciales
-          # de GHCR para poder hacer `docker pull`.
-          ssh -p 2222 alvaro@62.171.175.92 \
-            "mkdir -p ~/.docker && printf '%s' '{\"auths\":{\"ghcr.io\":{\"auth\":\"'$(printf '%s:%s' "$GHCR_USER" "$GHCR_TOKEN" | base64 -w0)'\"}}}' > ~/.docker/config.json && chmod 600 ~/.docker/config.json"
           # Crear .env.prod en el servidor desde los secrets de GitHub
           # (mismo directorio que docker-compose.yml).
           # Quitar channel_binding=require de DATABASE_URL (no soportado por pg driver)
@@ -90,20 +87,12 @@ jobs:
           scp -P 2222 /tmp/env.production alvaro@62.171.175.92:/home/alvaro/.env.prod
           ssh -p 2222 alvaro@62.171.175.92 "chmod 600 /home/alvaro/.env.prod"
 
-          # Descargar la imagen con reintentos: el servidor puede tener
-          # conectividad IPv6 inestable hacia GHCR.
-          for intento in 1 2 3; do
-            if ssh -p 2222 alvaro@62.171.175.92 \
-              'docker pull ghcr.io/jazz09a/backend-crm-viajes:latest'; then
-              break
-            fi
-            if [ "$intento" -eq 3 ]; then
-              echo "::error::No se pudo descargar la imagen tras 3 intentos" >&2
-              exit 1
-            fi
-            echo "Reintentando docker pull ($intento/3)…"
-            sleep 15
-          done
+          # El servidor tiene conectividad IPv6 inestable hacia GHCR y el
+          # `docker pull` se corta a mitad de descarga. Transferimos la imagen
+          # ya construida desde el runner (IPv4) y la cargamos en su Docker.
+          docker save ghcr.io/jazz09a/backend-crm-viajes:latest \
+            | gzip -1 \
+            | ssh -p 2222 alvaro@62.171.175.92 'gunzip | docker load'
 
           ssh -p 2222 alvaro@62.171.175.92 \
             'docker compose -f /home/alvaro/docker-compose.yml --env-file /home/alvaro/.env.prod up -d --force-recreate'
