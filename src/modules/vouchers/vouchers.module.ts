@@ -14,9 +14,11 @@ import {
   Voucher,
 } from '../../database/entities';
 import { ArchivosModule } from '../archivos/archivos.module';
+import { ReservasModule } from '../reservas/reservas.module';
 import { VouchersController } from './vouchers.controller';
 import { VouchersService } from './vouchers.service';
 import { VoucherPdfService } from './voucher-pdf.service';
+import { VouchersGateway } from './vouchers.gateway';
 
 @Module({
   imports: [
@@ -34,9 +36,10 @@ import { VoucherPdfService } from './voucher-pdf.service';
     ]),
     ConfigModule,
     ArchivosModule,
+    ReservasModule,
   ],
   controllers: [VouchersController],
-  providers: [VouchersService, VoucherPdfService],
+  providers: [VouchersService, VoucherPdfService, VouchersGateway],
   exports: [VouchersService, VoucherPdfService],
 })
 export class VouchersModule {}
