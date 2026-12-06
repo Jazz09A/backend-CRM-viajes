@@ -423,7 +423,12 @@ export function tramosAEntidad(tramos: { dias_desde_salida: number; porcentaje_r
 
 export function configPublica(mapa: Map<string, unknown>): Record<string, unknown> {
   const get = <T>(k: string, def: T): T => (mapa.has(k) ? (mapa.get(k) as T) : def);
-  const whatsapp = mapa.get('agencia_whatsapp') ?? mapa.get('whatsapp_agencia') ?? '+584121234567';
+  // `whatsapp_agencia` es la clave canónica (la guarda el setup y el panel).
+  // `agencia_whatsapp` queda como compatibilidad para instalaciones antiguas.
+  const whatsapp =
+    [mapa.get('whatsapp_agencia'), mapa.get('agencia_whatsapp')]
+      .find((valor): valor is string => typeof valor === 'string' && valor.trim().length > 0)
+      ?.trim() ?? '+584121234567';
   return {
     agencia_nombre: get('agencia_nombre', 'Escapate Tours'),
     agencia_whatsapp: whatsapp,

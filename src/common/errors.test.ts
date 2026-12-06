@@ -56,6 +56,8 @@ describe('ApiError — factories', () => {
     [() => ApiError.enlaceInvalido(), 404, 'ENLACE_INVALIDO'],
     [() => ApiError.enlaceVencido(), 410, 'ENLACE_VENCIDO'],
     [() => ApiError.enlaceVencido('+584121234567'), 410, 'ENLACE_VENCIDO'],
+    [() => ApiError.reservaExpirada(), 410, 'RESERVA_EXPIRADA'],
+    [() => ApiError.reservaExpirada('+584121234567'), 410, 'RESERVA_EXPIRADA'],
   ];
 
   for (const [factory, status, codigo] of casos) {

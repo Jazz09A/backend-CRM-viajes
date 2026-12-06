@@ -34,14 +34,17 @@ describe('ReservaStateMachine · edge cases', () => {
 
   const repo = <T extends object>(e: new () => T) => ds.getRepository(e);
 
+  const valoresConfig: Record<string, unknown> = {
+    minutos_inactividad: 30,
+    hold_horas: 24,
+    enlace_vigencia_h: 72,
+    enlace_vigencia_horas: 60,
+    whatsapp_agencia: '+584121234567',
+  };
   const config = {
-    obtener: async (clave: string) =>
-      ({
-        minutos_inactividad: 30,
-        hold_horas: 24,
-        enlace_vigencia_h: 72,
-        whatsapp_agencia: '+584121234567',
-      })[clave] ?? null,
+    obtener: async (clave: string) => valoresConfig[clave] ?? null,
+    obtenerOpcional: async (clave: string) =>
+      clave in valoresConfig ? valoresConfig[clave] : undefined,
   } as unknown as ConfiguracionService;
 
   const sembrar = async () => {
@@ -235,7 +238,7 @@ describe('ReservaStateMachine · edge cases', () => {
       assert.equal((await repo(FechaTour).findOneByOrFail({ id: fechaId })).cupos_retenidos, 0);
     });
 
-    it('expirar desde pendiente_firma libera hold y revoca enlaces', async () => {
+    it('expirar desde pendiente_firma libera hold y conserva el enlace vigente', async () => {
       const r = await nuevaReserva('pendiente_firma');
       await repo(Reserva).update(r.id, { cupo_estado: 'retenido', cupo_pasajeros: 1 });
       await repo(FechaTour).update(fechaId, { cupos_retenidos: 1 });
@@ -243,7 +246,7 @@ describe('ReservaStateMachine · edge cases', () => {
 
       await sm.transicionar(r.id, 'expirar', actor);
       assert.equal((await repo(Reserva).findOneByOrFail({ id: r.id })).estado, 'expirada');
-      assert.equal((await repo(EnlaceReserva).findOneByOrFail({ reserva_id: r.id })).estado, 'revocado');
+      assert.equal((await repo(EnlaceReserva).findOneByOrFail({ reserva_id: r.id })).estado, 'vigente');
       assert.equal((await repo(FechaTour).findOneByOrFail({ id: fechaId })).cupos_retenidos, 0);
     });
 
@@ -344,6 +347,14 @@ describe('ReservaStateMachine · edge cases', () => {
       await assert.rejects(sm.crearEnlace('no-existe', 'admin-1'), (err: unknown) => {
         return (err as { codigo?: string }).codigo === 'NO_ENCONTRADO';
       });
+    });
+
+    it('crearEnlace usa enlace_vigencia_horas y nunca queda por debajo del hold', async () => {
+      const r = await nuevaReserva();
+      const { enlace: e } = await sm.crearEnlace(r.id, 'admin-1');
+      const restante = e.expira_en.getTime() - Date.now();
+      // La configuración de prueba tiene 60 h; el hold es 24 h.
+      assert.ok(restante > 59 * 3600_000 && restante <= 60 * 3600_000, `restante=${restante}`);
     });
 
     it('ajustarHold es no-op sin hold retenido', async () => {

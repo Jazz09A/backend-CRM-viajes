@@ -281,7 +281,7 @@ export class PublicoService {
         // Si el estado no admite expiración, igual respondemos vencido.
       }
       const whatsapp = (await this.configService.obtener('whatsapp_agencia')) as string | null;
-      throw ApiError.enlaceVencido(whatsapp ?? undefined);
+      throw ApiError.reservaExpirada(whatsapp ?? undefined);
     }
   }
 
@@ -572,16 +572,19 @@ export class PublicoService {
   }
 
   async reserva(token: string) {
+    // La vigencia del enlace se valida en `resolverPorToken`. La reserva
+    // puede estar expirada y el enlace seguir válido: en ese caso se devuelve
+    // el contexto con `progreso.cerrada` para que el cliente vea P-12.
     const { reserva } = await this.stateMachine.resolverPorToken(token);
-    // El ENLACE caduca si el cliente nunca inició (RF-4.4): 410 → P-10.
-    if (
-      reserva.estado === 'enlace_creado' &&
-      reserva.expira_en &&
-      new Date(reserva.expira_en).getTime() < Date.now()
-    ) {
-      throw ApiError.enlaceVencido((await this.configService.obtener('whatsapp_agencia')) as string | null ?? undefined);
+    let ctx = await this.cargarContexto(reserva.id);
+    try {
+      // Detecta el vencimiento aunque el worker todavía no haya pasado.
+      await this.validarHold(ctx);
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.codigo !== 'RESERVA_EXPIRADA') throw error;
+      // Ya quedó marcada como expirada: recargamos para devolver el cierre.
+      ctx = await this.cargarContexto(reserva.id);
     }
-    const ctx = await this.cargarContexto(reserva.id);
     return this.respuestaReserva(ctx);
   }
 
@@ -630,6 +633,7 @@ export class PublicoService {
     const { reserva } = await this.stateMachine.resolverPorToken(token);
     const ctx = await this.cargarContexto(reserva.id);
     this.validarAbierta(ctx);
+    await this.validarHold(ctx);
     this.validarVersion(ctx, version);
 
     const datos = {
@@ -809,6 +813,7 @@ export class PublicoService {
     const { reserva } = await this.stateMachine.resolverPorToken(token);
     const ctx = await this.cargarContexto(reserva.id);
     this.validarAbierta(ctx);
+    await this.validarHold(ctx);
     this.validarVersion(ctx, version);
 
     const max = Number(ctx.config.get('max_pasajeros_reserva') ?? 10);
@@ -962,6 +967,7 @@ export class PublicoService {
     const { reserva } = await this.stateMachine.resolverPorToken(token);
     const ctx = await this.cargarContexto(reserva.id);
     this.validarAbierta(ctx);
+    await this.validarHold(ctx);
     this.validarVersion(ctx, version);
 
     // Los puntos de referencia (p. ej. los específicos de Caracas) no se
@@ -995,7 +1001,7 @@ export class PublicoService {
     const { reserva } = await this.stateMachine.resolverPorToken(token);
     const ctx = await this.cargarContexto(reserva.id);
     this.validarAbierta(ctx);
-    this.validarHold(ctx);
+    await this.validarHold(ctx);
     this.validarVersion(ctx, version);
 
     const detalles: { campo: string; mensaje: string }[] = [];
@@ -1179,7 +1185,7 @@ export class PublicoService {
 
     const ctx = await this.cargarContexto(reserva.id);
     this.validarAbierta(ctx);
-    this.validarHold(ctx);
+    await this.validarHold(ctx);
     this.validarVersion(ctx, body.version);
 
     if (!body.acepta_politica) {
@@ -1300,7 +1306,7 @@ export class PublicoService {
 
     const ctx = await this.cargarContexto(reserva.id);
     this.validarAbierta(ctx);
-    this.validarHold(ctx);
+    await this.validarHold(ctx);
 
     // Los términos se aceptan una sola vez y la aceptación queda registrada en
     // la reserva (`terminos_version_id`, ver `completarPaso('terminos')`).
@@ -1531,6 +1537,7 @@ export class PublicoService {
     const { reserva } = await this.stateMachine.resolverPorToken(token);
     const ctx = await this.cargarContexto(reserva.id);
     this.validarAbierta(ctx);
+    await this.validarHold(ctx);
     this.validarReportePagoCliente(ctx);
 
     const metodoClave = String(body.metodo_clave ?? body.metodo ?? '');
