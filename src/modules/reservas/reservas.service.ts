@@ -6,7 +6,6 @@ import { EnlaceReserva, FechaTour, Pasajero, Reserva, Tour, TourFormVersion } fr
 import { ApiError } from '../../common/errors';
 import { nuevoTokenEnlace } from '../../common/crypto.util';
 import { CuposService } from '../cupos/cupos.service';
-import { ConfiguracionService } from '../configuracion/configuracion.service';
 import { ReservaStateMachine } from './reserva-state-machine';
 import { construirProgreso } from './progreso';
 import { CrearReservaDto } from './reservas.dto';
@@ -21,7 +20,6 @@ export class ReservasService {
     @InjectRepository(Tour) private readonly tours: Repository<Tour>,
     @InjectRepository(TourFormVersion) private readonly formVersions: Repository<TourFormVersion>,
     private readonly cupos: CuposService,
-    private readonly config: ConfiguracionService,
     private readonly stateMachine: ReservaStateMachine,
   ) {}
 
@@ -70,8 +68,7 @@ export class ReservasService {
       }),
     );
 
-    const { token } = await this.stateMachine.crearEnlace(reserva.id, usuarioId);
-    const vigenciaH = Number((await this.config.obtener('enlace_vigencia_h')) ?? 72);
+    const { token, enlace } = await this.stateMachine.crearEnlace(reserva.id, usuarioId);
     const advertencias: string[] = [];
     if (disponibilidad.disponible <= 3) advertencias.push('Quedan pocos cupos');
 
@@ -80,7 +77,7 @@ export class ReservasService {
       enlace: {
         token,
         url: `/r/${token}`,
-        expira_en: new Date(Date.now() + vigenciaH * 3600 * 1000).toISOString(),
+        expira_en: enlace.expira_en.toISOString(),
       },
       whatsapp_url: this.whatsappUrl(token, reserva.id),
       advertencias,

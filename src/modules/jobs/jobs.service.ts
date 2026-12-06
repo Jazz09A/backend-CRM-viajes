@@ -243,10 +243,8 @@ export class JobsService implements OnModuleInit, OnModuleDestroy {
         ['expirada', 'liberado', reservaId],
       );
       void afectados(d, upd);
-      await em.query(
-        `UPDATE enlace_reserva SET estado = ${ph(d, 0)}, revocado_en = ${ph(d, 1)} WHERE reserva_id = ${ph(d, 2)} AND estado IN (${ph(d, 3)}, ${ph(d, 4)})`,
-        ['revocado', new Date().toISOString(), reservaId, 'vigente', 'usado'],
-      );
+      // El enlace conserva su propia vigencia; no se revoca al expirar la
+      // reserva. La cancelación manual es la que invalida el acceso.
     });
   }
 

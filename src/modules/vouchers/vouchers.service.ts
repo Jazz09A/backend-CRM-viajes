@@ -7,6 +7,7 @@ import { Archivo, Configuracion, Firma, OutboxEvento, PlantillaTerminosVersion, 
 import { ApiError } from '../../common/errors';
 import { ArchivosService } from '../archivos/archivos.service';
 import { VoucherPdfService } from './voucher-pdf.service';
+import { VouchersGateway } from './vouchers.gateway';
 import { generarHtmlVoucher } from './voucher-template';
 import { horaLegible } from '../reservas/domain';
 import { ph } from '../../common/sql.util';
@@ -31,6 +32,7 @@ export class VouchersService {
     @InjectRepository(Configuracion) private readonly configRepo: Repository<Configuracion>,
     private readonly archivosService: ArchivosService,
     private readonly pdfService: VoucherPdfService,
+    private readonly vouchersGateway: VouchersGateway,
     private readonly config: ConfigService,
   ) {}
 
@@ -113,6 +115,14 @@ export class VouchersService {
         .andWhere('id != :voucherId', { voucherId: voucher.id })
         .andWhere('vigente = :vigente', { vigente: true })
         .execute();
+
+      // Push al cliente que espera en la pantalla del voucher: cambia el
+      // estado sin recargar. Sin sockets suscritos es un no-op (queda el
+      // polling del frontend como respaldo).
+      this.vouchersGateway.avisarListo(voucher.reserva_id, {
+        voucher_id: voucher.id,
+        version: voucher.version,
+      });
 
       this.logger.log(`Voucher ${voucherId} generado exitosamente`);
     } catch (error) {

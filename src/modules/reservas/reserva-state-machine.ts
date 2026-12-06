@@ -148,7 +148,7 @@ export class ReservaStateMachine {
           }
           r.cupo_estado = 'retenido';
         }
-        const holdHoras = Number((await this.config.obtener('hold_horas')) ?? 24);
+        const holdHoras = await this.numeroConfig('hold_horas', 24);
         r.cupo_pasajeros = n;
         r.cupo_opciones = opciones;
         r.resumen_confirmado_en = new Date();
@@ -279,11 +279,10 @@ export class ReservaStateMachine {
           r.cupo_estado = 'liberado';
         }
         r.expira_en = null;
-        const d = this.ds.options.type as string;
-        await em.query(
-          `UPDATE enlace_reserva SET estado = ${ph(d, 0)}, revocado_en = ${ph(d, 1)} WHERE reserva_id = ${ph(d, 2)} AND estado IN (${ph(d, 3)}, ${ph(d, 4)})`,
-          ['revocado', new Date().toISOString(), r.id, 'vigente', 'usado'],
-        );
+        // El enlace NO se revoca aquí: su vigencia es independiente de la
+        // reserva. Así el cliente puede reabrirlo después del vencimiento y
+        // ver el estado real («tu reserva expiró») en vez de «enlace inválido».
+        // La cancelación manual sí revoca los enlaces (ver transición cancelar).
         await em.save(Reserva, r);
       },
     },
@@ -367,8 +366,46 @@ export class ReservaStateMachine {
    * el formulario. Cada actividad la refresca.
    */
   async ventanaInactividad(): Promise<Date> {
-    const minutos = Number((await this.config.obtener('minutos_inactividad')) ?? 30);
+    const minutos = await this.numeroConfig('minutos_inactividad', 30);
     return new Date(Date.now() + minutos * 60_000);
+  }
+
+  /** Lee una clave numérica de configuración y cae al valor seguro si es inválida. */
+  private async numeroConfig(clave: string, defecto: number): Promise<number> {
+    try {
+      const valor = Number(await this.config.obtener(clave));
+      return Number.isFinite(valor) && valor > 0 ? valor : defecto;
+    } catch {
+      return defecto;
+    }
+  }
+
+  /**
+   * Vigencia efectiva del enlace. Prefiere la clave nueva persistida y cae a
+   * la antigua para instalaciones que todavía no la tienen. Nunca queda por
+   * debajo del hold ni de la ventana de inactividad.
+   */
+  private async enlaceVigenciaHoras(): Promise<number> {
+    let configurada: number | undefined;
+    try {
+      const nueva = Number(await this.config.obtenerOpcional('enlace_vigencia_horas'));
+      if (Number.isFinite(nueva) && nueva > 0) {
+        configurada = nueva;
+      } else {
+        const vieja = Number(await this.config.obtenerOpcional('enlace_vigencia_h'));
+        if (Number.isFinite(vieja) && vieja > 0) configurada = vieja;
+      }
+    } catch {
+      configurada = undefined;
+    }
+    return Math.max(configurada ?? 72, await this.minimaVigenciaHoras());
+  }
+
+  /** El enlace debe durar al menos una hora más que la ventana más larga. */
+  private async minimaVigenciaHoras(): Promise<number> {
+    const hold = await this.numeroConfig('hold_horas', 24);
+    const minutos = await this.numeroConfig('minutos_inactividad', 30);
+    return Math.max(hold + 1, Math.ceil(minutos / 60) + 1);
   }
 
   /**
@@ -396,7 +433,10 @@ export class ReservaStateMachine {
   async crearEnlace(reservaId: string, usuarioId: string, vigenteHoras?: number) {
     const reserva = await this.reservas.findOne({ where: { id: reservaId } });
     if (!reserva) throw ApiError.noEncontrado('Reserva');
-    const horas = vigenteHoras ?? Number((await this.config.obtener('enlace_vigencia_h')) ?? 72);
+    const horas = Math.max(
+      vigenteHoras ?? (await this.enlaceVigenciaHoras()),
+      await this.minimaVigenciaHoras(),
+    );
     const { token, hash } = nuevoTokenEnlace();
     const enlace = await this.enlaces.save(
       this.enlaces.create({
@@ -410,15 +450,28 @@ export class ReservaStateMachine {
     return { enlace, token };
   }
 
+  /** WhatsApp configurado, con compatibilidad para la clave antigua. */
+  private async whatsappAgencia(): Promise<string | undefined> {
+    try {
+      const nueva = await this.config.obtenerOpcional('whatsapp_agencia');
+      if (typeof nueva === 'string' && nueva.trim()) return nueva.trim();
+      const vieja = await this.config.obtenerOpcional('agencia_whatsapp');
+      return typeof vieja === 'string' && vieja.trim() ? vieja.trim() : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
   /** Resuelve el token del cliente → reserva (sin exponer IDs, spec 7). */
   async resolverPorToken(token: string) {
     const enlace = await this.enlaces.findOne({ where: { token_hash: hashToken(token) } });
-    if (!enlace || enlace.estado === 'revocado') throw ApiError.enlaceInvalido();
+    if (!enlace || enlace.estado === 'revocado') {
+      throw ApiError.enlaceInvalido(await this.whatsappAgencia());
+    }
     if (enlace.estado === 'vencido' || enlace.expira_en < new Date()) {
       enlace.estado = 'vencido';
       await this.enlaces.save(enlace);
-      const whatsapp = (await this.config.obtener('whatsapp_agencia')) as string | null;
-      throw ApiError.enlaceVencido(whatsapp ?? undefined);
+      throw ApiError.enlaceVencido(await this.whatsappAgencia());
     }
     const reserva = await this.reservas.findOne({ where: { id: enlace.reserva_id } });
     if (!reserva) throw ApiError.enlaceInvalido();

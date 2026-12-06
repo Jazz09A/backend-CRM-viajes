@@ -465,6 +465,16 @@ describe('serializers — configPublica', () => {
     assert.equal(c['abono_minimo_porcentaje'], 30);
   });
 
+  it('whatsapp_agencia gana sobre agencia_whatsapp si existen las dos', () => {
+    const c = configPublica(
+      mapa([
+        ['whatsapp_agencia', '+584141563709'],
+        ['agencia_whatsapp', '+584121234567'],
+      ]),
+    );
+    assert.equal(c['agencia_whatsapp'], '+584141563709');
+  });
+
   it('quirk: Boolean("false") es true para flags string (documentado)', () => {
     const c = configPublica(mapa([['permite_sobreventa', 'false']]));
     assert.equal(c['permite_sobreventa'], true); // string truthy

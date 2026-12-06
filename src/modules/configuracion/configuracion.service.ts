@@ -53,6 +53,16 @@ export class ConfiguracionService {
     throw ApiError.noEncontrado('Clave de configuración');
   }
 
+  /**
+   * Lee solo lo que está persistido, sin aplicar defaults. Sirve para
+   * distinguir una clave nueva de su valor por defecto y mantener
+   * compatibilidad con instalaciones que aún usan la clave antigua.
+   */
+  async obtenerOpcional(clave: string) {
+    const fila = await this.config.findOne({ where: { clave } });
+    return fila?.valor;
+  }
+
   async listar() {
     const filas = await this.config.find();
     const mapa = new Map(filas.map((f) => [f.clave, f.valor]));

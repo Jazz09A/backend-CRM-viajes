@@ -4,16 +4,19 @@ import { JwtService } from '@nestjs/jwt';
 import type { IncomingMessage } from 'http';
 import type { Server as HttpServer } from 'http';
 import { WebSocket, WebSocketServer } from 'ws';
+import { desmontarWsPorRuta, montarWsPorRuta } from '../../common/ws.util';
 
 const RUTA_WS = '/ws';
 
 /**
  * Gateway WebSocket para notificaciones del panel admin.
  *
- * Se monta manualmente sobre el servidor HTTP de Fastify en la ruta `/ws`.
- * El navegador no puede enviar `Authorization` en el handshake, así que el
- * access token viaja como `?token=` y se verifica con el mismo JwtService
- * del guard HTTP. Solo emite hacia los clientes: el panel no envía mensajes.
+ * Se monta sobre el servidor HTTP de Fastify en la ruta `/ws` usando el
+ * dispatcher compartido de `ws.util` (varios gateways pueden convivir en
+ * el mismo servidor). El navegador no puede enviar `Authorization` en el
+ * handshake, así que el access token viaja como `?token=` y se verifica
+ * con el mismo JwtService del guard HTTP. Solo emite hacia los clientes:
+ * el panel no envía mensajes.
  */
 @Injectable()
 export class NotificacionesGateway implements OnModuleInit, OnModuleDestroy {
@@ -37,7 +40,7 @@ export class NotificacionesGateway implements OnModuleInit, OnModuleDestroy {
       return;
     }
 
-    this.wss = new WebSocketServer({ server: httpServer, path: RUTA_WS });
+    this.wss = montarWsPorRuta(httpServer, RUTA_WS);
     this.wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
       void this.autenticar(ws, req);
     });
@@ -47,7 +50,7 @@ export class NotificacionesGateway implements OnModuleInit, OnModuleDestroy {
   onModuleDestroy() {
     for (const cliente of this.clientes) cliente.close();
     this.clientes.clear();
-    this.wss?.close();
+    desmontarWsPorRuta(RUTA_WS);
   }
 
   /** Reenvía una notificación ya serializada a todos los admins conectados. */

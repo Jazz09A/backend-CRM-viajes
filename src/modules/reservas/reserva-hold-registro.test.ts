@@ -41,9 +41,11 @@ describe('ReservaStateMachine · cupo reservado tras iniciar el registro', () =>
   let secuencia = 0;
 
   /** Config mínima con las dos claves que gobiernan los tiempos. */
+  const valoresConfig: Record<string, unknown> = { minutos_inactividad: 30, hold_horas: 24 };
   const config = {
-    obtener: async (clave: string) =>
-      ({ minutos_inactividad: 30, hold_horas: 24 })[clave] ?? null,
+    obtener: async (clave: string) => valoresConfig[clave] ?? null,
+    obtenerOpcional: async (clave: string) =>
+      clave in valoresConfig ? valoresConfig[clave] : undefined,
   } as unknown as ConfiguracionService;
 
   const MIN = 60_000;

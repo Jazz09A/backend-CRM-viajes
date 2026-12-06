@@ -95,8 +95,15 @@ export class ApiError extends HttpException {
     );
   }
 
-  static enlaceInvalido() {
-    return new ApiError(HttpStatus.NOT_FOUND, 'ENLACE_INVALIDO', 'Este enlace no es válido o fue revocado');
+  static enlaceInvalido(whatsapp?: string) {
+    return new ApiError(
+      HttpStatus.NOT_FOUND,
+      'ENLACE_INVALIDO',
+      'Este enlace no es válido o fue revocado',
+      undefined,
+      undefined,
+      whatsapp ? { whatsapp } : undefined,
+    );
   }
 
   static enlaceVencido(whatsapp?: string) {
@@ -106,6 +113,26 @@ export class ApiError extends HttpException {
       whatsapp
         ? `Este enlace venció. Contacta a la agencia por WhatsApp: ${whatsapp}`
         : 'Este enlace venció. Contacta a la agencia para obtener uno nuevo.',
+      undefined,
+      undefined,
+      whatsapp ? { whatsapp } : undefined,
+    );
+  }
+
+  /**
+   * La reserva venció por inactividad, pero el enlace sigue siendo válido.
+   * Se distingue de `ENLACE_VENCIDO` para que el cliente vea el estado real.
+   */
+  static reservaExpirada(whatsapp?: string) {
+    return new ApiError(
+      HttpStatus.GONE,
+      'RESERVA_EXPIRADA',
+      whatsapp
+        ? `El tiempo para completar esta reserva terminó. Escríbenos por WhatsApp: ${whatsapp}`
+        : 'El tiempo para completar esta reserva terminó. Escríbenos para ayudarte.',
+      undefined,
+      undefined,
+      whatsapp ? { whatsapp } : undefined,
     );
   }
 }

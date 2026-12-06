@@ -40,6 +40,11 @@ import { ReservaStateMachine } from '../reservas/reserva-state-machine';
 import { PagosService } from '../pagos/pagos.service';
 import { ComprobanteService } from '../pagos/comprobante.service';
 import { ConfiguracionService } from '../configuracion/configuracion.service';
+import {
+  leerEnteroConfig,
+  normalizarWhatsapp,
+  validarTiemposReserva,
+} from '../configuracion/tiempos-reserva';
 import { CuposService } from '../cupos/cupos.service';
 import { FechasService } from '../fechas/fechas.service';
 import { ToursService } from '../tours/tours.service';
@@ -2149,16 +2154,104 @@ export class AdminFxService {
 
   async guardarConfiguracion(body: Record<string, unknown>, usuarioId: string) {
     // Acepta la forma frontend (config plana) o {clave, valor}.
-    const pares: [string, unknown][] = [];
+    const entradas = new Map<string, unknown>();
     if (typeof body.clave === 'string') {
-      pares.push([body.clave, body.valor]);
+      entradas.set(body.clave, body.valor);
     } else {
       for (const [k, v] of Object.entries(body)) {
         if (['id', 'clave', 'valor'].includes(k)) continue;
-        pares.push([k, v]);
+        entradas.set(k, v);
       }
     }
-    for (const [clave, valor] of pares) {
+
+    const cambios = new Map<string, unknown>();
+
+    // WhatsApp: `whatsapp_agencia` es la clave canónica. Se escriben las dos
+    // para no romper clientes antiguos que todavía lean `agencia_whatsapp`.
+    const whatsappBruto =
+      entradas.get('whatsapp_agencia') ?? entradas.get('agencia_whatsapp');
+    if (whatsappBruto !== undefined) {
+      const telefono = normalizarWhatsapp(whatsappBruto);
+      cambios.set('whatsapp_agencia', telefono);
+      cambios.set('agencia_whatsapp', telefono);
+    }
+
+    // Vigencia del enlace: la clave nueva manda; se conserva la antigua como
+    // espejo para compatibilidad.
+    const enlaceBruto =
+      entradas.get('enlace_vigencia_horas') ?? entradas.get('enlace_vigencia_h');
+    if (enlaceBruto !== undefined) {
+      const horas = leerEnteroConfig(enlaceBruto);
+      if (horas === null) {
+        throw ApiError.validacion('La vigencia del enlace debe ser un número entero de horas.', [
+          {
+            campo: 'enlace_vigencia_horas',
+            codigo: 'VALIDACION',
+            mensaje: 'Escribe un número entero de horas.',
+          },
+        ]);
+      }
+      cambios.set('enlace_vigencia_horas', horas);
+      cambios.set('enlace_vigencia_h', horas);
+    }
+
+    for (const clave of ['minutos_inactividad', 'hold_horas'] as const) {
+      if (!entradas.has(clave)) continue;
+      const valor = leerEnteroConfig(entradas.get(clave));
+      if (valor === null) {
+        throw ApiError.validacion('El tiempo de reserva debe ser un número entero.', [
+          {
+            campo: clave,
+            codigo: 'VALIDACION',
+            mensaje: 'Escribe un número entero.',
+          },
+        ]);
+      }
+      cambios.set(clave, valor);
+    }
+
+    for (const [clave, valor] of entradas) {
+      if (
+        [
+          'agencia_whatsapp',
+          'whatsapp_agencia',
+          'enlace_vigencia_h',
+          'enlace_vigencia_horas',
+          'minutos_inactividad',
+          'hold_horas',
+        ].includes(clave)
+      ) {
+        continue;
+      }
+      cambios.set(clave, valor);
+    }
+
+    const tocaTiempos = [
+      'minutos_inactividad',
+      'hold_horas',
+      'enlace_vigencia_h',
+      'enlace_vigencia_horas',
+    ].some((clave) => entradas.has(clave));
+
+    if (tocaTiempos) {
+      const actuales = await this.configService.listar();
+      const minutos =
+        leerEnteroConfig(cambios.get('minutos_inactividad') ?? actuales['minutos_inactividad']) ?? NaN;
+      const hold = leerEnteroConfig(cambios.get('hold_horas') ?? actuales['hold_horas']) ?? NaN;
+      const enlace =
+        leerEnteroConfig(
+          cambios.get('enlace_vigencia_horas') ??
+            actuales['enlace_vigencia_horas'] ??
+            actuales['enlace_vigencia_h'],
+        ) ?? NaN;
+      validarTiemposReserva({
+        minutos_inactividad: minutos,
+        hold_horas: hold,
+        enlace_vigencia_horas: enlace,
+      });
+    }
+
+    for (const [clave, valor] of cambios) {
       await this.configService.guardar(clave, valor, usuarioId);
     }
     const mapa = await this.configService.listar();
