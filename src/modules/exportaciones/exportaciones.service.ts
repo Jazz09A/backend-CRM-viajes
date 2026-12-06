@@ -15,6 +15,7 @@ import {
 } from '../../database/entities';
 import { ApiError } from '../../common/errors';
 import { afectados, ph } from '../../common/sql.util';
+import { descifrarONull } from '../../common/datos-sensibles';
 import { ArchivosService } from '../archivos/archivos.service';
 import { UsuarioActual } from '../../common/decorators/current-user.decorator';
 import { Rol } from '../../common/decorators/roles.decorator';
@@ -529,46 +530,131 @@ export class ExportacionesService {
     }
   }
 
+  /**
+   * Manifiesto de una salida: una fila por pasajero de reservas no
+   * canceladas, con la **cédula completa y la fecha de nacimiento en claro**
+   * (documento interno de la agencia; la exportación ya queda auditada con
+   * solicitante y fecha). Mismo diseño que las hojas de cocina: título con
+   * la salida, encabezado con color, cebra y total.
+   */
   private async hojaManifest(wb: Workbook, filtros: Record<string, unknown>) {
     const fechaTourId = filtros.fecha_tour_id as string;
     if (!fechaTourId) throw ApiError.validacion('fecha_tour_id es requerido');
 
-    const ws = wb.addWorksheet('Manifest');
-    ws.columns = [
-      { header: 'Orden', key: 'orden', width: 8 },
-      { header: 'Nombre', key: 'nombre', width: 30 },
-      { header: 'Categoría', key: 'categoria', width: 15 },
-      { header: 'Documento', key: 'documento', width: 15 },
-      { header: 'Titular', key: 'titular', width: 10 },
-      { header: 'Reserva', key: 'reserva', width: 15 },
-      { header: 'Teléfono', key: 'telefono', width: 15 },
-      { header: 'Punto de salida', key: 'punto_salida', width: 34 },
-    ];
-
     const d = this.ds.options.type as string;
+    const [salida] = await this.ds.query(
+      `SELECT t.nombre AS tour, ft.fecha_salida, ft.hora_salida
+       FROM fecha_tour ft
+       JOIN tour t ON t.id = ft.tour_id
+       WHERE ft.id = ${ph(d, 0)}`,
+      [fechaTourId],
+    );
+    if (!salida) throw ApiError.noEncontrado('Salida');
+
     const rows = await this.ds.query(
-      `SELECT p.orden, p.nombre, p.categoria, p.documento_ultimos4, p.es_titular,
-              p.telefono, p.respuestas, r.codigo, r.respuestas_globales
+      `SELECT p.orden, p.nombre, p.categoria, p.tipo_doc, p.documento_enc, p.fecha_nacimiento_enc,
+              p.es_titular, p.telefono, p.respuestas, r.codigo, r.respuestas_globales
        FROM pasajero p
        JOIN reserva r ON r.id = p.reserva_id
        WHERE r.fecha_tour_id = ${ph(d, 0)} AND r.estado != 'cancelada'
-       ORDER BY p.orden`,
+       ORDER BY r.codigo, p.orden`,
       [fechaTourId],
     );
     const puntos = await this.mapaPuntos();
 
-    for (const row of rows) {
-      ws.addRow({
-        orden: row.orden,
-        nombre: row.nombre,
-        categoria: row.categoria,
-        documento: row.documento_ultimos4 ? `***${row.documento_ultimos4}` : '',
-        titular: row.es_titular ? 'Sí' : 'No',
-        reserva: row.codigo ?? '',
-        telefono: row.telefono ?? '',
-        punto_salida: this.puntoDeRespuestas(row, puntos),
-      });
-    }
+    const ws = wb.addWorksheet('Manifest');
+    const TOTAL_COLUMNAS = 9;
+    [8, 30, 15, 18, 18, 10, 15, 16, 34].forEach((ancho, indice) => {
+      ws.getColumn(indice + 1).width = ancho;
+    });
+
+    const bordeSuave = { style: 'thin' as const, color: { argb: BORDE_SUAVE } };
+    const estiloTitulo = {
+      font: { bold: true, size: 14, color: { argb: TINTA_BLANCA } },
+      fill: { type: 'pattern' as const, pattern: 'solid' as const, fgColor: { argb: RELLENO_TITULO } },
+      alignment: { vertical: 'middle' as const },
+    };
+    const estiloEncabezado = {
+      font: { bold: true, color: { argb: TINTA_BLANCA } },
+      fill: { type: 'pattern' as const, pattern: 'solid' as const, fgColor: { argb: RELLENO_TITULO } },
+      border: { bottom: { style: 'medium' as const, color: { argb: RELLENO_TITULO } } },
+    };
+    const estiloTotal = {
+      font: { bold: true },
+      fill: { type: 'pattern' as const, pattern: 'solid' as const, fgColor: { argb: RELLENO_TOTAL } },
+      border: { top: bordeSuave },
+    };
+
+    const fecha = String(salida.fecha_salida ?? '');
+    const fechaLegible = this.fechaLegible(fecha);
+    const titulo = `Manifiesto · ${salida.tour} · ${fechaLegible} · ${horaLegible(String(salida.hora_salida ?? ''))}`;
+    const ultimaColumna = String.fromCharCode(64 + TOTAL_COLUMNAS);
+
+    const filaTitulo = ws.addRow([titulo]);
+    ws.mergeCells(`A${filaTitulo.number}:${ultimaColumna}${filaTitulo.number}`);
+    filaTitulo.height = 24;
+    for (let c = 1; c <= TOTAL_COLUMNAS; c++) filaTitulo.getCell(c).style = estiloTitulo;
+
+    const filaEncabezado = ws.addRow([
+      'Orden',
+      'Nombre',
+      'Categoría',
+      'Documento',
+      'Fecha de nacimiento',
+      'Titular',
+      'Reserva',
+      'Teléfono',
+      'Punto de salida',
+    ]);
+    for (let c = 1; c <= TOTAL_COLUMNAS; c++) filaEncabezado.getCell(c).style = estiloEncabezado;
+
+    rows.forEach((row, indice) => {
+      const fila = ws.addRow([
+        row.orden,
+        String(row.nombre ?? ''),
+        CATEGORIAS_LEGIBLES[String(row.categoria ?? '')] ?? String(row.categoria ?? ''),
+        this.documentoLegible(row.tipo_doc, descifrarONull(row.documento_enc)),
+        this.fechaLegible(descifrarONull(row.fecha_nacimiento_enc)),
+        row.es_titular ? 'Sí' : 'No',
+        String(row.codigo ?? ''),
+        String(row.telefono ?? ''),
+        this.puntoDeRespuestas(row, puntos),
+      ]);
+      if (indice % 2 === 1) {
+        for (let c = 1; c <= TOTAL_COLUMNAS; c++) {
+          fila.getCell(c).fill = {
+            type: 'pattern',
+            pattern: 'solid',
+            fgColor: { argb: RELLENO_CEBRA },
+          };
+        }
+      }
+    });
+
+    const filaTotal = ws.addRow([`Total de pasajeros: ${rows.length}`]);
+    ws.mergeCells(`A${filaTotal.number}:${ultimaColumna}${filaTotal.number}`);
+    for (let c = 1; c <= TOTAL_COLUMNAS; c++) filaTotal.getCell(c).style = estiloTotal;
+
+    ws.autoFilter = {
+      from: { row: 2, column: 1 },
+      to: { row: 2 + rows.length, column: TOTAL_COLUMNAS },
+    };
+    ws.views = [{ state: 'frozen', ySplit: 2 }];
+    ws.pageSetup = { orientation: 'landscape', fitToPage: true, fitToWidth: 1 };
+  }
+
+  /** "V-12345678" para documentos tipados; el resto va tal cual. */
+  private documentoLegible(tipo: unknown, documento: string): string {
+    if (!documento) return '';
+    const t = String(tipo ?? '').toUpperCase();
+    return t === 'V' || t === 'E' || t === 'P' ? `${t}-${documento}` : documento;
+  }
+
+  /** "2026-12-20" → "20/12/2026" (ISO legible para el manifiesto). */
+  private fechaLegible(iso: string): string {
+    const texto = String(iso ?? '');
+    const [anio, mes, dia] = texto.split('-');
+    return anio && mes && dia ? `${dia}/${mes}/${anio}` : texto;
   }
 
   /**
