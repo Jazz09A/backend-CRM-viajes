@@ -19,6 +19,42 @@ export function indiceCiego(clave: string, valorNormalizado: string): string {
   return createHmac('sha256', clave).update(valorNormalizado).digest('hex');
 }
 
+// ── Enlace de descarga del voucher enviado por correo ──────────────────────
+// El correo no puede depender del token del enlace de reserva (caduca con la
+// reserva) ni de una URL firmada de 5 minutos del storage: se firma un enlace
+// propio, de larga duración, que sólo autoriza descargar ese voucher.
+
+/** Firma HMAC-SHA256 de un payload arbitrario (hex). */
+export function firmarEnlaceHmac(secreto: string, payload: string): string {
+  return createHmac('sha256', secreto).update(payload).digest('hex');
+}
+
+/** Firma del enlace `descarga-email` del voucher (exp en segundos Unix). */
+export function firmarEnlaceVoucher(
+  secreto: string,
+  voucherId: string,
+  expiraEn: Date,
+): { exp: number; sig: string } {
+  const exp = Math.floor(expiraEn.getTime() / 1000);
+  const sig = firmarEnlaceHmac(secreto, `voucher-email:${voucherId}:${exp}`);
+  return { exp, sig };
+}
+
+/** Verifica firma y expiración del enlace `descarga-email` del voucher. */
+export function verificarEnlaceVoucher(
+  secreto: string,
+  voucherId: string,
+  exp: number,
+  sig: string,
+): boolean {
+  if (!Number.isFinite(exp) || exp <= 0) return false;
+  if (exp * 1000 < Date.now()) return false;
+  const esperado = firmarEnlaceHmac(secreto, `voucher-email:${voucherId}:${exp}`);
+  const a = Buffer.from(sig);
+  const b = Buffer.from(esperado);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
 const SCRYPT_N = 16384;
 const SCRYPT_R = 8;
 const SCRYPT_P = 1;

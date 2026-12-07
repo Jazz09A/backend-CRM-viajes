@@ -11,6 +11,40 @@ import { VouchersGateway } from './vouchers.gateway';
 import { generarHtmlVoucher } from './voucher-template';
 import { horaLegible } from '../reservas/domain';
 import { ph } from '../../common/sql.util';
+import { firmarEnlaceVoucher } from '../../common/crypto.util';
+import { EmailOtpService } from '../correo/otp.service';
+
+/** "15 de diciembre de 2026" desde 'YYYY-MM-DD' (sin desfase de zona). */
+function formatearFechaLarga(fecha: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(fecha.trim());
+  if (!m) return fecha;
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  return d.toLocaleDateString('es-VE', { day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+const ETIQUETA_CATEGORIA: Record<string, string> = {
+  adulto: 'adultos',
+  nino: 'niños',
+  tercera_edad: 'tercera edad',
+  infante: 'infantes',
+};
+
+/** "3 pasajeros (2 adultos, 1 niño)" a partir de las categorías. */
+function resumenPasajeros(pasajeros: { categoria?: string | null }[]): string {
+  const total = pasajeros.length;
+  if (total === 0) return 'Sin pasajeros';
+  const porCategoria = new Map<string, number>();
+  for (const p of pasajeros) {
+    const cat = p.categoria ?? 'adulto';
+    porCategoria.set(cat, (porCategoria.get(cat) ?? 0) + 1);
+  }
+  const partes = [...porCategoria.entries()].map(([cat, n]) => {
+    const etiqueta = ETIQUETA_CATEGORIA[cat] ?? cat;
+    const singular = etiqueta.endsWith('s') ? etiqueta.slice(0, -1) : etiqueta;
+    return `${n} ${n === 1 ? singular : etiqueta}`;
+  });
+  return `${total} ${total === 1 ? 'pasajero' : 'pasajeros'} (${partes.join(', ')})`;
+}
 
 /** Vouchers PDF (spec 6.6, 8.7). La generación real corre en el worker. */
 @Injectable()
@@ -34,6 +68,7 @@ export class VouchersService {
     private readonly pdfService: VoucherPdfService,
     private readonly vouchersGateway: VouchersGateway,
     private readonly config: ConfigService,
+    private readonly correo: EmailOtpService,
   ) {}
 
   listarPorReserva(reservaId: string) {
@@ -124,6 +159,16 @@ export class VouchersService {
         version: voucher.version,
       });
 
+      // Enviar el voucher por correo al titular verificado. Un fallo de correo
+      // no invalida el voucher ya generado.
+      try {
+        await this.enviarVoucherPorCorreo(voucher.reserva_id);
+      } catch (error) {
+        this.logger.error(
+          `No se pudo enviar el voucher ${voucherId} por correo: ${(error as Error).message}`,
+        );
+      }
+
       this.logger.log(`Voucher ${voucherId} generado exitosamente`);
     } catch (error) {
       this.logger.error(`Error generando voucher ${voucherId}: ${error}`);
@@ -132,6 +177,65 @@ export class VouchersService {
       await this.vouchers.save(voucher);
       throw error; // Re-lanzar para que el worker reintente
     }
+  }
+
+  /**
+   * Envía por correo el voucher vigente al correo verificado del titular.
+   *
+   * Sólo se envía si `reserva.correo_verificado` tiene valor (el titular pasó
+   * el OTP) y el voucher está listo. Es idempotente a nivel de datos: cada
+   * regeneración reenvía la versión vigente.
+   */
+  private async enviarVoucherPorCorreo(reservaId: string): Promise<void> {
+    const reserva = await this.reservas.findOne({ where: { id: reservaId } });
+    if (!reserva?.correo_verificado) return;
+
+    const voucher = await this.vouchers.findOne({
+      where: { reserva_id: reservaId, vigente: true, estado: 'listo' },
+      order: { version: 'DESC' },
+    });
+    if (!voucher?.archivo_id) return;
+
+    const datos = await this.cargarDatosVoucher(reservaId);
+    const { buffer } = await this.archivosService.obtenerBuffer(voucher.archivo_id);
+
+    // Enlace de larga duración firmado con HMAC: el correo no puede depender
+    // del token del enlace de reserva (caduca con la reserva) ni de una URL
+    // firmada del storage de 5 minutos.
+    const baseApi = this.config.get<string>('PUBLIC_API_URL') ?? 'http://localhost:3001/api/v1';
+    const secreto = this.config.get<string>('FILE_SIGNING_SECRET') ?? 'dev-file-secret-cambiar';
+    const dias = Number(this.config.get<string>('VOUCHER_EMAIL_LINK_TTL_DAYS') ?? 30);
+    const { exp, sig } = firmarEnlaceVoucher(
+      secreto,
+      voucher.id,
+      new Date(Date.now() + dias * 24 * 3600 * 1000),
+    );
+    const voucherUrl = `${baseApi}/public/voucher/${voucher.id}/descarga-email?exp=${exp}&sig=${sig}`;
+
+    const total = Number(reserva.total_usd ?? 0);
+    const pagado = Math.max(
+      0,
+      Number(reserva.aprobado_usd ?? 0) - Number(reserva.reembolsado_usd ?? 0),
+    );
+    const saldo = Math.max(0, total - pagado);
+    const dinero = (n: number) => `$${n.toFixed(2)}`;
+
+    await this.correo.enviarVoucher({
+      to: reserva.correo_verificado,
+      customerName: datos.titularNombre,
+      voucherCode: datos.codigoReserva,
+      tourName: datos.tourNombre,
+      tourDate: formatearFechaLarga(datos.fechaSalida),
+      meetingTime: datos.horaSalida ? horaLegible(datos.horaSalida) : 'Por confirmar',
+      meetingPoint: datos.puntoAbordaje,
+      passengers: resumenPasajeros(datos.pasajeros),
+      total: dinero(total),
+      paid: dinero(pagado),
+      balance: dinero(saldo),
+      status: 'Reserva confirmada',
+      voucherUrl,
+      pdf: buffer,
+    });
   }
 
   private async outbox(tipo: string, payload: Record<string, unknown>) {
@@ -275,6 +379,8 @@ export class VouchersService {
             : '';
         return {
           nombre: p.nombre,
+          // Categoría para el resumen del correo ("3 pasajeros (2 adultos…)").
+          categoria: p.categoria ?? null,
           // Sin etiqueta de categoría en el voucher: los menores de 5 años
           // viajan gratis y sólo se muestra la nota de «sin costo».
           nota:

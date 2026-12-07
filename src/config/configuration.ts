@@ -29,6 +29,28 @@ export interface AppConfig {
   cookieSameSite: 'lax' | 'strict' | 'none';
   fileSigningSecret: string;
   metricsEnabled?: boolean;
+  // ── Correo transaccional (OTP y vouchers vía Resend) ────────────────────
+  // Opcionales: los consumidores aplican sus propios fallbacks (así un
+  // AppConfig parcial, como el de las pruebas, sigue siendo válido).
+  /** Clave de la API de Resend. Sin ella (y fuera de producción) el correo
+   *  entra en modo eco: no envía y el OTP viaja en la respuesta. */
+  resendApiKey?: string;
+  /** Remitente verificado, p.ej. `Escapate Tours <reservas@dominio.com>`. */
+  mailFrom?: string;
+  /** Logo del correo (URL absoluta pública). */
+  mailLogoUrl?: string;
+  /** WhatsApp de soporte mostrado en el voucher (con o sin formato). */
+  supportWhatsapp?: string;
+  /** Secreto HMAC de los códigos OTP. Si falta se deriva de JWT_SECRET. */
+  otpSecret?: string;
+  /** Modo eco explícito: devuelve `codigo_dev` sin enviar correo. */
+  otpDevEcho?: boolean;
+  /** Alias/id del template de Resend para la verificación del correo. */
+  resendTemplateOtp?: string;
+  /** Alias/id del template de Resend para el voucher. */
+  resendTemplateVoucher?: string;
+  /** Vigencia (días) del enlace de descarga del voucher enviado por correo. */
+  voucherEmailLinkTtlDays?: number;
 }
 
 export function loadConfig(): AppConfig {
@@ -46,6 +68,7 @@ export function loadConfig(): AppConfig {
   if (storageDriver === 's3' && !process.env.S3_BUCKET) {
     throw new Error('S3_BUCKET es obligatorio cuando STORAGE_DRIVER=s3');
   }
+  const publicAppUrl = process.env.PUBLIC_APP_URL ?? 'http://localhost:8080';
   return {
     port: Number(process.env.PORT ?? 3001),
     corsOrigins: (process.env.CORS_ORIGINS ?? 'http://localhost:8080')
@@ -70,7 +93,7 @@ export function loadConfig(): AppConfig {
     s3SecretAccessKey: process.env.S3_SECRET_ACCESS_KEY,
     s3ForcePathStyle: process.env.S3_FORCE_PATH_STYLE,
     signedUrlTtlSeconds: Number(process.env.SIGNED_URL_TTL_SECONDS ?? 300),
-    publicAppUrl: process.env.PUBLIC_APP_URL ?? 'http://localhost:8080',
+    publicAppUrl,
     publicApiUrl: (process.env.PUBLIC_API_URL ?? 'http://localhost:3001').replace(/\/+$/, ''),
     cookieSameSite: (() => {
       const v = (process.env.COOKIE_SAMESITE ?? 'lax').toLowerCase();
@@ -81,5 +104,14 @@ export function loadConfig(): AppConfig {
     })(),
     fileSigningSecret: process.env.FILE_SIGNING_SECRET ?? 'dev-file-secret-cambiar',
     metricsEnabled: process.env.METRICS_ENABLED !== 'false',
+    resendApiKey: process.env.RESEND_API_KEY,
+    mailFrom: process.env.MAIL_FROM,
+    mailLogoUrl: process.env.MAIL_LOGO_URL ?? `${publicAppUrl}/logo-escapate.png`,
+    supportWhatsapp: process.env.SUPPORT_WHATSAPP ?? '+58 412 1234567',
+    otpSecret: process.env.OTP_SECRET,
+    otpDevEcho: process.env.OTP_DEV_ECHO === 'true',
+    resendTemplateOtp: process.env.RESEND_TEMPLATE_OTP ?? 'email-verification',
+    resendTemplateVoucher: process.env.RESEND_TEMPLATE_VOUCHER ?? 'booking-confirmation',
+    voucherEmailLinkTtlDays: Number(process.env.VOUCHER_EMAIL_LINK_TTL_DAYS ?? 30),
   };
 }

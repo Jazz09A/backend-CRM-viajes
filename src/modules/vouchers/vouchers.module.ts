@@ -15,6 +15,7 @@ import {
 } from '../../database/entities';
 import { ArchivosModule } from '../archivos/archivos.module';
 import { ReservasModule } from '../reservas/reservas.module';
+import { CorreoModule } from '../correo/correo.module';
 import { VouchersController } from './vouchers.controller';
 import { VouchersService } from './vouchers.service';
 import { VoucherPdfService } from './voucher-pdf.service';
@@ -37,6 +38,7 @@ import { VouchersGateway } from './vouchers.gateway';
     ConfigModule,
     ArchivosModule,
     ReservasModule,
+    CorreoModule,
   ],
   controllers: [VouchersController],
   providers: [VouchersService, VoucherPdfService, VouchersGateway],

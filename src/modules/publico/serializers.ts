@@ -220,6 +220,8 @@ export function reservaPublica(opts: {
     tasa_aplicada: null,
     expira_en: iso(r.expira_en),
     version: r.version,
+    // Correo del titular verificado por OTP (null si aún no se verificó).
+    correo_verificado: r.correo_verificado ?? null,
     paso_actual: pasoActual,
     ...(r.referencia_interna ? { referencia_interna: r.referencia_interna } : {}),
     ...(r.requiere_accion || r.requiere_accion_motivo

@@ -14,6 +14,7 @@ import {
 } from '@nestjs/common';
 import { FastifyReply, FastifyRequest } from 'fastify';
 import { EnlaceAuthGuard } from './enlace-auth.guard';
+import { OtpLimiteGuard } from './otp-limite.guard';
 import { PublicoService } from './publico.service';
 import { Public } from '../../common/decorators/roles.decorator';
 
@@ -61,6 +62,28 @@ export class PublicoController {
   async guardarTitular(@Headers('x-enlace-token') token: string, @Body() body: Record<string, unknown>) {
     const { version, ...datos } = body;
     return this.service.guardarTitular(token, datos, typeof version === 'number' ? version : undefined);
+  }
+
+  // ── verificación del correo del titular (OTP) ────────────────────────
+
+  @Post('reserva/correo/solicitar')
+  @UseGuards(EnlaceAuthGuard, OtpLimiteGuard)
+  async solicitarOtp(@Headers('x-enlace-token') token: string, @Body() body: Record<string, unknown>) {
+    return this.service.solicitarOtp(
+      token,
+      String(body['email'] ?? ''),
+      String(body['name'] ?? ''),
+    );
+  }
+
+  @Post('reserva/correo/verificar')
+  @UseGuards(EnlaceAuthGuard, OtpLimiteGuard)
+  async verificarOtp(@Headers('x-enlace-token') token: string, @Body() body: Record<string, unknown>) {
+    return this.service.verificarOtp(
+      token,
+      String(body['email'] ?? ''),
+      String(body['codigo'] ?? ''),
+    );
   }
 
   /** Autocompletado del titular: datos de una reserva anterior por documento. */
@@ -217,6 +240,29 @@ export class PublicoController {
       return reply.header('content-type', resultado.mime).header('content-disposition', 'attachment; filename="voucher.pdf"').send(resultado.contenido);
     }
     throw new Error('Respuesta inválida de descargarVoucherPublico');
+  }
+
+  /**
+   * Descarga del voucher desde el correo — enlace firmado con HMAC de larga
+   * duración (`exp`/`sig`), sin token de enlace. Lo usa el botón «Descargar
+   * voucher en PDF» del correo del voucher.
+   */
+  @Get('voucher/:id/descarga-email')
+  async descargarVoucherEmail(
+    @Param('id') id: string,
+    @Query('exp') exp: string | undefined,
+    @Query('sig') sig: string | undefined,
+    @Res() reply: FastifyReply,
+  ) {
+    const resultado = await this.service.descargarVoucherEmail(id, exp ?? '', sig ?? '');
+    if ('url' in resultado && resultado.url) {
+      // S3: redirigir a URL firmada
+      return reply.redirect(resultado.url);
+    }
+    if ('contenido' in resultado) {
+      return reply.header('content-type', resultado.mime).header('content-disposition', 'attachment; filename="voucher.pdf"').send(resultado.contenido);
+    }
+    throw new Error('Respuesta inválida de descargarVoucherEmail');
   }
 
   /** Verificación QR pública — sin auth, datos mínimos (spec 7). */

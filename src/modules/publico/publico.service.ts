@@ -1,4 +1,5 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, In, Repository } from 'typeorm';
 import { createHash, randomUUID } from 'crypto';
@@ -28,7 +29,7 @@ import {
   Voucher,
 } from '../../database/entities';
 import { ApiError } from '../../common/errors';
-import { hashToken, nuevoTokenEnlace, sha256Hex } from '../../common/crypto.util';
+import { hashToken, nuevoTokenEnlace, sha256Hex, verificarEnlaceVoucher } from '../../common/crypto.util';
 import { cifrarONull, cifrarTexto, descifrarONull, indiceDocumento, ultimos4 } from '../../common/datos-sensibles';
 import { ReservaStateMachine } from '../reservas/reserva-state-machine';
 import { ConfiguracionService } from '../configuracion/configuracion.service';
@@ -37,6 +38,8 @@ import { PagosService } from '../pagos/pagos.service';
 import { ComprobanteService } from '../pagos/comprobante.service';
 import { ArchivosService } from '../archivos/archivos.service';
 import { VouchersService } from '../vouchers/vouchers.service';
+import { EmailOtpService } from '../correo/otp.service';
+import type { AppConfig } from '../../config/configuration';
 import {
   calcularPrecioAdministrado,
   categoriaPorEdad,
@@ -131,10 +134,12 @@ export class PublicoService {
     @InjectRepository(Archivo) private readonly archivos: Repository<Archivo>,
     private readonly stateMachine: ReservaStateMachine,
     private readonly configService: ConfiguracionService,
+    private readonly config: ConfigService<AppConfig, true>,
     private readonly cupos: CuposService,
     private readonly pagosService: PagosService,
     private readonly archivosService: ArchivosService,
     private readonly vouchersService: VouchersService,
+    private readonly correo: EmailOtpService,
     private readonly comprobanteService: ComprobanteService,
   ) {}
 
@@ -726,6 +731,14 @@ export class PublicoService {
     if (fotoTitular !== undefined) titular.documento_imagen_id = fotoTitular;
     await this.pasajeros.save(titular);
 
+    // Si el correo del titular cambia respecto al que se verificó, la
+    // verificación deja de ser válida y hay que confirmarlo otra vez.
+    const correoVerificado = (ctx.reserva.correo_verificado ?? '').trim().toLowerCase();
+    if (correoVerificado !== datos.correo.trim().toLowerCase()) {
+      ctx.reserva.correo_verificado = null;
+      ctx.reserva.correo_verificado_en = null;
+    }
+
     ctx.reserva.version += 1;
     ctx.reserva.ultima_actividad_en = new Date();
     await this.tocarInactividad(ctx.reserva);
@@ -733,6 +746,68 @@ export class PublicoService {
     await this.sincronizarClientes(reserva.id);
     // Devuelve el id de la foto para que el cliente sepa que quedó guardada.
     return { version: ctx.reserva.version, documento_imagen_id: titular.documento_imagen_id ?? null };
+  }
+
+  /**
+   * Solicita un código OTP para verificar el correo del titular.
+   * El correo queda verificado en la reserva sólo tras confirmar el código.
+   */
+  async solicitarOtp(token: string, email: string, name: string) {
+    const { reserva } = await this.stateMachine.resolverPorToken(token);
+    this.validarReservaAbierta(reserva);
+    const correo = validarCorreo(email);
+    if (!correo.ok) {
+      throw ApiError.validacion(correo.mensaje!, [
+        { campo: 'correo', codigo: 'VALIDACION', mensaje: correo.mensaje! },
+      ]);
+    }
+    const nombre = name.trim() || 'cliente';
+    return this.correo.solicitar(email, nombre);
+  }
+
+  /**
+   * Verifica el código OTP y marca `reserva.correo_verificado` con el correo.
+   * El paso "titular" no puede completarse hasta que este correo coincida con
+   * el del titular.
+   */
+  async verificarOtp(token: string, email: string, codigo: string) {
+    const { reserva } = await this.stateMachine.resolverPorToken(token);
+    this.validarReservaAbierta(reserva);
+
+    const correo = validarCorreo(email);
+    if (!correo.ok) {
+      throw ApiError.validacion(correo.mensaje!, [
+        { campo: 'correo', codigo: 'VALIDACION', mensaje: correo.mensaje! },
+      ]);
+    }
+    if (!/^\d{6}$/.test(codigo.trim())) {
+      throw ApiError.validacion('Escribe el código de 6 dígitos.', [
+        { campo: 'codigo', codigo: 'VALIDACION', mensaje: 'Escribe el código de 6 dígitos.' },
+      ]);
+    }
+
+    const { verificationToken } = await this.correo.verificar(email, codigo);
+    await this.correo.marcarVerificado(email, verificationToken);
+
+    reserva.correo_verificado = email.trim().toLowerCase();
+    reserva.correo_verificado_en = new Date();
+    // No se incrementa `version`: es un control de concurrencia de los datos
+    // editables del formulario y aquí sólo se marca una verificación interna.
+    reserva.ultima_actividad_en = new Date();
+    await this.tocarInactividad(reserva);
+    await this.reservas.save(reserva);
+
+    return { verificado: true };
+  }
+
+  private validarReservaAbierta(reserva: Reserva): void {
+    if (ESTADOS_CERRADOS.has(reserva.estado)) {
+      throw new ApiError(
+        HttpStatus.CONFLICT,
+        'RESERVA_CERRADA',
+        'Esta reserva ya no admite cambios.',
+      );
+    }
   }
 
   /**
@@ -1013,6 +1088,15 @@ export class PublicoService {
       if (!descifrarONull(t?.fecha_nacimiento_enc)) detalles.push({ campo: 'fecha_nacimiento', mensaje: 'Escribe la fecha de nacimiento.' });
       if (!t?.documento_imagen_id) {
         detalles.push({ campo: 'documento_imagen', mensaje: 'Sube la foto del documento de identidad.' });
+      }
+      // El correo del titular debe estar verificado por OTP.
+      const correoTitular = (t?.correo ?? '').trim().toLowerCase();
+      const correoVerificado = (ctx.reserva.correo_verificado ?? '').trim().toLowerCase();
+      if (!correoTitular || correoVerificado !== correoTitular) {
+        detalles.push({
+          campo: 'correo',
+          mensaje: 'Verifica tu correo electrónico para continuar.',
+        });
       }
     }
 
@@ -1695,6 +1779,31 @@ export class PublicoService {
     const urlFirmada = await this.archivosService.obtenerUrlFirmada(voucher.archivo_id);
     // Storage local/s3: si la URL es relativa (driver local), leer el buffer
     // server-side y devolverlo directamente.
+    if (!urlFirmada.startsWith('http')) {
+      const { buffer, mime } = await this.archivosService.obtenerBuffer(voucher.archivo_id);
+      return { contenido: buffer, mime };
+    }
+    return { url: urlFirmada };
+  }
+
+  /**
+   * Descarga del voucher desde el correo: enlace firmado con HMAC de larga
+   * duración (`exp`/`sig`), sin token de enlace. Lo usa el botón «Descargar
+   * voucher en PDF» del correo del voucher.
+   */
+  async descargarVoucherEmail(voucherId: string, expParam: string, sig: string) {
+    const exp = Number(expParam);
+    const secreto = this.config.get('fileSigningSecret', { infer: true });
+    if (!verificarEnlaceVoucher(secreto, voucherId, exp, sig ?? '')) {
+      throw ApiError.noAutenticado('El enlace del voucher no es válido o expiró.');
+    }
+    const voucher = await this.vouchers.findOne({ where: { id: voucherId } });
+    if (!voucher || voucher.estado !== 'listo' || !voucher.archivo_id) {
+      throw ApiError.noEncontrado('Voucher');
+    }
+    // Mismo destino que `descargarVoucherPublico`: URL firmada del storage o
+    // buffer directo cuando el driver local sirve el archivo por el API.
+    const urlFirmada = await this.archivosService.obtenerUrlFirmada(voucher.archivo_id);
     if (!urlFirmada.startsWith('http')) {
       const { buffer, mime } = await this.archivosService.obtenerBuffer(voucher.archivo_id);
       return { contenido: buffer, mime };

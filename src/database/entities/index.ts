@@ -1,4 +1,5 @@
 import { AuditLog, EmailLog, Idempotencia, NotificacionPanel, OutboxEvento, ReservaEstadoHistorial } from './soporte.entities';
+import { EmailOtp, EmailVerificacion } from './correo.entities';
 import { Archivo, Exportacion, Factura, Firma, Pago, Reembolso, Voucher } from './operacion.entities';
 import { Cliente, ContadorCodigo, CupoMovimiento, EnlaceReserva, Pasajero, Reserva, ReservaAjuste, ReservaLinea } from './reserva.entities';
 import { CampoBiblioteca, CupoOpcion, FechaSobrecupo, FechaTour, PuntoSalida, Tarifa, Tour, TourFormVersion, TourPrecio, TourPuntoAbordaje } from './catalogo.entities';
@@ -18,7 +19,7 @@ export type {
 
 export {
   AuditLog, Archivo, CampoBiblioteca, Cliente, CodigoPromocional, Configuracion,
-  ContadorCodigo, CupoMovimiento, CupoOpcion, EmailLog, EnlaceReserva, Exportacion,
+  ContadorCodigo, CupoMovimiento, CupoOpcion, EmailLog, EmailOtp, EmailVerificacion, EnlaceReserva, Exportacion,
   Factura,
   FechaSobrecupo, FechaTour, Firma, MetodoPago, NotificacionPanel, OutboxEvento,
   Pasajero, Pago, PlantillaMensaje, PlantillaTerminos, PlantillaTerminosVersion,
@@ -37,6 +38,6 @@ export const TODAS_ENTIDADES = [
   Cliente, Reserva, EnlaceReserva, Pasajero, ReservaLinea, ReservaAjuste,
   CupoMovimiento, ContadorCodigo,
   Archivo, Firma, Pago, Reembolso, Voucher, Factura, Exportacion,
-  ReservaEstadoHistorial, AuditLog, OutboxEvento, EmailLog, NotificacionPanel,
+  ReservaEstadoHistorial, AuditLog, OutboxEvento, EmailLog, EmailOtp, EmailVerificacion, NotificacionPanel,
   Idempotencia,
 ];

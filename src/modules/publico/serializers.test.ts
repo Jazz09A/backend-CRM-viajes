@@ -288,6 +288,24 @@ describe('serializers — reservaPublica', () => {
     assert.equal(sinTitular['titular'], null);
     assert.equal((sinTitular['acompanantes'] as unknown[]).length, 1);
   });
+
+  it('correo_verificado se expone (null cuando no hay verificación)', () => {
+    const sinVerificar = reservaPublica({
+      r: reserva({}),
+      pasajeros: [],
+      fechaSalida: 'f',
+      tarifas: [],
+    });
+    assert.equal(sinVerificar['correo_verificado'], null);
+
+    const verificado = reservaPublica({
+      r: reserva({ correo_verificado: 'ana@example.com' }),
+      pasajeros: [],
+      fechaSalida: 'f',
+      tarifas: [],
+    });
+    assert.equal(verificado['correo_verificado'], 'ana@example.com');
+  });
 });
 
 describe('serializers — firma, voucher y catálogo', () => {
