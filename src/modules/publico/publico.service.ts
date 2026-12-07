@@ -732,11 +732,22 @@ export class PublicoService {
     await this.pasajeros.save(titular);
 
     // Si el correo del titular cambia respecto al que se verificó, la
-    // verificación deja de ser válida y hay que confirmarlo otra vez.
+    // verificación deja de ser válida — salvo que ese correo ya se haya
+    // verificado antes con el mismo documento: el OTP es una sola vez por
+    // persona+correo y se hereda entre reservas.
+    const correoTitular = datos.correo.trim().toLowerCase();
     const correoVerificado = (ctx.reserva.correo_verificado ?? '').trim().toLowerCase();
-    if (correoVerificado !== datos.correo.trim().toLowerCase()) {
+    if (correoVerificado !== correoTitular) {
       ctx.reserva.correo_verificado = null;
       ctx.reserva.correo_verificado_en = null;
+      if (
+        correoTitular &&
+        titular.documento_idx &&
+        (await this.correoYaVerificadoConDocumento(titular.documento_idx, correoTitular, reserva.id))
+      ) {
+        ctx.reserva.correo_verificado = correoTitular;
+        ctx.reserva.correo_verificado_en = new Date();
+      }
     }
 
     ctx.reserva.version += 1;
@@ -745,7 +756,37 @@ export class PublicoService {
     await this.reservas.save(ctx.reserva);
     await this.sincronizarClientes(reserva.id);
     // Devuelve el id de la foto para que el cliente sepa que quedó guardada.
-    return { version: ctx.reserva.version, documento_imagen_id: titular.documento_imagen_id ?? null };
+    return {
+      version: ctx.reserva.version,
+      documento_imagen_id: titular.documento_imagen_id ?? null,
+      correo_verificado: ctx.reserva.correo_verificado ?? null,
+    };
+  }
+
+  /**
+   * ¿Este correo ya fue verificado por OTP con este mismo documento en otra
+   * reserva? El `correo` del pasajero previo debe coincidir también: si el
+   * titular de aquella reserva cambió de persona, la verificación no aplica.
+   */
+  private async correoYaVerificadoConDocumento(
+    documentoIdx: string,
+    correo: string,
+    excluirReservaId: string,
+  ): Promise<boolean> {
+    const titulares = await this.pasajeros.find({
+      where: { documento_idx: documentoIdx, es_titular: true },
+      take: 50,
+    });
+    const reservaIds = titulares
+      .filter(
+        (p) => p.reserva_id !== excluirReservaId && (p.correo ?? '').trim().toLowerCase() === correo,
+      )
+      .map((p) => p.reserva_id);
+    if (!reservaIds.length) return false;
+    const previa = await this.reservas.findOne({
+      where: { id: In(reservaIds), correo_verificado: correo },
+    });
+    return previa !== null;
   }
 
   /**
