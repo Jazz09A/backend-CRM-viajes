@@ -19,6 +19,16 @@ export class AuditoriaController {
     return this.service.listar({ entidad, entidad_id, usuario_id, accion, desde, hasta });
   }
 
+  @Get('correos')
+  correos(
+    @Query('estado') estado?: string,
+    @Query('plantilla') plantilla?: string,
+    @Query('destinatario') destinatario?: string,
+    @Query('reserva_id') reserva_id?: string,
+  ) {
+    return this.service.correos({ estado, plantilla, destinatario, reserva_id });
+  }
+
   @Get('verificar-cadena')
   verificar(@Query('desde') desde?: string) {
     return this.service.verificarCadena(desde);

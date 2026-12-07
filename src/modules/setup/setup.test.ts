@@ -7,6 +7,7 @@ import { JwtService } from '@nestjs/jwt';
 import {
   AuditLog,
   Configuracion,
+  EmailLog,
   Sesion,
   Usuario,
   UsuarioRecoveryCode,
@@ -53,7 +54,7 @@ describe('SetupService (onboarding)', () => {
     ds = new DataSource({
       type: 'better-sqlite3',
       database: ':memory:',
-      entities: [Usuario, Sesion, UsuarioRecoveryCode, Configuracion, AuditLog],
+      entities: [Usuario, Sesion, UsuarioRecoveryCode, Configuracion, AuditLog, EmailLog],
       synchronize: true,
     });
     await ds.initialize();
@@ -76,7 +77,10 @@ describe('SetupService (onboarding)', () => {
       jwtStub,
       configStub,
     );
-    const auditoria = new AuditoriaService(ds.getRepository(AuditLog));
+    const auditoria = new AuditoriaService(
+      ds.getRepository(AuditLog),
+      ds.getRepository(EmailLog),
+    );
     service = new SetupService(
       ds,
       ds.getRepository(Usuario),
