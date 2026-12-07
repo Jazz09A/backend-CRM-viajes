@@ -43,6 +43,8 @@ export interface SendVoucherRequest {
   status: string;
   voucherUrl: string;
   pdf?: Buffer;
+  /** Reserva dueña del correo: queda en `email_log.reserva_id`. */
+  reservaId?: string;
 }
 
 /** Normaliza un correo a minúsculas sin espacios. */
@@ -102,9 +104,15 @@ export class EmailOtpService {
     return nodeEnv !== 'production' && !this.config.get('resendApiKey', { infer: true });
   }
 
-  /** Envía un correo con un template publicado de Resend (vía HTTP, sin SDK). */
-  private async enviarCorreo(envio: EnvioCorreo): Promise<boolean> {
-    if (this.devEcho) return false;
+  /**
+   * Envía un correo con un template publicado de Resend (vía HTTP, sin SDK).
+   * Devuelve `enviado=false` en modo eco; si no, el id del mensaje de Resend
+   * (`proveedor_msg_id` en `email_log`, para consultar la entrega después).
+   */
+  private async enviarCorreo(
+    envio: EnvioCorreo,
+  ): Promise<{ enviado: boolean; msgId?: string }> {
+    if (this.devEcho) return { enviado: false };
 
     const apiKey = this.config.get('resendApiKey', { infer: true });
     const from = this.config.get('mailFrom', { infer: true });
@@ -141,7 +149,15 @@ export class EmailOtpService {
         `No se pudo enviar el correo (${respuesta.status}).`,
       );
     }
-    return true;
+
+    let msgId: string | undefined;
+    try {
+      const data = (await respuesta.json()) as { id?: string };
+      if (typeof data?.id === 'string') msgId = data.id;
+    } catch {
+      // Resend puede responder sin JSON: el envío ya quedó confirmado.
+    }
+    return { enviado: true, ...(msgId ? { msgId } : {}) };
   }
 
   /** Registra el envío en `email_log` y la métrica `emails_total`. */
@@ -150,16 +166,20 @@ export class EmailOtpService {
     destinatario: string;
     asunto: string;
     enviado: boolean;
+    reservaId?: string;
+    msgId?: string;
     error?: string;
   }): Promise<void> {
     // En modo eco no hay envío real: se registra como `en_cola` para que el
     // staging muestre qué se habría enviado, pero no se cuenta como métrica.
     const eco = this.devEcho;
     await this.store.logEmail({
+      ...(params.reservaId ? { reserva_id: params.reservaId } : {}),
       plantilla_clave: params.plantilla,
       destinatario: params.destinatario,
       asunto: params.asunto,
       estado: params.enviado ? 'enviado' : eco ? 'en_cola' : 'fallido',
+      ...(params.msgId ? { proveedor_msg_id: params.msgId } : {}),
       ...(params.error ? { error: params.error } : {}),
     });
     if (!eco) {
@@ -176,6 +196,7 @@ export class EmailOtpService {
   async solicitar(
     emailInput: string,
     name: string,
+    reservaId?: string,
   ): Promise<{
     expiresAt: string;
     cooldownSeconds: number;
@@ -223,9 +244,9 @@ export class EmailOtpService {
       this.config.get('resendTemplateOtp', { infer: true }) ?? 'email-verification';
     const expiraMinutos = String(OTP_TTL_MS / 60000);
 
-    let enviado = false;
+    let resultado: { enviado: boolean; msgId?: string };
     try {
-      enviado = await this.enviarCorreo({
+      resultado = await this.enviarCorreo({
         to: email,
         subject: asunto,
         templateId,
@@ -246,17 +267,25 @@ export class EmailOtpService {
         destinatario: email,
         asunto,
         enviado: false,
+        ...(reservaId ? { reservaId } : {}),
         error: error instanceof Error ? error.message : 'Error desconocido',
       });
       throw error;
     }
 
-    await this.registrarEnvio({ plantilla: 'otp', destinatario: email, asunto, enviado });
+    await this.registrarEnvio({
+      plantilla: 'otp',
+      destinatario: email,
+      asunto,
+      enviado: resultado.enviado,
+      ...(reservaId ? { reservaId } : {}),
+      ...(resultado.msgId ? { msgId: resultado.msgId } : {}),
+    });
 
     return {
       expiresAt: expiresAt.toISOString(),
       cooldownSeconds: Math.ceil(COOLDOWN_MS / 1000),
-      enviado,
+      enviado: resultado.enviado,
       ...(this.devEcho ? { codigo_dev: codigo } : {}),
     };
   }
@@ -339,9 +368,9 @@ export class EmailOtpService {
     const templateId =
       this.config.get('resendTemplateVoucher', { infer: true }) ?? 'booking-confirmation';
 
-    let enviado = false;
+    let resultado: { enviado: boolean; msgId?: string };
     try {
-      enviado = await this.enviarCorreo({
+      resultado = await this.enviarCorreo({
         to: email,
         subject: asunto,
         templateId,
@@ -383,11 +412,19 @@ export class EmailOtpService {
         destinatario: email,
         asunto,
         enviado: false,
+        ...(data.reservaId ? { reservaId: data.reservaId } : {}),
         error: error instanceof Error ? error.message : 'Error desconocido',
       });
       throw error;
     }
 
-    await this.registrarEnvio({ plantilla: 'voucher', destinatario: email, asunto, enviado });
+    await this.registrarEnvio({
+      plantilla: 'voucher',
+      destinatario: email,
+      asunto,
+      enviado: resultado.enviado,
+      ...(data.reservaId ? { reservaId: data.reservaId } : {}),
+      ...(resultado.msgId ? { msgId: resultado.msgId } : {}),
+    });
   }
 }

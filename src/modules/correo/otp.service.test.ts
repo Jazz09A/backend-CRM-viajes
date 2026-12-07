@@ -31,10 +31,12 @@ class StoreMemoria {
   otps: Registro[] = [];
   verificaciones: Verificacion[] = [];
   logs: {
+    reserva_id?: string;
     plantilla_clave: string;
     destinatario: string;
     asunto?: string | null;
     estado: string;
+    proveedor_msg_id?: string | null;
     error?: string | null;
   }[] = [];
   private seq = 0;
@@ -100,10 +102,12 @@ class StoreMemoria {
   }
 
   async logEmail(data: {
+    reserva_id?: string;
     plantilla_clave: string;
     destinatario: string;
     asunto?: string | null;
     estado: string;
+    proveedor_msg_id?: string | null;
     error?: string | null;
   }) {
     this.logs.push(data);
@@ -144,7 +148,11 @@ const CORREO_NORM = 'titular@example.com';
 function fetchOk(llamadas: LlamadaResend[]) {
   return async (url: string, init: RequestInit) => {
     llamadas.push({ url, body: JSON.parse(init.body as string) });
-    return { ok: true, status: 200 } as Response;
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({ id: 'msg_resend_1' }),
+    } as unknown as Response;
   };
 }
 
@@ -238,7 +246,7 @@ describe('EmailOtpService — envío real por Resend (template id)', () => {
     const llamadas: LlamadaResend[] = [];
     const servicio = servicioCon(store, configEnvio(), fetchOk(llamadas));
 
-    const resultado = await servicio.solicitar(CORREO, 'Ana Pérez');
+    const resultado = await servicio.solicitar(CORREO, 'Ana Pérez', 'res-1');
 
     assert.equal(resultado.enviado, true);
     assert.equal(resultado.codigo_dev, undefined);
@@ -258,6 +266,10 @@ describe('EmailOtpService — envío real por Resend (template id)', () => {
     // Con template no se puede mandar html/text.
     assert.equal(body.html, undefined);
     assert.equal(store.logs.at(-1)?.estado, 'enviado');
+    // El registro queda enlazado a la reserva y con el id del correo en Resend.
+    const log = store.logs.at(-1) as Record<string, unknown>;
+    assert.equal(log['reserva_id'], 'res-1');
+    assert.equal(log['proveedor_msg_id'], 'msg_resend_1');
   });
 
   it('si Resend falla elimina el OTP (permite reintento) y registra fallido', async () => {
@@ -380,6 +392,7 @@ describe('EmailOtpService — envío del voucher', () => {
     status: 'Reserva confirmada',
     voucherUrl: 'https://api.example.com/public/voucher/vou-1/descarga-email?exp=1&sig=ab',
     pdf: Buffer.from('pdf-falso'),
+    reservaId: 'res-9',
   };
 
   it('envía con template.booking-confirmation, variables del contrato y PDF adjunto', async () => {
@@ -405,6 +418,11 @@ describe('EmailOtpService — envío del voucher', () => {
     assert.equal(body.attachments?.[0].content, datosVoucher.pdf.toString('base64'));
     assert.equal(store.logs.at(-1)?.estado, 'enviado');
     assert.equal(store.logs.at(-1)?.plantilla_clave, 'voucher');
+    assert.equal((store.logs.at(-1) as { reserva_id?: string }).reserva_id, 'res-9');
+    assert.equal(
+      (store.logs.at(-1) as { proveedor_msg_id?: string }).proveedor_msg_id,
+      'msg_resend_1',
+    );
   });
 
   it('si Resend falla registra fallido y propaga el error', async () => {

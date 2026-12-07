@@ -762,7 +762,7 @@ export class PublicoService {
       ]);
     }
     const nombre = name.trim() || 'cliente';
-    return this.correo.solicitar(email, nombre);
+    return this.correo.solicitar(email, nombre, reserva.id);
   }
 
   /**

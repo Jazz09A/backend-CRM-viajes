@@ -235,6 +235,7 @@ export class VouchersService {
       status: 'Reserva confirmada',
       voucherUrl,
       pdf: buffer,
+      reservaId,
     });
   }
 
