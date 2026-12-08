@@ -42,6 +42,7 @@ import {
   parsearPaginacion,
 } from '../../common/pagination';
 import { patronBusqueda } from '../../common/sql.util';
+import { normalizePaginatedResponse } from '../../../lib/api';
 import { ArchivosService } from '../archivos/archivos.service';
 import { ReservasService } from '../reservas/reservas.service';
 import { ReservaStateMachine } from '../reservas/reserva-state-machine';
@@ -1499,7 +1500,10 @@ export class AdminFxService {
       };
       Object.assign(item, s);
     }
-    return { items, next_cursor: siguiente_cursor, total };
+    return normalizePaginatedResponse(
+      { items, next_cursor: siguiente_cursor, total },
+      "items",
+    );
   }
 
   /** Conteo y próxima salida por tour, en una sola query para la página. */
