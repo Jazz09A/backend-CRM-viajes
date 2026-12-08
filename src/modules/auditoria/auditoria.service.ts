@@ -1,8 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { AuditLog } from '../../database/entities';
+import { AuditLog, EmailLog } from '../../database/entities';
 import { sha256Hex } from '../../common/crypto.util';
+
+/** Los ids son UUID v7 generados en la app: los primeros 48 bits son el
+ *  tiempo unix en milisegundos, así que la fecha del log se puede derivar
+ *  del propio id sin columna extra. */
+export function fechaDeIdUuidV7(id: string): string {
+  const ms = Number.parseInt(id.replace(/-/g, '').slice(0, 12), 16);
+  return Number.isFinite(ms) && ms > 0 ? new Date(ms).toISOString() : new Date(0).toISOString();
+}
 
 export interface EntradaAuditoria {
   actorTipo: string;
@@ -23,7 +31,10 @@ export interface EntradaAuditoria {
  */
 @Injectable()
 export class AuditoriaService {
-  constructor(@InjectRepository(AuditLog) private readonly repo: Repository<AuditLog>) {}
+  constructor(
+    @InjectRepository(AuditLog) private readonly repo: Repository<AuditLog>,
+    @InjectRepository(EmailLog) private readonly correosRepo: Repository<EmailLog>,
+  ) {}
 
   async registrar(entrada: EntradaAuditoria) {
     const ultimo = await this.repo.find({ order: { id: 'DESC' }, take: 1 });
@@ -74,6 +85,40 @@ export class AuditoriaService {
     if (query.desde) qb.andWhere('a.ocurrido_en >= :d', { d: query.desde });
     if (query.hasta) qb.andWhere('a.ocurrido_en <= :h', { h: query.hasta });
     return qb.getMany();
+  }
+
+  /**
+   * Registro de envíos de correo (OTP y vouchers) para monitoreo. Los ids
+   * son UUID v7, así que ordenar por `id` equivale a ordenar por fecha.
+   */
+  async correos(query: {
+    estado?: string;
+    plantilla?: string;
+    destinatario?: string;
+    reserva_id?: string;
+  }) {
+    const qb = this.correosRepo
+      .createQueryBuilder('c')
+      .orderBy('c.id', 'DESC')
+      .take(200);
+    if (query.estado) qb.andWhere('c.estado = :e', { e: query.estado });
+    if (query.plantilla) qb.andWhere('c.plantilla_clave = :p', { p: query.plantilla });
+    if (query.destinatario) {
+      qb.andWhere('c.destinatario LIKE :d', { d: `%${query.destinatario}%` });
+    }
+    if (query.reserva_id) qb.andWhere('c.reserva_id = :r', { r: query.reserva_id });
+    const filas = await qb.getMany();
+    return filas.map((c) => ({
+      id: c.id,
+      fecha: fechaDeIdUuidV7(c.id),
+      reserva_id: c.reserva_id ?? null,
+      plantilla: c.plantilla_clave,
+      destinatario: c.destinatario,
+      asunto: c.asunto ?? null,
+      estado: c.estado,
+      proveedor_msg_id: c.proveedor_msg_id ?? null,
+      error: c.error ?? null,
+    }));
   }
 
   /** Recorre la cadena de hashes y reporta rupturas (spec 6.7). */

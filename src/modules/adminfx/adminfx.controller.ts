@@ -195,8 +195,8 @@ export class AdminFxController {
   // ── tours / fechas / tarifas / formulario ─────────────────────────────
 
   @Get('tours')
-  tours() {
-    return this.service.tours();
+  tours(@Query() q: Record<string, string>) {
+    return this.service.tours(q);
   }
 
   @Post('tours')
@@ -349,8 +349,8 @@ export class AdminFxController {
   // ── salidas ───────────────────────────────────────────────────────────
 
   @Get('salidas')
-  salidas(@Query('mes') mes?: string, @Query('tour_id') tour_id?: string) {
-    return this.service.salidas({ mes, tour_id });
+  salidas(@Query() q: Record<string, string>) {
+    return this.service.salidas(q);
   }
 
   @Get('salidas/:id')
@@ -361,8 +361,8 @@ export class AdminFxController {
   // ── clientes ──────────────────────────────────────────────────────────
 
   @Get('clientes')
-  clientes(@Query('busqueda') busqueda?: string) {
-    return this.service.clientes({ busqueda });
+  clientes(@Query() q: Record<string, string>) {
+    return this.service.clientes(q);
   }
 
   @Get('clientes/:id')

@@ -86,6 +86,32 @@ export class Idempotencia extends BaseEntity {
   @Column({ type: 'varchar', length: 30, transformer: IsoDateTransformer }) creado_en!: Date;
 }
 
+export type NivelAppLog = 'error' | 'warn';
+
+/**
+ * Log interno de errores/warnings de la API y jobs para monitoreo (solo
+ * superadmin). No es auditoría: mutable, sin cadena de hashes, y pensado
+ * para purga por retención. Los mensajes/stack llegan ya sanitizados.
+ */
+@Entity('app_log')
+@Index(['nivel', 'ocurrido_en'])
+@Index(['request_id'])
+export class AppLog {
+  @PrimaryGeneratedColumn('increment') id!: number;
+
+  @Column({ type: 'varchar', length: 30, transformer: IsoDateTransformer }) ocurrido_en!: Date;
+  @Column('varchar', { length: 10 }) nivel!: NivelAppLog;
+  @Column({ type: 'int', nullable: true }) status_code?: number | null;
+  @Column('varchar', { length: 60, nullable: true }) codigo?: string | null;
+  @Column('text') mensaje!: string;
+  @Column({ type: 'text', nullable: true }) stack?: string | null;
+  @Column({ type: 'varchar', nullable: true }) request_id?: string | null;
+  @Column({ type: 'varchar', length: 10, nullable: true }) metodo?: string | null;
+  @Column({ type: 'varchar', nullable: true }) ruta?: string | null;
+  @Column({ type: 'uuid', nullable: true }) usuario_id?: string | null;
+  @Column({ type: 'varchar', length: 45, nullable: true }) ip?: string | null;
+}
+
 @Entity('email_log')
 export class EmailLog extends BaseEntity {
   @Index()

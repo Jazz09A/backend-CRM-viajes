@@ -137,6 +137,25 @@ export function edadEn(fechaNacimiento: string, fechaReferencia: string): number
   return edad;
 }
 
+/** Días entre la fecha de referencia y el cumpleaños más cercano (negativo si ya pasó). */
+export function diasHastaCumpleanos(
+  fechaNacimiento: string,
+  fechaReferencia: string,
+): number | null {
+  if (!fechaNacimiento || !fechaReferencia) return null;
+  const nac = new Date(`${fechaNacimiento.slice(0, 10)}T00:00:00.000Z`);
+  const ref = new Date(`${fechaReferencia.slice(0, 10)}T00:00:00.000Z`);
+  if (Number.isNaN(nac.getTime()) || Number.isNaN(ref.getTime())) return null;
+  const anio = ref.getUTCFullYear();
+  const dias = [anio - 1, anio, anio + 1].map((destino) => {
+    const cumple = new Date(Date.UTC(destino, nac.getUTCMonth(), nac.getUTCDate()));
+    return Math.round((cumple.getTime() - ref.getTime()) / 86_400_000);
+  });
+  return dias.reduce((mejor, actual) =>
+    Math.abs(actual) < Math.abs(mejor) ? actual : mejor,
+  );
+}
+
 /** Fecha local de hoy YYYY-MM-DD. */
 export function hoyIso(): string {
   const h = new Date();

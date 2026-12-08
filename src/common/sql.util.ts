@@ -56,3 +56,13 @@ export function afectados(driver: DriverDb, res: unknown): number {
   if (Array.isArray(res) && typeof res[0] === 'number') return res[0];
   return 0;
 }
+
+/**
+ * Patrón para búsqueda case-insensitive portable: usar como
+ * `LOWER(col) LIKE :q` con `{ q: patronBusqueda(term) }`.
+ * Equivalente de ILIKE en Postgres; SQLite no tiene ILIKE y su LOWER
+ * sólo afecta ASCII (en dev las mayúsculas acentuadas no se pliegan).
+ */
+export function patronBusqueda(q: string): string {
+  return `%${q.trim().toLowerCase()}%`;
+}

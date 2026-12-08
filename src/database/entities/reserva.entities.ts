@@ -91,6 +91,11 @@ export class Reserva extends ConTimestamps {
   @Column({ type: 'decimal', precision: 12, scale: 2, default: 0 }) aprobado_usd!: string;
   @Column({ type: 'decimal', precision: 12, scale: 2, default: 0 }) reembolsado_usd!: string;
 
+  /** Correo del titular verificado por OTP (destino del voucher). */
+  @Column({ type: 'varchar', length: 254, nullable: true }) correo_verificado?: string | null;
+  @Column({ type: 'varchar', length: 30, nullable: true, transformer: IsoDateTransformer })
+  correo_verificado_en?: Date | null;
+
   @Column('varchar', { length: 20, default: 'ninguno' }) cupo_estado!: CupoEstado;
   @Column({ type: 'int', default: 0 }) cupo_pasajeros!: number;
   @Column({ type: 'simple-json', default: () => "'[]'" })

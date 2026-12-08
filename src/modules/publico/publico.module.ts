@@ -29,9 +29,11 @@ import { PagosModule } from '../pagos/pagos.module';
 import { ReservasModule } from '../reservas/reservas.module';
 import { ArchivosModule } from '../archivos/archivos.module';
 import { VouchersModule } from '../vouchers/vouchers.module';
+import { CorreoModule } from '../correo/correo.module';
 import { PublicoController } from './publico.controller';
 import { PublicoService } from './publico.service';
 import { EnlaceAuthGuard } from './enlace-auth.guard';
+import { OtpLimiteGuard } from './otp-limite.guard';
 
 @Module({
   imports: [
@@ -64,8 +66,9 @@ import { EnlaceAuthGuard } from './enlace-auth.guard';
     PagosModule,
     ArchivosModule,
     VouchersModule,
+    CorreoModule,
   ],
   controllers: [PublicoController],
-  providers: [PublicoService, EnlaceAuthGuard],
+  providers: [PublicoService, EnlaceAuthGuard, OtpLimiteGuard],
 })
 export class PublicoModule {}

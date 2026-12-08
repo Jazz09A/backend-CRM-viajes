@@ -140,6 +140,50 @@ En producción estos eventos deben consumirlos un worker dedicado (BullMQ/Redis)
    token del enlace y que la reserva coincida.
 4. Cancelar la reserva → vouchers vigentes pasan a `invalidado`; el QR
    (`GET /public/verificar/:token`) reporta el estado.
+5. Si la reserva tiene `correo_verificado` y `CORREO_HABILITADO=true`, el
+   worker envía el PDF por correo al correo verificado del titular vía
+   Resend (ver «Correo y OTP»).
+
+## Correo y OTP
+
+Módulo `src/modules/correo/` — envío por la API HTTP de Resend (sin SDK)
+usando **templates publicados** en el dashboard (`template.id` +
+`template.variables`, case-sensitive). `from` y el resto de la config
+vienen de variables de entorno; las variables dinámicas se pasan por
+parámetro.
+
+`CORREO_HABILITADO` es el interruptor global: `true` habilita OTP y todos
+los envíos; `false` desactiva OTP, el requisito de correo verificado y los
+envíos de voucher. Vacío usa `true` fuera de producción y `false` en
+producción. Con el flag apagado, los endpoints OTP responden
+`409 CORREO_DESHABILITADO`.
+
+- `POST /public/reserva/correo/solicitar` — genera un código OTP de 6
+  dígitos (HMAC-SHA256 con `OTP_SECRET`, TTL 10 min, cooldown 60 s,
+  máximo 5 solicitudes/hora por correo). Devuelve `enviado`,
+  `expira_en`, `reenviar_en_segundos` y, en modo eco, `codigo_dev`.
+- `POST /public/reserva/correo/verificar` — valida el código y devuelve
+  un token de verificación de 30 min (un solo uso). Al consumirse en el
+  paso Titular, `reserva.correo_verificado` guarda el correo.
+- `GET /public/voucher/:id/descarga-email?exp=&sig=` — descarga del
+  voucher desde el correo: enlace firmado con HMAC de larga duración
+  (`VOUCHER_EMAIL_LINK_TTL_DAYS`, 30 días por defecto), sin token de
+  enlace. Firma `HMAC_SHA256(FILE_SIGNING_SECRET, voucher-email:{id}:{exp})`.
+- Con `CORREO_HABILITADO=true`, el paso `titular` del registro público
+  **exige** correo verificado (`422 CORREO_NO_VERIFICADO`); cambiar el correo
+  del titular reinicia la verificación. Con el flag apagado no se exige OTP.
+- Cada envío se registra en `email_log` y cuenta en la métrica
+  `emails_total` (`resultado=enviado|error`).
+
+Variables de entorno: `CORREO_HABILITADO`, `RESEND_API_KEY`, `MAIL_FROM`,
+`MAIL_LOGO_URL`, `SUPPORT_WHATSAPP`, `OTP_SECRET`, `OTP_DEV_ECHO`,
+`RESEND_TEMPLATE_OTP` (def. `email-verification`), `RESEND_TEMPLATE_VOUCHER`
+(def. `booking-confirmation`), `VOUCHER_EMAIL_LINK_TTL_DAYS`.
+
+`OTP_DEV_ECHO=true` (o ausencia de `RESEND_API_KEY` fuera de producción)
+no envía correo y devuelve `codigo_dev` en la respuesta — sólo para
+desarrollo/staging. En producción sin `OTP_SECRET` el servicio deriva la
+clave de `JWT_SECRET`; se recomienda definirla explícita.
 
 ## Archivos y storage
 
@@ -177,13 +221,15 @@ Ver `.env.example`. Destacadas:
 - `DATABASE_URL` + `DB_DRIVER=postgres` en producción.
 - `STORAGE_DRIVER=local|s3`, `STORAGE_LOCAL_DIR`, `S3_*`,
   `STORAGE_SIGNED_URL_TTL_SECONDS`, `PUBLIC_APP_URL`, `FILE_SIGNING_SECRET`.
+- Correo: `CORREO_HABILITADO`, `RESEND_API_KEY`, `MAIL_FROM`, `MAIL_LOGO_URL`,
+  `SUPPORT_WHATSAPP`, `OTP_SECRET`, `OTP_DEV_ECHO` (ver «Correo y OTP»).
 - En producción Playwright requiere los binarios de Chromium
   (`pnpm exec playwright install chromium` o imagen con ellos).
 
 ## Pendientes conocidos
 
 - Migraciones TypeORM para Postgres (hoy `synchronize` solo en dev).
-- Envío real de correos/WhatsApp (outbox los registra, no los envía).
+- Envío real de WhatsApp (el outbox lo registra, no lo envía).
 - Recuperación de contraseña (endpoints placeholder, UI oculta).
 - El BFF `adminfx` aún concentra algunas lecturas/formatos del panel;
   migrar por dominio lo que falte.

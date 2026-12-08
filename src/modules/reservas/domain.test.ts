@@ -6,6 +6,7 @@ import {
   calcularPrecioAdministrado,
   categoriaPorEdad,
   detectarOpcionesAgotadas,
+  diasHastaCumpleanos,
   edadEn,
   errorValidacion,
   esCampoComida,
@@ -402,6 +403,23 @@ describe('domain — calcularPrecioAdministrado', () => {
     });
     assert.equal(r.total_usd, '0.00');
     assert.equal(r.saldo_usd, '0.00');
+  });
+});
+
+describe('domain — días hasta el cumpleaños', () => {
+  it('calcula el día más cercano, incluso cruzando el año', () => {
+    assert.equal(diasHastaCumpleanos('1990-05-14', '2026-05-10'), 4);
+    assert.equal(diasHastaCumpleanos('1990-05-14', '2026-05-14'), 0);
+    assert.equal(diasHastaCumpleanos('1990-05-14', '2026-05-20'), -6);
+    assert.equal(diasHastaCumpleanos('1990-01-02', '2026-12-31'), 2);
+    assert.equal(diasHastaCumpleanos('1990-12-30', '2026-01-02'), -3);
+  });
+
+  it('devuelve null con fechas vacías o inválidas', () => {
+    assert.equal(diasHastaCumpleanos('', '2026-01-01'), null);
+    assert.equal(diasHastaCumpleanos('1990-05-14', ''), null);
+    assert.equal(diasHastaCumpleanos('no-es-fecha', '2026-01-01'), null);
+    assert.equal(diasHastaCumpleanos('1990-05-14', 'no-es-fecha'), null);
   });
 });
 

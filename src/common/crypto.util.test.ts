@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
+  firmarEnlaceHmac,
+  firmarEnlaceVoucher,
   hashPassword,
   hashToken,
   indiceCiego,
   nuevoTokenEnlace,
   normalizarDocumento,
   sha256Hex,
+  verificarEnlaceVoucher,
   verificarPassword,
 } from './crypto.util';
 
@@ -95,5 +98,50 @@ describe('crypto.util — normalizarDocumento', () => {
       normalizarDocumento('V', '12-345.678'),
       normalizarDocumento('v', '12345678'),
     );
+  });
+});
+
+describe('crypto.util — enlace de descarga del voucher (correo)', () => {
+  const SECRETO = 'secreto-de-prueba';
+  const futuro = new Date(Date.now() + 30 * 24 * 3600 * 1000);
+
+  it('roundtrip: firma y verificación coinciden', () => {
+    const { exp, sig } = firmarEnlaceVoucher(SECRETO, 'vou-1', futuro);
+    assert.ok(Number.isInteger(exp));
+    assert.match(sig, /^[0-9a-f]{64}$/);
+    assert.equal(verificarEnlaceVoucher(SECRETO, 'vou-1', exp, sig), true);
+  });
+
+  it('la firma depende del voucher y del exp', () => {
+    const { exp, sig } = firmarEnlaceVoucher(SECRETO, 'vou-1', futuro);
+    // Otro voucher → no verifica.
+    assert.equal(verificarEnlaceVoucher(SECRETO, 'vou-2', exp, sig), false);
+    // Otro exp → no verifica (la firma cubre `voucherId:exp`).
+    assert.equal(verificarEnlaceVoucher(SECRETO, 'vou-1', exp + 60, sig), false);
+  });
+
+  it('un secreto distinto no verifica', () => {
+    const { exp, sig } = firmarEnlaceVoucher(SECRETO, 'vou-1', futuro);
+    assert.equal(verificarEnlaceVoucher('otro-secreto', 'vou-1', exp, sig), false);
+  });
+
+  it('un enlace expirado no verifica', () => {
+    const pasado = new Date(Date.now() - 1000);
+    const { exp, sig } = firmarEnlaceVoucher(SECRETO, 'vou-1', pasado);
+    assert.equal(verificarEnlaceVoucher(SECRETO, 'vou-1', exp, sig), false);
+  });
+
+  it('exp o sig inválidos no verifican (sin lanzar)', () => {
+    const { exp, sig } = firmarEnlaceVoucher(SECRETO, 'vou-1', futuro);
+    assert.equal(verificarEnlaceVoucher(SECRETO, 'vou-1', Number.NaN, sig), false);
+    assert.equal(verificarEnlaceVoucher(SECRETO, 'vou-1', 0, sig), false);
+    assert.equal(verificarEnlaceVoucher(SECRETO, 'vou-1', exp, 'no-es-hex'), false);
+    assert.equal(verificarEnlaceVoucher(SECRETO, 'vou-1', exp, ''), false);
+  });
+
+  it('firmarEnlaceHmac es HMAC-SHA256 hex determinista', () => {
+    assert.equal(firmarEnlaceHmac(SECRETO, 'a'), firmarEnlaceHmac(SECRETO, 'a'));
+    assert.notEqual(firmarEnlaceHmac(SECRETO, 'a'), firmarEnlaceHmac(SECRETO, 'b'));
+    assert.match(firmarEnlaceHmac(SECRETO, 'a'), /^[0-9a-f]{64}$/);
   });
 });

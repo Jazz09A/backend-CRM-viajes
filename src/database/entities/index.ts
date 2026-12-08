@@ -1,24 +1,25 @@
-import { AuditLog, EmailLog, Idempotencia, NotificacionPanel, OutboxEvento, ReservaEstadoHistorial } from './soporte.entities';
+import { AppLog, AuditLog, EmailLog, Idempotencia, NotificacionPanel, OutboxEvento, ReservaEstadoHistorial } from './soporte.entities';
+import { EmailOtp, EmailVerificacion } from './correo.entities';
 import { Archivo, Exportacion, Factura, Firma, Pago, Reembolso, Voucher } from './operacion.entities';
 import { Cliente, ContadorCodigo, CupoMovimiento, EnlaceReserva, Pasajero, Reserva, ReservaAjuste, ReservaLinea } from './reserva.entities';
 import { CampoBiblioteca, CupoOpcion, FechaSobrecupo, FechaTour, PuntoSalida, Tarifa, Tour, TourFormVersion, TourPrecio, TourPuntoAbordaje } from './catalogo.entities';
 import { CodigoPromocional, Configuracion, MetodoPago, PlantillaMensaje, PlantillaTerminos, PlantillaTerminosVersion, PoliticaCancelacion, TasaCambio } from './config.entities';
 import { Sesion, Usuario, UsuarioRecoveryCode } from './auth.entities';
-import type { ActorTipo } from './soporte.entities';
+import type { ActorTipo, NivelAppLog } from './soporte.entities';
 import type { TipoTour, CategoriaPasajero, EstadoTour, EstadoFecha, EstadoFormVersion } from './catalogo.entities';
 import type { EstadoReserva, EstadoPagoReserva, PasoRegistro, CupoEstado } from './reserva.entities';
 import type { EstadoPago, PropositoArchivo, TipoExportacion, EstadoExportacion } from './operacion.entities';
 import type { Rol } from '../../common/decorators/roles.decorator';
 
 export type {
-  ActorTipo, TipoTour, CategoriaPasajero, EstadoTour, EstadoFecha, EstadoFormVersion,
+  ActorTipo, NivelAppLog, TipoTour, CategoriaPasajero, EstadoTour, EstadoFecha, EstadoFormVersion,
   EstadoReserva, EstadoPagoReserva, PasoRegistro, CupoEstado, EstadoPago, PropositoArchivo, Rol,
   TipoExportacion, EstadoExportacion,
 };
 
 export {
-  AuditLog, Archivo, CampoBiblioteca, Cliente, CodigoPromocional, Configuracion,
-  ContadorCodigo, CupoMovimiento, CupoOpcion, EmailLog, EnlaceReserva, Exportacion,
+  AppLog, AuditLog, Archivo, CampoBiblioteca, Cliente, CodigoPromocional, Configuracion,
+  ContadorCodigo, CupoMovimiento, CupoOpcion, EmailLog, EmailOtp, EmailVerificacion, EnlaceReserva, Exportacion,
   Factura,
   FechaSobrecupo, FechaTour, Firma, MetodoPago, NotificacionPanel, OutboxEvento,
   Pasajero, Pago, PlantillaMensaje, PlantillaTerminos, PlantillaTerminosVersion,
@@ -37,6 +38,6 @@ export const TODAS_ENTIDADES = [
   Cliente, Reserva, EnlaceReserva, Pasajero, ReservaLinea, ReservaAjuste,
   CupoMovimiento, ContadorCodigo,
   Archivo, Firma, Pago, Reembolso, Voucher, Factura, Exportacion,
-  ReservaEstadoHistorial, AuditLog, OutboxEvento, EmailLog, NotificacionPanel,
+  ReservaEstadoHistorial, AuditLog, AppLog, OutboxEvento, EmailLog, EmailOtp, EmailVerificacion, NotificacionPanel,
   Idempotencia,
 ];
