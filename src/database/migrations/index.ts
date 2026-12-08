@@ -7,6 +7,7 @@ import { EdadesInfanteGratis1794026342825 } from './1794026342825-EdadesInfanteG
 import { TourDocumento1794026342826 } from './1794026342826-TourDocumento';
 import { PagoRecibo1794026342827 } from './1794026342827-PagoRecibo';
 import { OtpCorreoVerificado1794026342828 } from './1794026342828-OtpCorreoVerificado';
+import { AppLog1796753478711 } from './1796753478711-AppLog';
 
 /**
  * Migraciones versionadas (spec: producción usa migraciones, no synchronize).
@@ -25,4 +26,5 @@ export const MIGRATIONS = [
   TourDocumento1794026342826,
   PagoRecibo1794026342827,
   OtpCorreoVerificado1794026342828,
+  AppLog1796753478711,
 ];

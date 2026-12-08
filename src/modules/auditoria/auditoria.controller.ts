@@ -1,11 +1,15 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
 import { AuditoriaService } from './auditoria.service';
+import { LogsService } from './logs.service';
 import { Roles } from '../../common/decorators/roles.decorator';
 
 @Controller('auditoria')
 @Roles('superadmin')
 export class AuditoriaController {
-  constructor(private readonly service: AuditoriaService) {}
+  constructor(
+    private readonly service: AuditoriaService,
+    private readonly logs: LogsService,
+  ) {}
 
   @Get()
   listar(
@@ -27,6 +31,18 @@ export class AuditoriaController {
     @Query('reserva_id') reserva_id?: string,
   ) {
     return this.service.correos({ estado, plantilla, destinatario, reserva_id });
+  }
+
+  @Get('logs')
+  logsApp(
+    @Query('nivel') nivel?: string,
+    @Query('codigo') codigo?: string,
+    @Query('request_id') request_id?: string,
+    @Query('desde') desde?: string,
+    @Query('hasta') hasta?: string,
+    @Query('q') q?: string,
+  ) {
+    return this.logs.listar({ nivel, codigo, request_id, desde, hasta, q });
   }
 
   @Get('verificar-cadena')
