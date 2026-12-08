@@ -91,6 +91,21 @@ export class EmailOtpService {
     return ba.length === bb.length && timingSafeEqual(ba, bb);
   }
 
+  get habilitado(): boolean {
+    const valor = this.config.get('correoHabilitado', { infer: true });
+    if (typeof valor === 'boolean') return valor;
+    return (this.config.get('nodeEnv', { infer: true }) ?? 'development') !== 'production';
+  }
+
+  private asegurarHabilitado(): void {
+    if (this.habilitado) return;
+    throw new ApiError(
+      HttpStatus.CONFLICT,
+      'CORREO_DESHABILITADO',
+      'Las funciones de correo están deshabilitadas en este entorno.',
+    );
+  }
+
   /**
    * Modo eco: no envía correo y el código viaja en la respuesta (`codigo_dev`)
    * para probar el flujo en desarrollo/staging. Se activa de forma explícita
@@ -112,6 +127,7 @@ export class EmailOtpService {
   private async enviarCorreo(
     envio: EnvioCorreo,
   ): Promise<{ enviado: boolean; msgId?: string }> {
+    this.asegurarHabilitado();
     if (this.devEcho) return { enviado: false };
 
     const apiKey = this.config.get('resendApiKey', { infer: true });
@@ -203,6 +219,7 @@ export class EmailOtpService {
     enviado: boolean;
     codigo_dev?: string;
   }> {
+    this.asegurarHabilitado();
     const email = normalizarCorreo(emailInput);
     const ahora = Date.now();
 
@@ -295,6 +312,7 @@ export class EmailOtpService {
    * (30 min, un solo uso) que certifica el correo.
    */
   async verificar(emailInput: string, codigo: string): Promise<{ verificationToken: string }> {
+    this.asegurarHabilitado();
     const email = normalizarCorreo(emailInput);
     const registro = await this.store.findLatest(email);
 
@@ -340,6 +358,7 @@ export class EmailOtpService {
 
   /** Consume un token de verificación (valida vigencia y uso único). */
   async marcarVerificado(emailInput: string, token: string): Promise<void> {
+    this.asegurarHabilitado();
     const email = normalizarCorreo(emailInput);
     const verificacion = await this.store.findVerification(this.hash(token), email);
 
@@ -363,6 +382,7 @@ export class EmailOtpService {
 
   /** Envía el voucher por correo al titular verificado. */
   async enviarVoucher(data: SendVoucherRequest): Promise<void> {
+    this.asegurarHabilitado();
     const email = normalizarCorreo(data.to);
     const asunto = `Tu voucher ${data.voucherCode} - ${data.tourName}`;
     const templateId =

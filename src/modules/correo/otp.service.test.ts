@@ -440,3 +440,80 @@ describe('EmailOtpService — envío del voucher', () => {
     assert.equal(store.logs.at(-1)?.plantilla_clave, 'voucher');
   });
 });
+
+describe('EmailOtpService — flag CORREO_HABILITADO', () => {
+  it('rechaza OTP sin generar, consumir ni registrar envíos', async () => {
+    const store = new StoreMemoria();
+    const llamadas: LlamadaResend[] = [];
+    const habilitado = servicioCon(store, { nodeEnv: 'development' }, fetchOk(llamadas));
+    const { codigo_dev } = await habilitado.solicitar(CORREO, 'Ana');
+    const { verificationToken } = await habilitado.verificar(CORREO, codigo_dev!);
+
+    const deshabilitado = servicioCon(
+      store,
+      { nodeEnv: 'development', correoHabilitado: false },
+      fetchOk(llamadas),
+    );
+
+    const solicitud = await deshabilitado
+      .solicitar(CORREO, 'Ana')
+      .then(() => null)
+      .catch((e: unknown) => e);
+    assert.ok(solicitud instanceof ApiError);
+    assert.equal((solicitud as ApiError).codigo, 'CORREO_DESHABILITADO');
+    assert.equal((solicitud as ApiError).getStatus(), HttpStatus.CONFLICT);
+
+    const verificacion = await deshabilitado
+      .verificar(CORREO, codigo_dev!)
+      .then(() => null)
+      .catch((e: unknown) => e);
+    assert.ok(verificacion instanceof ApiError);
+    assert.equal((verificacion as ApiError).codigo, 'CORREO_DESHABILITADO');
+
+    const marcado = await deshabilitado
+      .marcarVerificado(CORREO, verificationToken)
+      .then(() => null)
+      .catch((e: unknown) => e);
+    assert.ok(marcado instanceof ApiError);
+    assert.equal((marcado as ApiError).codigo, 'CORREO_DESHABILITADO');
+
+    assert.equal(store.otps.length, 1);
+    assert.equal(store.verificaciones.length, 1);
+    assert.equal(store.verificaciones[0]?.usado_en, null);
+    assert.equal(llamadas.length, 0);
+  });
+
+  it('rechaza el voucher sin llamar a Resend ni registrar email_log', async () => {
+    const store = new StoreMemoria();
+    const llamadas: LlamadaResend[] = [];
+    const servicio = servicioCon(
+      store,
+      { ...configEnvio(), correoHabilitado: false },
+      fetchOk(llamadas),
+    );
+
+    const error = await servicio
+      .enviarVoucher({
+        to: CORREO_NORM,
+        customerName: 'Ana Pérez',
+        voucherCode: 'V-001',
+        tourName: 'Salto Ángel',
+        tourDate: '15/01/2027',
+        meetingTime: '06:00',
+        meetingPoint: 'Hotel Centro',
+        passengers: '2 adultos',
+        total: '$1,200.00',
+        paid: '$400.00',
+        balance: '$800.00',
+        status: 'Reserva confirmada',
+        voucherUrl: 'https://api.example.com/public/voucher/vou-1/descarga-email?exp=1&sig=ab',
+      })
+      .then(() => null)
+      .catch((e: unknown) => e);
+
+    assert.ok(error instanceof ApiError);
+    assert.equal((error as ApiError).codigo, 'CORREO_DESHABILITADO');
+    assert.equal(llamadas.length, 0);
+    assert.equal(store.logs.length, 0);
+  });
+});

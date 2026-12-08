@@ -60,6 +60,8 @@ describe('PublicoService.guardarTitular — herencia de correo verificado', () =
     obtener: async () => null,
   } as unknown as ConfiguracionService;
 
+  const correoStub = { habilitado: true };
+
   const DOC = '12345678';
   const CORREO = 'juan@example.com';
 
@@ -161,7 +163,7 @@ describe('PublicoService.guardarTitular — herencia de correo verificado', () =
       {} as never,
       {} as never,
       {} as never,
-      {} as never,
+      correoStub as never,
       {} as never,
     );
   });
@@ -171,6 +173,7 @@ describe('PublicoService.guardarTitular — herencia de correo verificado', () =
   });
 
   beforeEach(async () => {
+    correoStub.habilitado = true;
     for (const e of [Reserva, EnlaceReserva, Pasajero, Cliente, Tarifa, FechaTour, Tour]) {
       await ds.getRepository(e).clear();
     }
@@ -293,5 +296,46 @@ describe('PublicoService.guardarTitular — herencia de correo verificado', () =
     const resp = await service.guardarTitular('token-falso', datosTitular());
 
     assert.equal(resp.correo_verificado, CORREO);
+  });
+
+  it('con correo deshabilitado no hereda ni marca verificación', async () => {
+    correoStub.habilitado = false;
+    await crearReservaConTitular({
+      estado: 'confirmada',
+      correoVerificado: CORREO,
+      correoTitular: CORREO,
+      documento: DOC,
+    });
+    reservaActual = await crearReservaConTitular({});
+
+    const resp = await service.guardarTitular('token-falso', datosTitular());
+
+    assert.equal(resp.correo_verificado, null);
+    const guardada = await repo(Reserva).findOneByOrFail({ id: reservaActual.id });
+    assert.equal(guardada.correo_verificado, null);
+  });
+
+  it('con correo deshabilitado completa titular sin OTP y expone el flag', async () => {
+    correoStub.habilitado = false;
+    reservaActual = await crearReservaConTitular({});
+
+    await service.guardarTitular('token-falso', datosTitular());
+    const titular = await repo(Pasajero).findOneByOrFail({
+      reserva_id: reservaActual.id,
+      es_titular: true,
+    });
+    titular.documento_imagen_id = 'archivo-prueba';
+    await repo(Pasajero).save(titular);
+
+    const respuesta = await service.reserva('token-falso');
+    assert.equal(
+      (respuesta['config'] as Record<string, unknown>)['correo_habilitado'],
+      false,
+    );
+
+    const paso = await service.completarPaso('token-falso', 'titular', {});
+    assert.equal(paso['paso_actual'], 'acompanantes');
+    const guardada = await repo(Reserva).findOneByOrFail({ id: reservaActual.id });
+    assert.equal(guardada.pasos_completados?.['titular'] !== undefined, true);
   });
 });
