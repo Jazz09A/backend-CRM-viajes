@@ -5,6 +5,7 @@ import { afectados, filas, max2, ph } from '../../common/sql.util';
 import { ExportacionesService } from '../exportaciones/exportaciones.service';
 import { VouchersService } from '../vouchers/vouchers.service';
 import { NotificacionesService } from '../notificaciones/notificaciones.service';
+import { LogsService } from '../auditoria/logs.service';
 
 /**
  * Trabajos en segundo plano (spec 11). En producción se delegan a un worker
@@ -22,6 +23,7 @@ export class JobsService implements OnModuleInit, OnModuleDestroy {
     private readonly vouchersService: VouchersService,
     private readonly exportacionesService: ExportacionesService,
     private readonly notificaciones: NotificacionesService,
+    private readonly logs: LogsService,
   ) {}
 
   onModuleInit() {
@@ -44,6 +46,14 @@ export class JobsService implements OnModuleInit, OnModuleDestroy {
       await this.exportacionesService.expirarAntiguas();
     } catch (e) {
       this.logger.error('Error en jobs', (e as Error).stack);
+      await this.logs.registrar({
+        nivel: 'error',
+        codigo: 'JOB_TICK_FALLO',
+        mensaje: `Fallo en el tick de jobs: ${(e as Error).message}`,
+        stack: (e as Error).stack ?? null,
+        metodo: 'JOB',
+        ruta: 'jobs/tick',
+      });
     } finally {
       this.running = false;
     }
@@ -78,10 +88,10 @@ export class JobsService implements OnModuleInit, OnModuleDestroy {
   /** Despacha eventos del outbox transaccional (spec 2). */
   private async procesarOutbox() {
     const d = this.ds.options.type as string;
-    const pendientes = filas<{ id: number; tipo: string; payload: string }>(
+    const pendientes = filas<{ id: number; tipo: string; payload: string; intentos: number }>(
       d,
       await this.ds.query(
-        `SELECT id, tipo, payload FROM outbox_evento
+        `SELECT id, tipo, payload, intentos FROM outbox_evento
          WHERE estado IN ('pendiente','fallido') AND proximo_intento <= ${ph(d, 0)}
          ORDER BY id LIMIT 20`,
         [new Date().toISOString()],
@@ -97,6 +107,17 @@ export class JobsService implements OnModuleInit, OnModuleDestroy {
         await this.notificarTrabajo(ev.tipo, JSON.parse(ev.payload) as Record<string, unknown>);
       } catch (e) {
         this.logger.warn(`Outbox ${ev.id} (${ev.tipo}) falló: ${(e as Error).message}`);
+        // Solo el primer intento: los reintentos cada 60 s inundarían app_log.
+        if (ev.intentos === 0) {
+          await this.logs.registrar({
+            nivel: 'warn',
+            codigo: 'OUTBOX_FALLO',
+            mensaje: `Outbox #${ev.id} (${ev.tipo}) falló: ${(e as Error).message}`,
+            stack: (e as Error).stack ?? null,
+            metodo: 'JOB',
+            ruta: 'jobs/outbox',
+          });
+        }
         await this.ds.query(
           `UPDATE outbox_evento SET intentos = intentos + 1, estado = ${ph(d, 0)}, proximo_intento = ${ph(d, 1)} WHERE id = ${ph(d, 2)}`,
           ['pendiente', new Date(Date.now() + 60_000).toISOString(), ev.id],

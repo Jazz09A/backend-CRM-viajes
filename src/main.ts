@@ -9,6 +9,7 @@ import { ProblemDetailsFilter } from './common/filters/problem-details.filter';
 import { RequestIdInterceptor } from './common/interceptors/request-id.interceptor';
 import { MetricsInterceptor } from './modules/metrics/metrics.interceptor';
 import { MetricsService } from './modules/metrics/metrics.service';
+import { LogsService } from './modules/auditoria/logs.service';
 
 async function bootstrap() {
   const config = loadConfig();
@@ -37,7 +38,7 @@ async function bootstrap() {
       transformOptions: { enableImplicitConversion: false },
     }),
   );
-  app.useGlobalFilters(new ProblemDetailsFilter());
+  app.useGlobalFilters(new ProblemDetailsFilter(app.get(LogsService)));
   app.useGlobalInterceptors(new RequestIdInterceptor());
 
   // Interceptor de métricas HTTP — comparte el registry de MetricsService

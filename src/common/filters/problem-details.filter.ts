@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { FastifyReply, FastifyRequest } from 'fastify';
 import { ApiError } from '../errors';
+import { LogsService } from '../../modules/auditoria/logs.service';
 
 interface ProblemBody {
   tipo: string;
@@ -21,6 +22,8 @@ interface ProblemBody {
 @Catch()
 export class ProblemDetailsFilter implements ExceptionFilter {
   private readonly logger = new Logger(ProblemDetailsFilter.name);
+
+  constructor(private readonly logs?: LogsService) {}
 
   catch(exception: unknown, host: ArgumentsHost) {
     const ctx = host.switchToHttp();
@@ -78,7 +81,38 @@ export class ProblemDetailsFilter implements ExceptionFilter {
       this.logger.error(`HTTP ${status} ${request.method} ${request.url}`, (exception as Error)?.stack);
     }
 
+    this.persistirLog(request, status, body, exception);
+
     void reply.status(status).send(body);
+  }
+
+  /**
+   * Log interno (app_log) para monitoreo: errores 5xx completos y warnings
+   * de conflictos/rate-limit. La URL se guarda sin query string para no
+   * filtrar tokens ni datos que viajen en parámetros.
+   */
+  private persistirLog(
+    request: FastifyRequest & { requestId?: string },
+    status: number,
+    body: ProblemBody,
+    exception: unknown,
+  ) {
+    if (!this.logs) return;
+    const esError = status >= 500;
+    if (!esError && status !== 409 && status !== 429) return;
+    const err = exception as Error | undefined;
+    void this.logs.registrar({
+      nivel: esError ? 'error' : 'warn',
+      status_code: status,
+      codigo: body.codigo,
+      mensaje: esError ? (err?.message ?? body.mensaje) : body.mensaje,
+      stack: esError ? (err?.stack ?? null) : null,
+      request_id: request.requestId ?? null,
+      metodo: request.method ?? null,
+      ruta: request.url?.split('?')[0] ?? null,
+      usuario_id: request.user?.id ?? null,
+      ip: request.ip ?? null,
+    });
   }
 
   private codigoPorStatus(status: number): string {
