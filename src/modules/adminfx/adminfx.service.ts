@@ -34,6 +34,14 @@ import {
 import { ApiError } from '../../common/errors';
 import { hashPassword, sha256Hex } from '../../common/crypto.util';
 import { descifrarONull, indiceDocumento } from '../../common/datos-sensibles';
+import {
+  aplicarOrdenYCursor,
+  ColumnaOrden,
+  cortarPaginaKeyset,
+  decodificarCursor,
+  parsearPaginacion,
+} from '../../common/pagination';
+import { patronBusqueda } from '../../common/sql.util';
 import { ArchivosService } from '../archivos/archivos.service';
 import { ReservasService } from '../reservas/reservas.service';
 import { ReservaStateMachine } from '../reservas/reserva-state-machine';
@@ -49,7 +57,7 @@ import { CuposService } from '../cupos/cupos.service';
 import { FechasService } from '../fechas/fechas.service';
 import { ToursService } from '../tours/tours.service';
 import { CatalogoService } from '../catalogo/catalogo.service';
-import { calcularPrecioAdministrado } from '../reservas/domain';
+import { calcularPrecioAdministrado, diasHastaCumpleanos } from '../reservas/domain';
 import {
   CATEGORIA_A_BE,
   CATEGORIA_A_FE,
@@ -166,6 +174,22 @@ export class AdminFxService {
     const neto = num(r.aprobado_usd) - num(r.reembolsado_usd);
     const saldo = Math.max(0, total - neto).toFixed(2);
     const titular = pasajeros.find((p) => p.es_titular);
+    const cumpleanos = fechaSalida
+      ? pasajeros.flatMap((p) => {
+          const nacimiento = descifrarONull(p.fecha_nacimiento_enc);
+          const dias = nacimiento ? diasHastaCumpleanos(nacimiento, fechaSalida) : null;
+          return dias !== null && Math.abs(dias) <= 6
+            ? [
+                {
+                  pasajero_ref: p.ref_cliente ?? p.id,
+                  nombre: p.nombre,
+                  es_titular: p.es_titular,
+                  dias,
+                },
+              ]
+            : [];
+        })
+      : [];
     const promoAjuste = ajustes.find((a) => a.origen === 'promo' && a.tipo === 'descuento');
     let promocion: Record<string, unknown> | null = null;
     if (promoAjuste?.codigo_promocional_id) {
@@ -195,6 +219,7 @@ export class AdminFxService {
           : (pasajeroAdmin(p) as Record<string, unknown>),
       ),
       respuestas_globales: (r.respuestas_globales ?? {}) as Record<string, unknown>,
+      cumpleanos,
       total_usd: (r.total_usd ?? '0.00').toString(),
       subtotal_usd: (r.subtotal_usd ?? '0.00').toString(),
       adicionales_usd: (r.adicionales_usd ?? '0.00').toString(),
@@ -509,7 +534,11 @@ export class AdminFxService {
   // =========================================================================
 
   async reservas(f: Record<string, string | undefined>) {
-    const qb = this.reservaRepo.createQueryBuilder('r').orderBy('r.creado_en', 'DESC');
+    const orden: ColumnaOrden[] = [
+      { campo: 'creado_en', dir: 'DESC' },
+      { campo: 'id', dir: 'DESC' },
+    ];
+    const qb = this.reservaRepo.createQueryBuilder('r');
     if (f.tour_id) {
       const fechasIds = (await this.fechaRepo.find({ where: { tour_id: f.tour_id } })).map((x) => x.id);
       if (!fechasIds.length) return { items: [], next_cursor: null, total: 0 };
@@ -519,19 +548,30 @@ export class AdminFxService {
     if (f.estado) qb.andWhere('r.estado IN (:...est)', { est: f.estado.split(',') });
     if (f.estado_pago) qb.andWhere('r.estado_pago IN (:...eps)', { eps: f.estado_pago.split(',') });
     if (f.busqueda || f.q) {
-      const q = `%${f.busqueda ?? f.q}%`;
-      qb.andWhere('(r.ref_corta LIKE :q OR r.codigo LIKE :q OR r.referencia_interna LIKE :q)', { q });
+      // LOWER+LIKE: ILIKE portable (SQLite no tiene ILIKE). Incluye al titular.
+      const q = patronBusqueda(f.busqueda ?? f.q ?? '');
+      qb.andWhere(
+        `(LOWER(r.ref_corta) LIKE :q OR LOWER(r.codigo) LIKE :q OR LOWER(r.referencia_interna) LIKE :q OR LOWER(r.correo_verificado) LIKE :q
+          OR EXISTS (SELECT 1 FROM pasajero pt WHERE pt.reserva_id = r.id AND pt.es_titular = :titular
+                     AND (LOWER(pt.nombre) LIKE :q OR pt.documento_ultimos4 LIKE :q)))`,
+        { q, titular: true },
+      );
     }
     if (f.por_expirar === 'true' || f.por_expirar === '1') {
       qb.andWhere('r.expira_en IS NOT NULL').andWhere('r.expira_en < :limite', {
         limite: new Date(Date.now() + 48 * 3600 * 1000).toISOString(),
       });
     }
-    const limite = Math.min(Number(f.limite) || 20, 100);
-    const cursor = f.cursor ? Number(f.cursor) : 0;
-    const [rows, total] = await qb.skip(cursor).take(limite).getManyAndCount();
-    const items = await Promise.all(rows.map((r) => this.reservaFe(r)));
-    return { items, next_cursor: cursor + limite < total ? String(cursor + limite) : null, total };
+    if (f.requiere_accion === 'true' || f.requiere_accion === '1') {
+      qb.andWhere('r.requiere_accion = :requiereAccion', { requiereAccion: true });
+    }
+    const { limite, cursor } = parsearPaginacion({ limite: f.limite, cursor: f.cursor });
+    const total = await qb.getCount();
+    aplicarOrdenYCursor(qb, 'r', orden, decodificarCursor(cursor));
+    const filas = await qb.take(limite + 1).getMany();
+    const { datos, siguiente_cursor } = cortarPaginaKeyset(filas, limite, orden);
+    const items = await Promise.all(datos.map((r) => this.reservaFe(r)));
+    return { items, next_cursor: siguiente_cursor, total };
   }
 
   async reservaDetalle(id: string) {
@@ -1432,9 +1472,56 @@ export class AdminFxService {
   // Tours, fechas, tarifas, formulario
   // =========================================================================
 
-  async tours() {
-    const tours = await this.tourRepo.find({ order: { creado_en: 'DESC' } });
-    return Promise.all(tours.map((t) => this.tourFe(t)));
+  async tours(f: Record<string, string | undefined> = {}) {
+    const orden: ColumnaOrden[] = [
+      { campo: 'creado_en', dir: 'DESC' },
+      { campo: 'id', dir: 'DESC' },
+    ];
+    const qb = this.tourRepo.createQueryBuilder('t');
+    if (f.estado) qb.andWhere('t.estado = :estado', { estado: f.estado });
+    if (f.tipo) qb.andWhere('t.tipo = :tipo', { tipo: f.tipo });
+    if (f.busqueda || f.q) {
+      const q = patronBusqueda(f.busqueda ?? f.q ?? '');
+      qb.andWhere('(LOWER(t.nombre) LIKE :q OR LOWER(t.clave) LIKE :q)', { q });
+    }
+    const { limite, cursor } = parsearPaginacion({ limite: f.limite, cursor: f.cursor });
+    const total = await qb.getCount();
+    aplicarOrdenYCursor(qb, 't', orden, decodificarCursor(cursor));
+    const filas = await qb.take(limite + 1).getMany();
+    const { datos, siguiente_cursor } = cortarPaginaKeyset(filas, limite, orden);
+    const items = await Promise.all(datos.map((t) => this.tourFe(t)));
+    const stats = await this.statsSalidasPorTour(datos.map((t) => t.id));
+    for (const item of items) {
+      const s = stats.get(String((item as Record<string, unknown>).id)) ?? {
+        salidas_total: 0,
+        salidas_futuras: 0,
+        proxima_salida: null,
+      };
+      Object.assign(item, s);
+    }
+    return { items, next_cursor: siguiente_cursor, total };
+  }
+
+  /** Conteo y próxima salida por tour, en una sola query para la página. */
+  private async statsSalidasPorTour(tourIds: string[]) {
+    const vacio = new Map<string, { salidas_total: number; salidas_futuras: number; proxima_salida: string | null }>();
+    if (!tourIds.length) return vacio;
+    const hoy = new Date().toISOString().slice(0, 10);
+    const rows = await this.fechaRepo
+      .createQueryBuilder('f')
+      .select('f.tour_id', 'tour_id')
+      .addSelect('COUNT(*)', 'total')
+      .addSelect('SUM(CASE WHEN f.fecha_salida >= :hoy THEN 1 ELSE 0 END)', 'futuras')
+      .addSelect('MIN(CASE WHEN f.fecha_salida >= :hoy THEN f.fecha_salida END)', 'proxima')
+      .where('f.tour_id IN (:...ids)', { ids: tourIds, hoy })
+      .groupBy('f.tour_id')
+      .getRawMany<{ tour_id: string; total: string | number; futuras: string | number; proxima: string | null }>();
+    return new Map(
+      rows.map((r) => [
+        r.tour_id,
+        { salidas_total: num(r.total), salidas_futuras: num(r.futuras), proxima_salida: r.proxima ?? null },
+      ]),
+    );
   }
 
   async tourDetalle(id: string) {
@@ -1757,34 +1844,55 @@ export class AdminFxService {
   // Salidas
   // =========================================================================
 
-  async salidas(params?: { mes?: string; tour_id?: string }) {
-    const qb = this.fechaRepo.createQueryBuilder('f').orderBy('f.fecha_salida', 'ASC');
-    if (params?.tour_id) qb.andWhere('f.tour_id = :t', { t: params.tour_id });
-    if (params?.mes) qb.andWhere("substr(f.fecha_salida, 1, 7) = :m", { m: params.mes });
-    const fechas = await qb.getMany();
-    const out: Record<string, unknown>[] = [];
-    for (const f of fechas) {
-      const tour = await this.tourRepo.findOne({ where: { id: f.tour_id } });
-      const total = f.cupos_total + (f.sobrecupo_autorizado ?? 0);
-      const disponible = total - f.cupos_vendidos - f.cupos_retenidos;
+  async salidas(f: Record<string, string | undefined> = {}) {
+    const dir = f.orden === 'desc' ? 'DESC' : 'ASC';
+    const orden: ColumnaOrden[] = [
+      { campo: 'fecha_salida', dir },
+      { campo: 'id', dir },
+    ];
+    const qb = this.fechaRepo.createQueryBuilder('f');
+    if (f.tour_id) qb.andWhere('f.tour_id = :t', { t: f.tour_id });
+    if (f.mes) qb.andWhere("substr(f.fecha_salida, 1, 7) = :m", { m: f.mes });
+    if (f.estado) qb.andWhere('f.estado IN (:...est)', { est: f.estado.split(',') });
+    if (f.desde) qb.andWhere('f.fecha_salida >= :desde', { desde: f.desde });
+    if (f.hasta) qb.andWhere('f.fecha_salida <= :hasta', { hasta: f.hasta });
+    if (f.busqueda || f.q) {
+      const q = patronBusqueda(f.busqueda ?? f.q ?? '');
+      qb.andWhere(
+        '(EXISTS (SELECT 1 FROM tour tq WHERE tq.id = f.tour_id AND LOWER(tq.nombre) LIKE :q) OR f.fecha_salida LIKE :q)',
+        { q },
+      );
+    }
+    const { limite, cursor } = parsearPaginacion({ limite: f.limite, cursor: f.cursor });
+    const total = await qb.getCount();
+    aplicarOrdenYCursor(qb, 'f', orden, decodificarCursor(cursor));
+    const filas = await qb.take(limite + 1).getMany();
+    const { datos, siguiente_cursor } = cortarPaginaKeyset(filas, limite, orden);
+    const tourIds = [...new Set(datos.map((f) => f.tour_id))];
+    const toursRows = tourIds.length ? await this.tourRepo.find({ where: { id: In(tourIds) } }) : [];
+    const nombrePorTour = new Map(toursRows.map((t) => [t.id, t.nombre]));
+    const items = datos.map((f) => {
+      const cupos = f.cupos_total + (f.sobrecupo_autorizado ?? 0);
+      const disponible = cupos - f.cupos_vendidos - f.cupos_retenidos;
       const alertas: string[] = [];
       if (f.estado === 'publicada' && disponible <= 0) alertas.push('Sin cupo disponible');
       if (f.estado === 'publicada' && disponible <= 3 && disponible > 0) alertas.push(`Solo ${disponible} cupos`);
       if (f.estado === 'cerrada') alertas.push('Salida cerrada');
       if (f.estado === 'cancelada') alertas.push('Salida cancelada');
-      out.push({
+      return {
         fecha_tour_id: f.id,
-        tour: tour?.nombre ?? '',
+        tour: nombrePorTour.get(f.tour_id) ?? '',
+        tour_id: f.tour_id,
         fecha: f.fecha_salida,
         hora: f.hora_salida,
         estado: f.estado,
         vendidos: f.cupos_vendidos,
         retenidos: f.cupos_retenidos,
-        total,
+        total: cupos,
         alertas,
-      });
-    }
-    return out;
+      };
+    });
+    return { items, next_cursor: siguiente_cursor, total };
   }
 
   async salida(id: string) {
@@ -1881,18 +1989,42 @@ export class AdminFxService {
     return { cliente, docIdx, pasajeros };
   }
 
-  async clientes(params?: { busqueda?: string }) {
+  async clientes(f: Record<string, string | undefined> = {}) {
     await this.backfillClientes();
-    const clientes = await this.clienteRepo.find();
-    if (!clientes.length) return { items: [] };
-    const docIdxs = clientes.map((c) => c.doc_idx);
+    const orden: ColumnaOrden[] = [
+      { campo: 'creado_en', dir: 'DESC' },
+      { campo: 'id', dir: 'DESC' },
+    ];
+    const qb = this.clienteRepo.createQueryBuilder('c');
+    // Sólo clientes con al menos un pasajero: si el filtro fuera post-fetch
+    // las páginas del cursor quedarían huecas.
+    qb.andWhere('EXISTS (SELECT 1 FROM pasajero px WHERE px.documento_idx = c.doc_idx)');
+    const term = (f.busqueda ?? f.q ?? '').trim();
+    if (term) {
+      const q = patronBusqueda(term);
+      const indices = TIPOS_DOCUMENTO.map((tipo) => indiceDocumento(tipo, term));
+      qb.andWhere(
+        `(EXISTS (SELECT 1 FROM pasajero pb WHERE pb.documento_idx = c.doc_idx
+                  AND (LOWER(pb.nombre) LIKE :q OR LOWER(pb.correo) LIKE :q OR LOWER(pb.telefono) LIKE :q OR pb.documento_ultimos4 LIKE :q))
+          OR c.doc_idx IN (:...docidxs))`,
+        { q, docidxs: indices },
+      );
+    }
+    const { limite, cursor } = parsearPaginacion({ limite: f.limite, cursor: f.cursor });
+    const total = await qb.getCount();
+    aplicarOrdenYCursor(qb, 'c', orden, decodificarCursor(cursor));
+    const filas = await qb.take(limite + 1).getMany();
+    const { datos, siguiente_cursor } = cortarPaginaKeyset(filas, limite, orden);
+    if (!datos.length) return { items: [], next_cursor: siguiente_cursor, total };
+
+    // Ensamblado sólo de la página: pasajeros, reservas y salidas en batch.
+    const docIdxs = datos.map((c) => c.doc_idx);
     const pasajeros = await this.pasajeros.find({ where: { documento_idx: In(docIdxs) } });
     const porDoc = new Map<string, Pasajero[]>();
     for (const p of pasajeros) {
       if (!p.documento_idx) continue;
       porDoc.set(p.documento_idx, [...(porDoc.get(p.documento_idx) ?? []), p]);
     }
-    // Reservas y fechas para conteos y última salida.
     const reservaIds = [...new Set(pasajeros.map((p) => p.reserva_id))];
     const reservasRows = reservaIds.length
       ? await this.reservaRepo.find({ where: { id: In(reservaIds) }, select: ['id', 'fecha_tour_id'] })
@@ -1904,38 +2036,31 @@ export class AdminFxService {
     const salidaPorReserva = new Map<string, string>();
     const fechaPorId = new Map(fechasRows.map((f) => [f.id, f.fecha_salida]));
     for (const r of reservasRows) {
-      const f = fechaPorId.get(r.fecha_tour_id);
-      if (f) salidaPorReserva.set(r.id, f);
+      const salida = fechaPorId.get(r.fecha_tour_id);
+      if (salida) salidaPorReserva.set(r.id, salida);
     }
 
-    const q = params?.busqueda?.trim().toLowerCase();
     const items: Record<string, unknown>[] = [];
-    for (const c of clientes) {
-      const lista = (porDoc.get(c.doc_idx) ?? []).sort((a, b) => Number(b.es_titular) - Number(a.es_titular));
+    for (const c of datos) {
+      const lista = (porDoc.get(c.doc_idx) ?? []).sort(
+        (a, b) => Number(b.es_titular) - Number(a.es_titular) || a.id.localeCompare(b.id),
+      );
       const principal = lista[0];
       if (!principal) continue;
       const reservaIdsCliente = [...new Set(lista.map((p) => p.reserva_id))];
       const salidas = reservaIdsCliente.map((rid) => salidaPorReserva.get(rid)).filter(Boolean) as string[];
-      const nombre = principal.nombre;
-      const telefono = principal.telefono ?? '';
-      const correo = principal.correo ?? '';
-      if (q) {
-        const doc = principal.documento_ultimos4 ? `***${principal.documento_ultimos4}` : '';
-        if (![nombre, telefono, correo, doc].some((v) => v.toLowerCase().includes(q))) continue;
-      }
       items.push({
         id: c.id,
-        nombre,
+        nombre: principal.nombre,
         documento_enmascarado: principal.documento_ultimos4 ? `***${principal.documento_ultimos4}` : '',
-        telefono,
-        correo,
+        telefono: principal.telefono ?? '',
+        correo: principal.correo ?? '',
         reservas: reservaIdsCliente.length,
         ultima_reserva: salidas.length ? salidas.sort().at(-1) : null,
         notas: c.notas ?? '',
       });
     }
-    items.sort((a, b) => String(a.nombre).localeCompare(String(b.nombre)));
-    return { items: items.slice(0, 100) };
+    return { items, next_cursor: siguiente_cursor, total };
   }
 
   async cliente(id: string) {
