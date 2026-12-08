@@ -1,6 +1,6 @@
-# GitHub Secrets para Producción
+# GitHub Secrets y Variables para Producción
 
-Estos secrets deben configurarse en el repositorio GitHub (Settings → Secrets and variables → Actions).
+Estos secrets y variables deben configurarse en el repositorio GitHub (Settings → Secrets and variables → Actions).
 
 El workflow `cd-backend.yml` los inyecta automáticamente en el servidor al hacer deploy.
 
@@ -29,6 +29,12 @@ El workflow `cd-backend.yml` los inyecta automáticamente en el servidor al hace
 
 ### Otros
 - `FILE_SIGNING_SECRET` - Secret para firmar URLs temporales (generar con `openssl rand -base64 32`)
+
+## Variables de configuración
+
+- `CORREO_HABILITADO` - `true` o `false`. Opcional: el workflow usa `false`
+  si no existe, que es el default seguro de producción. Para activar OTP y
+  envíos, crear/editar esta variable con `true` y volver a desplegar.
 
 ## Secrets ya existentes
 

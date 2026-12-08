@@ -187,6 +187,7 @@ export class VouchersService {
    * regeneración reenvía la versión vigente.
    */
   private async enviarVoucherPorCorreo(reservaId: string): Promise<void> {
+    if (!this.correo.habilitado) return;
     const reserva = await this.reservas.findOne({ where: { id: reservaId } });
     if (!reserva?.correo_verificado) return;
 
