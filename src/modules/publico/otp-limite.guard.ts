@@ -10,6 +10,6 @@ import { LimiteIntentosGuard } from '../../common/guards/limite-intentos.guard';
 @Injectable()
 export class OtpLimiteGuard extends LimiteIntentosGuard {
   constructor() {
-    super(10, 15 * 60 * 1000); // 10 intentos por IP cada 15 minutos
+    super(30, 15 * 60 * 1000); // 30 solicitudes por IP cada 15 minutos
   }
 }
