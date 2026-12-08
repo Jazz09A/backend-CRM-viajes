@@ -567,7 +567,7 @@ export class PublicoService {
       fecha: fechaPublica(ctx.fecha, ctx.cupos),
       tarifas: ctx.tarifas.map((t) => this.tarifaSinPrecio(t)),
       ...(ctx.politica ? { politica_cancelacion: politicaPublica(ctx.politica) } : {}),
-      config: configPublica(ctx.config),
+      config: { ...configPublica(ctx.config), correo_habilitado: this.correo.habilitado },
       ...(formulario ? { formulario } : {}),
       opciones_agotadas: detectarOpcionesAgotadas(
         ctx.cupos.map((c) => ({ campo_id: c.campo_id, opcion: c.valor, cupo: c.cupo, agotados: c.vendidos + c.retenidos })),
@@ -735,18 +735,20 @@ export class PublicoService {
     // verificación deja de ser válida — salvo que ese correo ya se haya
     // verificado antes con el mismo documento: el OTP es una sola vez por
     // persona+correo y se hereda entre reservas.
-    const correoTitular = datos.correo.trim().toLowerCase();
-    const correoVerificado = (ctx.reserva.correo_verificado ?? '').trim().toLowerCase();
-    if (correoVerificado !== correoTitular) {
-      ctx.reserva.correo_verificado = null;
-      ctx.reserva.correo_verificado_en = null;
-      if (
-        correoTitular &&
-        titular.documento_idx &&
-        (await this.correoYaVerificadoConDocumento(titular.documento_idx, correoTitular, reserva.id))
-      ) {
-        ctx.reserva.correo_verificado = correoTitular;
-        ctx.reserva.correo_verificado_en = new Date();
+    if (this.correo.habilitado) {
+      const correoTitular = datos.correo.trim().toLowerCase();
+      const correoVerificado = (ctx.reserva.correo_verificado ?? '').trim().toLowerCase();
+      if (correoVerificado !== correoTitular) {
+        ctx.reserva.correo_verificado = null;
+        ctx.reserva.correo_verificado_en = null;
+        if (
+          correoTitular &&
+          titular.documento_idx &&
+          (await this.correoYaVerificadoConDocumento(titular.documento_idx, correoTitular, reserva.id))
+        ) {
+          ctx.reserva.correo_verificado = correoTitular;
+          ctx.reserva.correo_verificado_en = new Date();
+        }
       }
     }
 
@@ -1130,14 +1132,16 @@ export class PublicoService {
       if (!t?.documento_imagen_id) {
         detalles.push({ campo: 'documento_imagen', mensaje: 'Sube la foto del documento de identidad.' });
       }
-      // El correo del titular debe estar verificado por OTP.
-      const correoTitular = (t?.correo ?? '').trim().toLowerCase();
-      const correoVerificado = (ctx.reserva.correo_verificado ?? '').trim().toLowerCase();
-      if (!correoTitular || correoVerificado !== correoTitular) {
-        detalles.push({
-          campo: 'correo',
-          mensaje: 'Verifica tu correo electrónico para continuar.',
-        });
+      if (this.correo.habilitado) {
+        // El correo del titular debe estar verificado por OTP.
+        const correoTitular = (t?.correo ?? '').trim().toLowerCase();
+        const correoVerificado = (ctx.reserva.correo_verificado ?? '').trim().toLowerCase();
+        if (!correoTitular || correoVerificado !== correoTitular) {
+          detalles.push({
+            campo: 'correo',
+            mensaje: 'Verifica tu correo electrónico para continuar.',
+          });
+        }
       }
     }
 

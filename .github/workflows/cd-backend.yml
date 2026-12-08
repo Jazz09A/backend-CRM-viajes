@@ -50,6 +50,7 @@ jobs:
           PUBLIC_APP_URL: ${{ secrets.PUBLIC_APP_URL }}
           PUBLIC_API_URL: ${{ secrets.PUBLIC_API_URL }}
           FILE_SIGNING_SECRET: ${{ secrets.FILE_SIGNING_SECRET }}
+          CORREO_HABILITADO: ${{ vars.CORREO_HABILITADO || 'false' }}
         run: |
           mkdir -p ~/.ssh && echo "$DEPLOY_SSH_KEY" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
           ssh-keyscan -p 2222 62.171.175.92 >> ~/.ssh/known_hosts 2>/dev/null
@@ -85,6 +86,7 @@ jobs:
             "PUBLIC_API_URL=${PUBLIC_API_URL}" \
             'COOKIE_SAMESITE=none' \
             "FILE_SIGNING_SECRET=${FILE_SIGNING_SECRET}" \
+            "CORREO_HABILITADO=${CORREO_HABILITADO}" \
             > /tmp/env.production
           chmod 600 /tmp/env.production
           scp -P 2222 /tmp/env.production alvaro@62.171.175.92:/home/alvaro/.env.prod

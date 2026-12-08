@@ -43,6 +43,8 @@ export interface AppConfig {
   supportWhatsapp?: string;
   /** Secreto HMAC de los códigos OTP. Si falta se deriva de JWT_SECRET. */
   otpSecret?: string;
+  /** Activa OTP y envíos por correo; vacío usa el default por entorno. */
+  correoHabilitado?: boolean;
   /** Modo eco explícito: devuelve `codigo_dev` sin enviar correo. */
   otpDevEcho?: boolean;
   /** Alias/id del template de Resend para la verificación del correo. */
@@ -69,6 +71,14 @@ export function loadConfig(): AppConfig {
     throw new Error('S3_BUCKET es obligatorio cuando STORAGE_DRIVER=s3');
   }
   const publicAppUrl = process.env.PUBLIC_APP_URL ?? 'http://localhost:8080';
+  const nodeEnv = process.env.NODE_ENV ?? 'development';
+  const correoHabilitado = (() => {
+    const valor = process.env.CORREO_HABILITADO?.trim().toLowerCase();
+    if (!valor) return nodeEnv !== 'production';
+    if (valor === 'true') return true;
+    if (valor === 'false') return false;
+    throw new Error(`CORREO_HABILITADO inválido: ${valor} (usa true|false)`);
+  })();
   return {
     port: Number(process.env.PORT ?? 3001),
     corsOrigins: (process.env.CORS_ORIGINS ?? 'http://localhost:8080')
@@ -83,7 +93,7 @@ export function loadConfig(): AppConfig {
     jwtRefreshTtlDays: Number(process.env.JWT_REFRESH_TTL_DAYS ?? 30),
     dataEncryptionKey: process.env.DATA_ENCRYPTION_KEY,
     dataIndexHmacKey: process.env.DATA_INDEX_HMAC_KEY,
-    nodeEnv: process.env.NODE_ENV ?? 'development',
+    nodeEnv,
     storageDriver,
     storageLocalDir: process.env.STORAGE_LOCAL_DIR ?? './data/storage',
     s3Endpoint: process.env.S3_ENDPOINT,
@@ -104,6 +114,7 @@ export function loadConfig(): AppConfig {
     })(),
     fileSigningSecret: process.env.FILE_SIGNING_SECRET ?? 'dev-file-secret-cambiar',
     metricsEnabled: process.env.METRICS_ENABLED !== 'false',
+    correoHabilitado,
     resendApiKey: process.env.RESEND_API_KEY,
     mailFrom: process.env.MAIL_FROM,
     mailLogoUrl: process.env.MAIL_LOGO_URL ?? `${publicAppUrl}/logo-escapate.png`,
