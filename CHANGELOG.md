@@ -4,6 +4,31 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.2.0](https://github.com/Jazz09A/backend-CRM-viajes/compare/v1.1.0...v1.2.0) (2026-12-08)
+
+
+### Features
+
+* **adminfx:** paginación keyset, búsquedas y alerta de cumpleaños ([edafec5](https://github.com/Jazz09A/backend-CRM-viajes/commit/edafec5fec543afd0564ed80a7353d5c1f356274))
+* **auditoria:** endpoint de logs de correo para monitoreo (solo superadmin) ([fdb3127](https://github.com/Jazz09A/backend-CRM-viajes/commit/fdb3127767ef820a4a4732b191188a586221e7b3))
+* **auditoria:** logs internos de errores y warnings ([598f80b](https://github.com/Jazz09A/backend-CRM-viajes/commit/598f80b047b144e9e09a153558e0332a9e919d80))
+* **auditoria:** registra errores y warnings internos en app_log ([d261188](https://github.com/Jazz09A/backend-CRM-viajes/commit/d261188122487e4cc468dd9c8aea77c5d6dc078a))
+* **backend:** configuración editable de hold, enlace y WhatsApp; RESERVA_EXPIRADA; validarHold en publico/reservas; whatsappAgencia helper; guardarOpcional; normalizarWhatsapp ([05683e5](https://github.com/Jazz09A/backend-CRM-viajes/commit/05683e5c908c3441c824adfb7576332deed5d01a))
+* **correo:** agrega flag para desactivar OTP y envíos ([e194e0d](https://github.com/Jazz09A/backend-CRM-viajes/commit/e194e0dda448f965bcbea52ab71cb8c4000ccaea))
+* **correo:** enlazar email_log con la reserva y guardar id de Resend ([db16c9c](https://github.com/Jazz09A/backend-CRM-viajes/commit/db16c9cb22f813057cad06bd05f98458ebc0de89))
+* **correo:** flag para desactivar OTP y envíos ([619b393](https://github.com/Jazz09A/backend-CRM-viajes/commit/619b39327873815c13a8da5529b89f6e159bb155))
+* **correo:** hereda verificacion OTP del correo entre reservas ([0773ce1](https://github.com/Jazz09A/backend-CRM-viajes/commit/0773ce160e2411a204154114dc867d8a4522d25e))
+* **correo:** verificación OTP del titular y envío de voucher por Resend ([1f6ec09](https://github.com/Jazz09A/backend-CRM-viajes/commit/1f6ec090c30c7f42e7e2fd1c142f5d0918663828))
+* **exportaciones:** manifiesto con cédula completa y fecha de nacimiento ([af1d133](https://github.com/Jazz09A/backend-CRM-viajes/commit/af1d1337a0ee493a58e547a52b501a7de870cdef))
+* **vouchers:** WebSocket que avisa al cliente cuando su voucher está listo ([01a4f2a](https://github.com/Jazz09A/backend-CRM-viajes/commit/01a4f2ac6ee4c730eb1e37a8ef8c346e212e5111))
+
+
+### Bug Fixes
+
+* **adminfx:** normalize tours paginated response ([3015446](https://github.com/Jazz09A/backend-CRM-viajes/commit/30154462375a2e28b8d4c24f0a878d205871e55a))
+* **adminfx:** restaura la respuesta paginada de tours ([8d684dd](https://github.com/Jazz09A/backend-CRM-viajes/commit/8d684ddee6f0ab59248185a636977496d024428b))
+* **publico:** amplía el límite de OTP por IP ([b7f8800](https://github.com/Jazz09A/backend-CRM-viajes/commit/b7f88008ec5844688f0396ce75458ef95cde2fbc))
+
 ## [1.1.0](https://github.com/Jazz09A/backend-CRM-viajes/compare/v1.0.0...v1.1.0) (2026-12-02)
 
 
