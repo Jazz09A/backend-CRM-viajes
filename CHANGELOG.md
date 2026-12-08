@@ -4,31 +4,56 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
-## [1.1.0] - 2026-12-07
+## [1.1.0](https://github.com/Jazz09A/backend-CRM-viajes/compare/v1.0.0...v1.1.0) (2026-12-02)
 
-### Añadido
 
-- OTP de verificación del correo del titular (6 dígitos, HMAC-SHA256,
-  TTL 10 min, cooldown 60 s, máximo 5 intentos y 5 solicitudes/hora).
-- Envío del voucher PDF por Resend al correo verificado, usando los
-  templates publicados `email-verification` y `booking-confirmation`
-  (`template.id` + `template.variables`).
-- Tablas `email_otp` y `email_verificacion`; columnas `correo_verificado`
-  y `correo_verificado_en` en `reserva`.
-- `GET /public/voucher/:id/descarga-email?exp=&sig=` — enlace de descarga
-  firmado con HMAC de larga duración para el botón del correo.
-- Registro de envíos en `email_log` y métrica `emails_total`.
-- `OTP_DEV_ECHO` para probar el flujo sin Resend (dev/staging).
-- Variables de entorno nuevas: `RESEND_API_KEY`, `MAIL_FROM`,
-  `MAIL_LOGO_URL`, `SUPPORT_WHATSAPP`, `OTP_SECRET`, `OTP_DEV_ECHO`,
-  `RESEND_TEMPLATE_OTP`, `RESEND_TEMPLATE_VOUCHER`,
-  `VOUCHER_EMAIL_LINK_TTL_DAYS`.
+### Features
 
-### Cambiado
+* **auth:** nuevo rol administrador ([86311bf](https://github.com/Jazz09A/backend-CRM-viajes/commit/86311bfe11653501b289c67aae6d1f9ad85d0124))
+* **auth:** nuevo rol administrador (superadmin sin auditoría ni usuarios) ([83922f7](https://github.com/Jazz09A/backend-CRM-viajes/commit/83922f76ac8cf4e0c05f6e3ce788c23d6b011cec))
+* backend support for Ruta Clara plan (payment at link creation, 0% cancellation, breakfast flavors, exportaciones) ([dd1d480](https://github.com/Jazz09A/backend-CRM-viajes/commit/dd1d4803e1f39ed5f7b7ea0564675fcdfd1df9c1))
+* **brand:** rebranding a Escapate Tours en voucher y textos ([5f0423e](https://github.com/Jazz09A/backend-CRM-viajes/commit/5f0423ef0a9340dfac23acf210f61d3917200aa6))
+* **exportaciones:** hoja de cocina con resumen y detalle por pasajero ([204f384](https://github.com/Jazz09A/backend-CRM-viajes/commit/204f3845391dbc644be6a0cec0c8275215ea5ea4))
+* **exportaciones:** muestra pasajeros por opción en resumen de cocina ([d4cd1c4](https://github.com/Jazz09A/backend-CRM-viajes/commit/d4cd1c46212ceb3dee4829bb56404f828b2ca87f))
+* **metrics:** integra Prometheus — endpoint /metrics, interceptor HTTP y métricas de negocio ([7312968](https://github.com/Jazz09A/backend-CRM-viajes/commit/7312968161596e926ca62f3caf4d3c87ce04d7db))
+* **pagos:** comprobante por abono, tope de pago y hoja de desayunos ([29d28b4](https://github.com/Jazz09A/backend-CRM-viajes/commit/29d28b41388ecb7f024029487aa7d0ea4c8b04a7))
+* sabores de desayuno en el seed demo y conteo robusto en cocina ([3c7339b](https://github.com/Jazz09A/backend-CRM-viajes/commit/3c7339b00c1180de3e69dccd4ce609b9686e9736))
+* **security:** separar variables de entorno + fix(vouchers): tamaño de firma ([88437cb](https://github.com/Jazz09A/backend-CRM-viajes/commit/88437cbc601e72daa9ac5ae85188355b6d728cee))
+* **security:** separar variables de entorno local y producción ([fd5557c](https://github.com/Jazz09A/backend-CRM-viajes/commit/fd5557cd82b304074f580ba401834767b2dca12a))
+* voucher formal, desayuno de empanadas y puntos de salida por pasajero ([c5427da](https://github.com/Jazz09A/backend-CRM-viajes/commit/c5427dac718be7ff81dfaa525aba223520507472))
+* **vouchers:** nuevo formato formal + selección de desayuno y puntos por pasajero ([118fdbe](https://github.com/Jazz09A/backend-CRM-viajes/commit/118fdbe472a66a63d260d6d9c17b3eeefe27fcfa))
+* **vouchers:** quita desglose de pagos y prepara comprobante único para reserva ([b4488f5](https://github.com/Jazz09A/backend-CRM-viajes/commit/b4488f58bea0648c36922980341bf76b542f70a3))
 
-- El paso `titular` del registro público exige correo verificado
-  (`422 CORREO_NO_VERIFICADO`); cambiar el correo reinicia la
-  verificación.
+
+### Bug Fixes
+
+* **adminfx:** resolver cliente por documento en claro y 404 ante uuid inválido ([700a575](https://github.com/Jazz09A/backend-CRM-viajes/commit/700a57545c102bee6604c1bcfc063bc4cdb13463))
+* **adminfx:** resolver cliente por documento en claro y 404 ante uuid inválido ([90991f1](https://github.com/Jazz09A/backend-CRM-viajes/commit/90991f142bf6e09a65a426c17907db764e984313))
+* **deploy:** aumentar espera de healthcheck a 60 segundos ([c92b6b2](https://github.com/Jazz09A/backend-CRM-viajes/commit/c92b6b23afe934da2d7641647edceb94eef7fc75))
+* **deploy:** aumentar espera de healthcheck a 60s ([bf3fac7](https://github.com/Jazz09A/backend-CRM-viajes/commit/bf3fac70597993c0df3d6705f2012418929e262a))
+* **deploy:** compose apunta a GHCR y CD usa la ruta real del server ([bd4f85f](https://github.com/Jazz09A/backend-CRM-viajes/commit/bd4f85fc0bb8943baf9a533ecb146a4caf84a392))
+* **deploy:** corregir rutas del servidor ([b4e7e2d](https://github.com/Jazz09A/backend-CRM-viajes/commit/b4e7e2d6db6c714d804b11cba332b8ef9ad9327b))
+* **deploy:** corregir rutas del servidor a /home/alvaro ([fedac84](https://github.com/Jazz09A/backend-CRM-viajes/commit/fedac84c9f9e20027328ec5de96455e8aad2e13e))
+* **deploy:** corregir sintaxis YAML del workflow ([6a9f81e](https://github.com/Jazz09A/backend-CRM-viajes/commit/6a9f81ea353df35828d69d9c5d5ebc0ca5b54136))
+* **deploy:** corregir sintaxis YAML y transferencia de .env ([b583ef0](https://github.com/Jazz09A/backend-CRM-viajes/commit/b583ef0762db068cf364df832d45ebdc328eb92e))
+* **deploy:** expandir variables en heredoc del .env ([1dbf56e](https://github.com/Jazz09A/backend-CRM-viajes/commit/1dbf56e858de4fcdbd42eba737f3d8d8fecf5171))
+* **deploy:** expandir variables en heredoc del .env ([3365145](https://github.com/Jazz09A/backend-CRM-viajes/commit/3365145575037abff2eb43c5426f617da0b8b6f1))
+* **deploy:** mejorar creación de .env y forzar recreación ([bb7eee8](https://github.com/Jazz09A/backend-CRM-viajes/commit/bb7eee8cc855e5e893b69709a6cf407875cc59e6))
+* **deploy:** mejorar creación de .env y forzar recreación de contenedor ([04a98c8](https://github.com/Jazz09A/backend-CRM-viajes/commit/04a98c8376664a80888e7fe8be3cbdf30770d6fd))
+* **deploy:** quitar channel_binding=require de DATABASE_URL ([ac8c907](https://github.com/Jazz09A/backend-CRM-viajes/commit/ac8c907d3e5b91575db46e42592338437c869787))
+* **deploy:** quitar channel_binding=require de DATABASE_URL ([aa5f180](https://github.com/Jazz09A/backend-CRM-viajes/commit/aa5f180a0c1c4603902e520e589f11e695e923d0))
+* **deploy:** quitar volumen de storage local del compose de producción ([046d470](https://github.com/Jazz09A/backend-CRM-viajes/commit/046d47044d12bcfebdb2a4be60681e22c2dd8986))
+* **deploy:** usar .env.prod en lugar de .env ([8eb5833](https://github.com/Jazz09A/backend-CRM-viajes/commit/8eb583338210dcd285836b987bbf839eba5bd7ed))
+* **deploy:** usar .env.prod en lugar de .env ([4b0b8ca](https://github.com/Jazz09A/backend-CRM-viajes/commit/4b0b8caf86ddf69a8fb858f9c2879f438be26f78))
+* **deploy:** usar printf en lugar de heredoc para .env ([cd1b9fd](https://github.com/Jazz09A/backend-CRM-viajes/commit/cd1b9fd9d579eb7de16a5d3a56f556747cc565eb))
+* **deploy:** usar printf para .env (evitar heredoc) ([78a2b40](https://github.com/Jazz09A/backend-CRM-viajes/commit/78a2b40e0fb143d11fd884aa6df1226cd2e3e287))
+* **deps:** fastify como dependencia directa + integración Neon ([6d0ad6a](https://github.com/Jazz09A/backend-CRM-viajes/commit/6d0ad6af171f8878f895c6deaf62aaceef649b16))
+* **metrics:** registry único, DI correcta y status de errores en interceptor ([6f724e9](https://github.com/Jazz09A/backend-CRM-viajes/commit/6f724e955dcd3299d081d9491a1bb1218af23358))
+* **setup:** upsert de configuración de agencia en el onboarding ([159f963](https://github.com/Jazz09A/backend-CRM-viajes/commit/159f9631163a128aa6220e132ba7ea2249f852bd))
+* **vouchers:** ajustar tamaño de caja de firma y altura de imagen ([c2ac805](https://github.com/Jazz09A/backend-CRM-viajes/commit/c2ac8055a347cc5b49e058b85a9d0968bb714b4b))
+* **vouchers:** firma de la empresa ahora se renderiza más grande ([7f48404](https://github.com/Jazz09A/backend-CRM-viajes/commit/7f48404efb00c4a80180ca66cbdfec376db37070))
+* **vouchers:** firma de la empresa más grande en el voucher ([8f7175a](https://github.com/Jazz09A/backend-CRM-viajes/commit/8f7175af8be8ccbd685d9b946c94a281788a67eb))
+* **voucher:** subida idempotente de archivos y caja de firma ampliada ([71185e6](https://github.com/Jazz09A/backend-CRM-viajes/commit/71185e6baea7554d844ad0e7b575585d85e22a78))
 
 ## [1.0.0] - 2026-11-23
 
