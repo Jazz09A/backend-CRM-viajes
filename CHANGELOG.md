@@ -4,6 +4,20 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.3.0](https://github.com/Jazz09A/backend-CRM-viajes/compare/v1.2.0...v1.3.0) (2026-12-09)
+
+
+### Features
+
+* **vouchers:** separa total del viaje, abonado y saldo por pagar ([770a505](https://github.com/Jazz09A/backend-CRM-viajes/commit/770a505627f07c8e06b46c025b4b8e20dc8efa2a))
+* **vouchers:** separa total del viaje, abonado y saldo por pagar ([54eafde](https://github.com/Jazz09A/backend-CRM-viajes/commit/54eafde83b80726259b4b9c181e0fa327c40ce01))
+
+
+### Bug Fixes
+
+* **deploy:** script prepare tolerante cuando husky no está instalado ([6550d89](https://github.com/Jazz09A/backend-CRM-viajes/commit/6550d896387e9e626ffd207d80154f225bb88ff6))
+* **deploy:** script prepare tolerante cuando husky no está instalado ([a968d27](https://github.com/Jazz09A/backend-CRM-viajes/commit/a968d27239c2e13df26b922b6c37d8ab99709b54))
+
 ## [1.2.0](https://github.com/Jazz09A/backend-CRM-viajes/compare/v1.1.0...v1.2.0) (2026-12-08)
 
 
