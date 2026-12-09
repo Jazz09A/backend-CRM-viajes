@@ -7,3 +7,4 @@ data/
 .env.local
 .neon
 .devin
+.husky/_
