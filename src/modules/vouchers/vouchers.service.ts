@@ -9,7 +9,7 @@ import { ArchivosService } from '../archivos/archivos.service';
 import { VoucherPdfService } from './voucher-pdf.service';
 import { VouchersGateway } from './vouchers.gateway';
 import { generarHtmlVoucher } from './voucher-template';
-import { horaLegible } from '../reservas/domain';
+import { horaLegible, resumenPagoReserva } from '../reservas/domain';
 import { ph } from '../../common/sql.util';
 import { firmarEnlaceVoucher } from '../../common/crypto.util';
 import { EmailOtpService } from '../correo/otp.service';
@@ -213,13 +213,8 @@ export class VouchersService {
     );
     const voucherUrl = `${baseApi}/public/voucher/${voucher.id}/descarga-email?exp=${exp}&sig=${sig}`;
 
-    const total = Number(reserva.total_usd ?? 0);
-    const pagado = Math.max(
-      0,
-      Number(reserva.aprobado_usd ?? 0) - Number(reserva.reembolsado_usd ?? 0),
-    );
-    const saldo = Math.max(0, total - pagado);
-    const dinero = (n: number) => `$${n.toFixed(2)}`;
+    const resumen = resumenPagoReserva(reserva);
+    const dinero = (monto: string) => `$${monto}`;
 
     await this.correo.enviarVoucher({
       to: reserva.correo_verificado,
@@ -230,9 +225,9 @@ export class VouchersService {
       meetingTime: datos.horaSalida ? horaLegible(datos.horaSalida) : 'Por confirmar',
       meetingPoint: datos.puntoAbordaje,
       passengers: resumenPasajeros(datos.pasajeros),
-      total: dinero(total),
-      paid: dinero(pagado),
-      balance: dinero(saldo),
+      total: dinero(resumen.totalUsd),
+      paid: dinero(resumen.abonadoUsd),
+      balance: dinero(resumen.saldoUsd),
       status: 'Reserva confirmada',
       voucherUrl,
       pdf: buffer,
@@ -364,6 +359,8 @@ export class VouchersService {
       : null;
     const terminosVersion = versionTerminos ? `v${versionTerminos.version}` : '';
 
+    const resumen = resumenPagoReserva(reserva);
+
     return {
       agenciaNombre,
       codigoReserva: reserva.codigo ?? reserva.ref_corta ?? reserva.id,
@@ -397,7 +394,9 @@ export class VouchersService {
           alergias: detalle ? detalle : undefined,
         };
       }),
-      totalUsd: reserva.total_usd ?? '0.00',
+      totalUsd: resumen.totalUsd,
+      abonadoUsd: resumen.abonadoUsd,
+      saldoUsd: resumen.saldoUsd,
       verifToken,
       qrDataUrl: '',
       firmaEmpresaDataUrl,

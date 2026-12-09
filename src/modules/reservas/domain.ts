@@ -113,6 +113,25 @@ export function multiplyDecimal(a: string, factor: number): string {
   return ((cents * factor) / 100).toFixed(2);
 }
 
+export interface ResumenPagoReserva {
+  totalUsd: string;
+  abonadoUsd: string;
+  saldoUsd: string;
+}
+
+/** Abonado = aprobado − reembolsado; abonado y saldo nunca negativos. */
+export function resumenPagoReserva(reserva: {
+  total_usd?: string | null;
+  aprobado_usd?: string | null;
+  reembolsado_usd?: string | null;
+}): ResumenPagoReserva {
+  const total = toDecimalString(reserva.total_usd);
+  const abonado = noNegativo(
+    subtractDecimals(toDecimalString(reserva.aprobado_usd), toDecimalString(reserva.reembolsado_usd)),
+  );
+  return { totalUsd: total, abonadoUsd: abonado, saldoUsd: noNegativo(subtractDecimals(total, abonado)) };
+}
+
 export function plural(n: number, singular: string, pluralForma: string): string {
   return `${n} ${n === 1 ? singular : pluralForma}`;
 }

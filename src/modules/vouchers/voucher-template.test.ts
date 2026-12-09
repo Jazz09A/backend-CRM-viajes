@@ -14,6 +14,8 @@ const datos = (parcial: Partial<VoucherTemplateData> = {}): VoucherTemplateData 
     { nombre: 'Ana Pérez', nota: '', documento: 'V-12345678', selecciones: [] },
   ],
   totalUsd: '100.00',
+  abonadoUsd: '0.00',
+  saldoUsd: '100.00',
   verifToken: 'tok',
   qrDataUrl: 'data:image/png;base64,x',
   terminosVersion: '3',
@@ -29,7 +31,9 @@ describe('generarHtmlVoucher', () => {
     assert.match(html, /VJ-2026-00001/);
     assert.match(html, /Chuspa full day/);
     assert.match(html, /2026-06-01/);
-    assert.match(html, /Total: \$100\.00 USD/);
+    assert.match(html, /Resumen de Pago/);
+    assert.match(html, /Total del viaje/);
+    assert.match(html, /Saldo por pagar/);
     assert.match(html, /Pasajeros \(1\)/);
     assert.match(html, /Escanea para verificar/);
     assert.match(html, /Términos: v3/);
@@ -41,7 +45,7 @@ describe('generarHtmlVoucher', () => {
     const html = generarHtmlVoucher(datos({ pasajeros: [] }));
     assert.match(html, /Pasajeros \(0\)/);
     assert.doesNotMatch(html, /class="pasajero"/);
-    assert.match(html, /Total: \$100\.00 USD/);
+    assert.match(html, /Resumen de Pago/);
   });
 
   it('pasajero: nota, selecciones, alergias y punto de abordaje propio', () => {
@@ -102,12 +106,25 @@ describe('generarHtmlVoucher', () => {
     assert.match(html, /Salida: Farmatodo Trocha/);
   });
 
-  it('muestra sólo el total de la reserva, sin desglose de abonos', () => {
-    const html = generarHtmlVoucher(datos({ totalUsd: '250.00' }));
-    assert.match(html, /Total: \$250\.00 USD/);
-    // Los abonos se documentan en su propio comprobante de pago.
-    assert.doesNotMatch(html, /class="pago"/);
-    assert.doesNotMatch(html, /estado-aprobado|estado-pendiente/);
+  it('resumen de pago: separa total del viaje, abonado y saldo por pagar', () => {
+    const html = generarHtmlVoucher(
+      datos({ totalUsd: '250.00', abonadoUsd: '100.00', saldoUsd: '150.00' }),
+    );
+    assert.match(html, /Resumen de Pago/);
+    assert.match(html, /Total del viaje/);
+    assert.match(html, /\$250\.00 USD/);
+    assert.match(html, /Abonado a la fecha de emisión/);
+    assert.match(html, /\$100\.00 USD/);
+    assert.match(html, /Saldo por pagar/);
+    assert.match(html, /\$150\.00 USD/);
+    assert.doesNotMatch(html, /pagada en su totalidad/i);
+  });
+
+  it('saldo en cero: marca la reserva pagada en su totalidad', () => {
+    const html = generarHtmlVoucher(datos({ abonadoUsd: '100.00', saldoUsd: '0.00' }));
+    assert.match(html, /Saldo por pagar/);
+    assert.match(html, /\$0\.00 USD/);
+    assert.match(html, /Reserva pagada en su totalidad/);
   });
 
   it('bloque de firmas: empresa con imagen, cliente con datos y fallback', () => {
