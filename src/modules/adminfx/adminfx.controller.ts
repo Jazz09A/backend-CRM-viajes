@@ -434,7 +434,7 @@ export class AdminFxController {
   @Post('usuarios')
   @Roles('superadmin')
   guardarUsuario(@Body() body: Record<string, unknown>, @CurrentUser() user: UsuarioActual) {
-    return this.service.guardarUsuario(body, user.id);
+    return this.service.guardarUsuario(body, user);
   }
 
   @Post('firma-empresa')

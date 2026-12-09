@@ -5,7 +5,7 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser, UsuarioActual } from '../../common/decorators/current-user.decorator';
 
 @Controller('usuarios')
-@Roles('superadmin')
+@Roles('superadmin', 'administrador')
 export class UsuariosController {
   constructor(private readonly service: UsuariosService) {}
 
@@ -15,14 +15,21 @@ export class UsuariosController {
   }
 
   @Post()
-  crear(@Body() dto: CrearUsuarioDto) {
-    return this.service.crear(dto);
+  crear(@Body() dto: CrearUsuarioDto, @CurrentUser() user: UsuarioActual) {
+    return this.service.crear(dto, { id: user.id, roles: user.roles });
   }
 
   @Patch(':id')
-  actualizar(@Param('id') id: string, @Body() dto: ActualizarUsuarioDto, @CurrentUser() user: UsuarioActual) {
-    return this.service.actualizar(id, dto, user.id);
+  actualizar(
+    @Param('id') id: string,
+    @Body() dto: ActualizarUsuarioDto,
+    @CurrentUser() user: UsuarioActual,
+  ) {
+    return this.service.actualizar(id, dto, { id: user.id, roles: user.roles });
   }
 
-  // POST /usuarios/:id/reset-2fa y /revocar-sesiones → pendientes (spec 6.2).
+  @Post(':id/reset-password')
+  resetPassword(@Param('id') id: string, @CurrentUser() user: UsuarioActual) {
+    return this.service.resetPassword(id, { id: user.id, roles: user.roles });
+  }
 }
