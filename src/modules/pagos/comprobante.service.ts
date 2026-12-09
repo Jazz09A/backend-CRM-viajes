@@ -12,6 +12,7 @@ import {
 import { ApiError } from '../../common/errors';
 import { ArchivosService } from '../archivos/archivos.service';
 import { ConfiguracionService } from '../configuracion/configuracion.service';
+import { resumenPagoReserva } from '../reservas/domain';
 import { VoucherPdfService } from '../vouchers/voucher-pdf.service';
 import { LOGO_ESCAPATE_DATA_URL } from '../vouchers/logo-escapate';
 import {
@@ -124,12 +125,12 @@ export class ComprobanteService {
     const indice = vigentes.findIndex((p) => p.id === pago.id);
     const abonoNumero = indice >= 0 ? indice + 1 : vigentes.length + 1;
 
-    const total = num(reserva.total_usd);
-    const pagado = num(reserva.aprobado_usd) - num(reserva.reembolsado_usd);
-    const saldo = Math.max(0, total - pagado);
+    const { totalUsd: total, abonadoUsd: pagado, saldoUsd: saldo } = resumenPagoReserva(reserva);
 
     const estado: EstadoComprobante =
-      pago.estado === 'aprobado' ? (saldo <= TOLERANCIA ? 'final' : 'abono') : 'acuse';
+      pago.estado === 'aprobado'
+        ? (Number.parseFloat(saldo) <= TOLERANCIA ? 'final' : 'abono')
+        : 'acuse';
 
     const codigo = reserva.codigo || reserva.ref_corta;
     const moneda = pago.moneda === 'USDT' ? 'USDT' : pago.moneda;
@@ -167,9 +168,9 @@ export class ComprobanteService {
       tasa: pago.tasa && Number(pago.tasa) > 0 ? Number(pago.tasa).toFixed(2) : null,
       montoUsd: num(pago.monto_usd_equivalente).toFixed(2),
       abonoNumero,
-      totalUsd: total.toFixed(2),
-      pagadoUsd: pagado.toFixed(2),
-      saldoUsd: saldo.toFixed(2),
+      totalUsd: total,
+      pagadoUsd: pagado,
+      saldoUsd: saldo,
     };
   }
 

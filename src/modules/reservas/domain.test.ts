@@ -16,6 +16,7 @@ import {
   isValidEmail,
   isValidPhone,
   multiplyDecimal,
+  resumenPagoReserva,
   subtractDecimals,
   toDecimalString,
   validarCampo,
@@ -783,6 +784,48 @@ describe('domain — errorValidacion', () => {
     assert.equal(
       (otro.getResponse() as Record<string, unknown>)['mensaje'],
       'Otro título',
+    );
+  });
+});
+
+describe('domain — resumenPagoReserva', () => {
+  it('abono parcial: saldo = total − abonado', () => {
+    assert.deepEqual(
+      resumenPagoReserva({ total_usd: '250.00', aprobado_usd: '100.00', reembolsado_usd: '0.00' }),
+      { totalUsd: '250.00', abonadoUsd: '100.00', saldoUsd: '150.00' },
+    );
+  });
+
+  it('los reembolsos descuentan del abonado', () => {
+    assert.deepEqual(
+      resumenPagoReserva({ total_usd: '250.00', aprobado_usd: '120.00', reembolsado_usd: '50.00' }),
+      { totalUsd: '250.00', abonadoUsd: '70.00', saldoUsd: '180.00' },
+    );
+  });
+
+  it('reembolso mayor que lo aprobado: abonado nunca negativo', () => {
+    assert.deepEqual(
+      resumenPagoReserva({ total_usd: '250.00', aprobado_usd: '20.00', reembolsado_usd: '50.00' }),
+      { totalUsd: '250.00', abonadoUsd: '0.00', saldoUsd: '250.00' },
+    );
+  });
+
+  it('abonado mayor que el total: saldo en cero (pagado)', () => {
+    assert.deepEqual(
+      resumenPagoReserva({ total_usd: '80.00', aprobado_usd: '80.50', reembolsado_usd: '0.00' }),
+      { totalUsd: '80.00', abonadoUsd: '80.50', saldoUsd: '0.00' },
+    );
+  });
+
+  it('campos nulos o ausentes: todo en cero', () => {
+    assert.deepEqual(resumenPagoReserva({}), {
+      totalUsd: '0.00',
+      abonadoUsd: '0.00',
+      saldoUsd: '0.00',
+    });
+    assert.deepEqual(
+      resumenPagoReserva({ total_usd: null, aprobado_usd: undefined, reembolsado_usd: undefined }),
+      { totalUsd: '0.00', abonadoUsd: '0.00', saldoUsd: '0.00' },
     );
   });
 });

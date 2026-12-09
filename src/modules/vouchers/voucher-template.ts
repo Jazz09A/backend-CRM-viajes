@@ -5,7 +5,7 @@
  * - Logo/marca Escapate Tours y datos de la empresa
  * - Código de reserva, tour, salida
  * - Pasajeros con categoría y selecciones
- * - Total de la reserva (los abonos van en su propio comprobante de pago)
+ * - Resumen de pago: total del viaje, abonado y saldo por pagar
  * - QR de verificación
  * - Firmas y condiciones generales del servicio
  */
@@ -75,9 +75,13 @@ export interface VoucherTemplateData {
     selecciones: string[];
     alergias?: string;
   }[];
-  /** Total de la reserva. El voucher no desglosa los abonos: cada pago
-   *  tiene su propio comprobante. */
+  /** Total del viaje (precio completo de la reserva). */
   totalUsd: string;
+  /** Abonado a la fecha de emisión: el voucher es un snapshot que no se
+   *  regenera con cada abono (los pagos tienen su propio comprobante). */
+  abonadoUsd: string;
+  /** Saldo por pagar: total − abonado ('$0.00' si está pagado). */
+  saldoUsd: string;
   verifToken: string;
   /** Data URL PNG del QR de verificación (generado localmente, sin red). */
   qrDataUrl: string;
@@ -281,12 +285,42 @@ export function generarHtmlVoucher(datos: VoucherTemplateData): string {
       color: #dc2626;
       font-weight: 500;
     }
-    .total {
+    .pago-fila {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      padding: 7px 2px;
+      border-bottom: 1px dashed #e5e7eb;
+      font-size: 12px;
+    }
+    .pago-concepto {
+      color: #4b5563;
+    }
+    .pago-monto {
+      font-weight: 600;
+      color: #1a1a1a;
+    }
+    .pago-saldo {
+      border-bottom: none;
+      padding-top: 10px;
+    }
+    .pago-saldo .pago-concepto {
+      color: #1a1a1a;
+      font-weight: bold;
+    }
+    .pago-saldo .pago-monto {
       font-size: 16px;
       font-weight: bold;
-      color: #1a1a1a;
-      text-align: right;
-      margin-top: 10px;
+    }
+    .pago-completo {
+      display: inline-block;
+      margin-top: 8px;
+      background: #dcfce7;
+      color: #15803d;
+      padding: 3px 10px;
+      border-radius: 12px;
+      font-size: 10px;
+      font-weight: 500;
     }
     .firmas {
       display: flex;
@@ -460,8 +494,20 @@ export function generarHtmlVoucher(datos: VoucherTemplateData): string {
   </div>
 
   <div class="section">
-    <div class="section-title">Total de la reserva</div>
-    <div class="total">Total: $${datos.totalUsd} USD</div>
+    <div class="section-title">Resumen de Pago</div>
+    <div class="pago-fila">
+      <span class="pago-concepto">Total del viaje</span>
+      <span class="pago-monto">$${datos.totalUsd} USD</span>
+    </div>
+    <div class="pago-fila">
+      <span class="pago-concepto">Abonado a la fecha de emisión</span>
+      <span class="pago-monto">$${datos.abonadoUsd} USD</span>
+    </div>
+    <div class="pago-fila pago-saldo">
+      <span class="pago-concepto">Saldo por pagar</span>
+      <span class="pago-monto">$${datos.saldoUsd} USD</span>
+    </div>
+    ${datos.saldoUsd === '0.00' ? '<div class="pago-completo">Reserva pagada en su totalidad</div>' : ''}
   </div>
 
   <div class="firmas">
