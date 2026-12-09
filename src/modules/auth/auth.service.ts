@@ -11,7 +11,7 @@ import { hashPassword, sha256Hex, verificarPassword } from '../../common/crypto.
 import { descifrarONull } from '../../common/datos-sensibles';
 import { verificarTotp } from '../../common/totp.util';
 import { Rol } from '../../common/decorators/roles.decorator';
-import { LoginDto } from './auth.dto';
+import { LoginDto, PasswordCambiarDto } from './auth.dto';
 
 const MAX_INTENTOS = 5;
 const VENTANA_BLOQUEO_MS = 15 * 60 * 1000;
@@ -122,6 +122,20 @@ export class AuthService {
     return resto;
   }
 
+  async cambiarPassword(usuarioId: string, dto: PasswordCambiarDto) {
+    const usuario = await this.usuarios.findOne({ where: { id: usuarioId } });
+    if (!usuario) throw ApiError.noAutenticado();
+    if (!verificarPassword(dto.actual, usuario.password_hash)) {
+      throw ApiError.validacion('La contraseña actual no es correcta', [
+        { campo: 'actual', codigo: 'INCORRECTA', mensaje: 'Contraseña actual inválida' },
+      ]);
+    }
+    usuario.password_hash = hashPassword(dto.nueva);
+    usuario.debe_cambiar_password = false;
+    await this.usuarios.save(usuario);
+    return { ok: true };
+  }
+
   // ── internos ──────────────────────────────────────────────────────────
 
   /**
@@ -163,6 +177,7 @@ export class AuthService {
         nombre: usuario.nombre,
         correo: usuario.correo,
         roles: usuario.roles,
+        debe_cambiar_password: usuario.debe_cambiar_password,
       },
     };
   }

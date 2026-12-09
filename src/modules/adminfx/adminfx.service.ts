@@ -32,7 +32,9 @@ import {
   Voucher,
 } from '../../database/entities';
 import { ApiError } from '../../common/errors';
-import { hashPassword, sha256Hex } from '../../common/crypto.util';
+import { sha256Hex } from '../../common/crypto.util';
+import { Rol } from '../../common/decorators/roles.decorator';
+import { UsuarioActual } from '../../common/decorators/current-user.decorator';
 import { descifrarONull, indiceDocumento } from '../../common/datos-sensibles';
 import {
   aplicarOrdenYCursor,
@@ -57,6 +59,7 @@ import { CuposService } from '../cupos/cupos.service';
 import { FechasService } from '../fechas/fechas.service';
 import { ToursService } from '../tours/tours.service';
 import { CatalogoService } from '../catalogo/catalogo.service';
+import { UsuariosService } from '../usuarios/usuarios.service';
 import { calcularPrecioAdministrado, diasHastaCumpleanos } from '../reservas/domain';
 import {
   CATEGORIA_A_BE,
@@ -86,6 +89,7 @@ const num = (v: unknown) => Number(v ?? 0);
 /** Mapeo rol backend → código del frontend. */
 const ROL_A_FE: Record<string, string> = {
   superadmin: 'SA',
+  administrador: 'AD',
   operador: 'OP',
   validador: 'VAL',
   guia: 'GU',
@@ -133,6 +137,7 @@ export class AdminFxService {
     private readonly fechasService: FechasService,
     private readonly toursService: ToursService,
     private readonly catalogoService: CatalogoService,
+    private readonly usuariosService: UsuariosService,
     private readonly archivosService: ArchivosService,
     private readonly comprobanteService: ComprobanteService,
   ) {}
@@ -141,7 +146,15 @@ export class AdminFxService {
   // Serializers admin → contrato frontend
   // =========================================================================
 
-  private usuarioFe(u: Usuario): Record<string, unknown> {
+  private usuarioFe(u: {
+    id: string;
+    nombre: string;
+    correo: string;
+    roles?: string[];
+    dos_fa_activo?: boolean;
+    activo?: boolean;
+    debe_cambiar_password?: boolean;
+  }) {
     return {
       id: u.id,
       nombre: u.nombre,
@@ -149,6 +162,7 @@ export class AdminFxService {
       rol: ROL_A_FE[u.roles?.[0] ?? ''] ?? 'OP',
       dos_factores_activo: u.dos_fa_activo,
       activo: u.activo,
+      debe_cambiar_password: u.debe_cambiar_password,
     };
   }
 
@@ -2548,35 +2562,31 @@ export class AdminFxService {
     return promoPublica(p);
   }
 
-  async guardarUsuario(body: Record<string, unknown>, usuarioId: string) {
+  async guardarUsuario(body: Record<string, unknown>, actor: UsuarioActual) {
+    const actorDto = { id: actor.id, roles: actor.roles };
     const id = body.id ? String(body.id) : null;
-    const datos: Record<string, unknown> = {
-      nombre: body.nombre,
-      correo: typeof body.correo === 'string' ? body.correo.toLowerCase() : undefined,
-      activo: body.activo,
-      dos_fa_activo: body.dos_factores_activo,
-    };
-    if (body.rol) datos.roles = [ROL_A_BE[String(body.rol)] ?? 'operador'];
-    if (body.password) datos.password_hash = hashPassword(String(body.password));
     if (id) {
-      const u = await this.usuarios.findOne({ where: { id } });
-      if (!u) throw ApiError.noEncontrado('Usuario');
-      Object.assign(u, Object.fromEntries(Object.entries(datos).filter(([, v]) => v !== undefined)));
-      await this.usuarios.save(u);
-      return this.usuarioFe(u);
+      const actualizado = await this.usuariosService.actualizar(
+        id,
+        {
+          ...(typeof body.nombre === 'string' ? { nombre: body.nombre } : {}),
+          ...(body.rol ? { roles: [ROL_A_BE[String(body.rol)] ?? 'operador'] as Rol[] } : {}),
+          ...(body.activo !== undefined ? { activo: body.activo === true } : {}),
+        },
+        actorDto,
+      );
+      return this.usuarioFe(actualizado);
     }
-    const u = await this.usuarios.save(
-      this.usuarios.create({
-        nombre: String(datos.nombre ?? 'Usuario'),
-        correo: String(datos.correo ?? ''),
-        password_hash: hashPassword(String(body.password ?? 'demo1234')),
-        roles: (datos.roles as string[]) ?? ['operador'],
-        activo: datos.activo !== false,
-        dos_fa_activo: datos.dos_fa_activo === true,
-      } as Usuario),
+    const [nombre, ...resto] = String(body.nombre ?? 'Usuario').trim().split(/\s+/);
+    const creado = await this.usuariosService.crear(
+      {
+        nombre: nombre ?? 'Usuario',
+        ...(resto.length ? { apellido: resto.join(' ') } : {}),
+        roles: (body.rol ? [ROL_A_BE[String(body.rol)] ?? 'operador'] : ['operador']) as Rol[],
+      },
+      actorDto,
     );
-    void usuarioId;
-    return this.usuarioFe(u);
+    return { ...this.usuarioFe(creado), password_temporal: creado.password_temporal };
   }
 
   async subirFirmaEmpresa(

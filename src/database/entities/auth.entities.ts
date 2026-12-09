@@ -29,6 +29,10 @@ export class Usuario extends ConTimestamps {
   @Column({ type: 'boolean', default: false })
   dos_fa_activo!: boolean;
 
+  /** Contraseña temporal sin cambiar: el panel se bloquea hasta cambiarla. */
+  @Column({ type: 'boolean', default: false })
+  debe_cambiar_password!: boolean;
+
   @Column({ type: 'int', default: 0 })
   intentos_fallidos!: number;
 

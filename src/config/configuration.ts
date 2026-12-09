@@ -53,6 +53,8 @@ export interface AppConfig {
   resendTemplateVoucher?: string;
   /** Vigencia (días) del enlace de descarga del voucher enviado por correo. */
   voucherEmailLinkTtlDays?: number;
+  /** Dominio del correo corporativo generado para los usuarios del panel. */
+  correoDominio?: string;
 }
 
 export function loadConfig(): AppConfig {
@@ -124,5 +126,6 @@ export function loadConfig(): AppConfig {
     resendTemplateOtp: process.env.RESEND_TEMPLATE_OTP ?? 'email-verification',
     resendTemplateVoucher: process.env.RESEND_TEMPLATE_VOUCHER ?? 'booking-confirmation',
     voucherEmailLinkTtlDays: Number(process.env.VOUCHER_EMAIL_LINK_TTL_DAYS ?? 30),
+    correoDominio: process.env.CORREO_DOMINIO ?? 'escapatetour.app',
   };
 }

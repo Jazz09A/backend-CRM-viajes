@@ -82,8 +82,7 @@ export class AuthController {
 
   @Post('password/cambiar')
   @HttpCode(200)
-  cambiar(@CurrentUser() user: UsuarioActual, @Body() _dto: PasswordCambiarDto) {
-    void user;
-    throw new Error('pendiente: implementar cambio de contraseña');
+  cambiar(@CurrentUser() user: UsuarioActual, @Body() dto: PasswordCambiarDto) {
+    return this.auth.cambiarPassword(user.id, dto);
   }
 }
