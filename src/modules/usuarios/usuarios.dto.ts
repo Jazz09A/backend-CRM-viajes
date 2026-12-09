@@ -1,4 +1,4 @@
-import { IsArray, IsBoolean, IsEmail, IsNotEmpty, IsOptional, IsString, MinLength } from 'class-validator';
+import { IsArray, IsBoolean, IsNotEmpty, IsOptional, IsString } from 'class-validator';
 import { Rol } from '../../common/decorators/roles.decorator';
 
 export class CrearUsuarioDto {
@@ -6,8 +6,9 @@ export class CrearUsuarioDto {
   @IsNotEmpty()
   nombre!: string;
 
-  @IsEmail()
-  correo!: string;
+  @IsOptional()
+  @IsString()
+  apellido?: string;
 
   @IsArray()
   roles!: Rol[];
