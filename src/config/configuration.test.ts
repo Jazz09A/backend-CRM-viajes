@@ -2,11 +2,10 @@ import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
 import { loadConfig } from './configuration';
 
-const CLAVES = ['NODE_ENV', 'CORREO_HABILITADO'] as const;
-const originales = new Map<string, string | undefined>();
+const CLAVES = ['NODE_ENV', 'CORREO_HABILITADO', 'PUBLIC_API_URL'] as const;
+const originales = new Map(CLAVES.map((clave) => [clave, process.env[clave]]));
 
 function prepararEnv(nodeEnv: string, correo?: string) {
-  for (const clave of CLAVES) originales.set(clave, process.env[clave]);
   process.env.NODE_ENV = nodeEnv;
   if (correo === undefined) delete process.env.CORREO_HABILITADO;
   else process.env.CORREO_HABILITADO = correo;
@@ -17,7 +16,6 @@ afterEach(() => {
     const valor = originales.get(clave);
     if (valor === undefined) delete process.env[clave];
     else process.env[clave] = valor;
-    originales.delete(clave);
   }
 });
 
@@ -45,5 +43,17 @@ describe('loadConfig · CORREO_HABILITADO', () => {
   it('rechaza valores que no sean true ni false', () => {
     prepararEnv('development', 'quizá');
     assert.throws(() => loadConfig(), /CORREO_HABILITADO inválido/);
+  });
+});
+
+describe('loadConfig · PUBLIC_API_URL', () => {
+  it('mantiene la URL raíz del API', () => {
+    process.env.PUBLIC_API_URL = 'https://api.example.com/';
+    assert.equal(loadConfig().publicApiUrl, 'https://api.example.com');
+  });
+
+  it('quita un sufijo histórico /api/v1 para evitar duplicarlo al firmar enlaces', () => {
+    process.env.PUBLIC_API_URL = 'https://api.example.com/api/v1/';
+    assert.equal(loadConfig().publicApiUrl, 'https://api.example.com');
   });
 });

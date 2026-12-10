@@ -104,6 +104,7 @@ describe('AdminFxService · tope de abonos', () => {
       {} as never,
       {} as never,
       {} as never,
+      {} as never,
       {
         generarEnSegundoPlano: async (id: string) => {
           recibos.push(id);

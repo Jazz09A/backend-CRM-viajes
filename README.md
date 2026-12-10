@@ -118,7 +118,9 @@ escribe historial y emite eventos al outbox — en una transacción.
 ## Outbox y jobs
 
 Las mutaciones escriben eventos en `outbox_evento` dentro de la misma
-transacción. `JobsService` (loop cada 60 s en dev) despacha:
+transacción. El voucher se dispara además en segundo plano al confirmarse o
+regenerarse para entregarlo sin esperar el loop; `JobsService` (60 s en dev)
+queda como respaldo y reintento. El loop despacha:
 
 - `voucher.generar` → `VouchersService.procesarVoucher` (PDF → storage → `Archivo`)
 - `exportacion.generar` → `ExportacionesService.procesar` (XLSX → storage)
@@ -130,7 +132,7 @@ En producción estos eventos deben consumirlos un worker dedicado (BullMQ/Redis)
 
 1. `confirmar_pago` (pago completo aprobado) → reserva `confirmada`, código
    `VJ-AAAA-NNNNN`, `Voucher` v1 `generando` + outbox `voucher.generar`.
-2. El worker renderiza HTML (`voucher-template.ts`, QR local con `qrcode`
+2. El procesamiento renderiza HTML (`voucher-template.ts`, QR local con `qrcode`
    apuntando a `{PUBLIC_APP_URL}/v/{verif_token}`) → PDF con Playwright
    (timeout 20 s) → `ArchivosService.subir` → `voucher.archivo_id`,
    `estado='listo'`, `vigente=true`; versiones anteriores → `reemplazado`.
@@ -141,8 +143,8 @@ En producción estos eventos deben consumirlos un worker dedicado (BullMQ/Redis)
 4. Cancelar la reserva → vouchers vigentes pasan a `invalidado`; el QR
    (`GET /public/verificar/:token`) reporta el estado.
 5. Si la reserva tiene `correo_verificado` y `CORREO_HABILITADO=true`, el
-   worker envía el PDF por correo al correo verificado del titular vía
-   Resend (ver «Correo y OTP»).
+   procesamiento envía el PDF por correo al correo verificado del titular vía
+   Resend, con enlace firmado de descarga (ver «Correo y OTP»).
 
 ## Correo y OTP
 

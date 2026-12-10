@@ -73,6 +73,9 @@ export function loadConfig(): AppConfig {
     throw new Error('S3_BUCKET es obligatorio cuando STORAGE_DRIVER=s3');
   }
   const publicAppUrl = process.env.PUBLIC_APP_URL ?? 'http://localhost:8080';
+  const publicApiUrl = (process.env.PUBLIC_API_URL ?? 'http://localhost:3001')
+    .replace(/\/+$/, '')
+    .replace(/\/api\/v1$/i, '');
   const nodeEnv = process.env.NODE_ENV ?? 'development';
   const correoHabilitado = (() => {
     const valor = process.env.CORREO_HABILITADO?.trim().toLowerCase();
@@ -106,7 +109,7 @@ export function loadConfig(): AppConfig {
     s3ForcePathStyle: process.env.S3_FORCE_PATH_STYLE,
     signedUrlTtlSeconds: Number(process.env.SIGNED_URL_TTL_SECONDS ?? 300),
     publicAppUrl,
-    publicApiUrl: (process.env.PUBLIC_API_URL ?? 'http://localhost:3001').replace(/\/+$/, ''),
+    publicApiUrl,
     cookieSameSite: (() => {
       const v = (process.env.COOKIE_SAMESITE ?? 'lax').toLowerCase();
       if (v !== 'lax' && v !== 'strict' && v !== 'none') {

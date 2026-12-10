@@ -54,6 +54,7 @@ describe('AdminFxService.confirmarReserva', () => {
   const usuarioId = uuidv7();
 
   const repo = <T extends object>(e: new () => T) => ds.getRepository(e);
+  const disparosVoucher: string[] = [];
 
   /** La máquina de estados real no cabe en una prueba unitaria: se simula. */
   const stateMachineStub = {
@@ -113,6 +114,11 @@ describe('AdminFxService.confirmarReserva', () => {
       {} as never,
       {} as never,
       {} as never,
+      {
+        procesarPendienteEnSegundoPlano: async (id: string) => {
+          disparosVoucher.push(id);
+        },
+      } as never,
       { generarEnSegundoPlano: async () => undefined } as never,
     );
   });
@@ -122,6 +128,7 @@ describe('AdminFxService.confirmarReserva', () => {
   });
 
   beforeEach(async () => {
+    disparosVoucher.length = 0;
     for (const e of [Reserva, Firma, Pago, AuditLog, Tarifa, FechaTour, Tour]) {
       await ds.getRepository(e).clear();
     }
@@ -199,6 +206,7 @@ describe('AdminFxService.confirmarReserva', () => {
     const entrada = auditoria.find((a) => a.accion === 'reserva.confirmada_manualmente');
     assert.ok(entrada, 'debe quedar la confirmación en la auditoría');
     assert.equal(entrada.entidad_id, reservaId);
+    assert.deepEqual(disparosVoucher, [reservaId]);
   });
 
   it('no confirma una reserva sin firma de términos vigente', async () => {
