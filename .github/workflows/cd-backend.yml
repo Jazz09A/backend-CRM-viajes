@@ -52,6 +52,17 @@ jobs:
           PUBLIC_API_URL: ${{ secrets.PUBLIC_API_URL }}
           FILE_SIGNING_SECRET: ${{ secrets.FILE_SIGNING_SECRET }}
           CORREO_HABILITADO: ${{ vars.CORREO_HABILITADO || 'false' }}
+          # Correo transaccional (Resend). OTP_DEV_ECHO queda fuera a propósito:
+          # en producción filtraría el código OTP en la respuesta.
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          MAIL_FROM: ${{ secrets.MAIL_FROM }}
+          OTP_SECRET: ${{ secrets.OTP_SECRET }}
+          RESEND_TEMPLATE_OTP: ${{ secrets.RESEND_TEMPLATE_OTP }}
+          RESEND_TEMPLATE_VOUCHER: ${{ secrets.RESEND_TEMPLATE_VOUCHER }}
+          SUPPORT_WHATSAPP: ${{ secrets.SUPPORT_WHATSAPP }}
+          MAIL_LOGO_URL: ${{ secrets.MAIL_LOGO_URL }}
+          CORREO_DOMINIO: ${{ secrets.CORREO_DOMINIO }}
+          VOUCHER_EMAIL_LINK_TTL_DAYS: ${{ secrets.VOUCHER_EMAIL_LINK_TTL_DAYS }}
         run: |
           set -euo pipefail
           mkdir -p ~/.ssh && echo "$DEPLOY_SSH_KEY" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
@@ -85,6 +96,14 @@ jobs:
             "FILE_SIGNING_SECRET=${FILE_SIGNING_SECRET}" \
             "CORREO_HABILITADO=${CORREO_HABILITADO}" \
             > /tmp/env.production
+          # Solo se escriben las vars de correo con valor: un secret vacío
+          # pisaría los defaults de configuration.ts (p.ej. templates).
+          for var in RESEND_API_KEY MAIL_FROM OTP_SECRET RESEND_TEMPLATE_OTP \
+                     RESEND_TEMPLATE_VOUCHER SUPPORT_WHATSAPP MAIL_LOGO_URL \
+                     CORREO_DOMINIO VOUCHER_EMAIL_LINK_TTL_DAYS; do
+            val="${!var:-}"
+            if [ -n "$val" ]; then printf '%s=%s\n' "$var" "$val" >> /tmp/env.production; fi
+          done
           chmod 600 /tmp/env.production
           scp -P 2222 /tmp/env.production alvaro@62.171.175.92:/home/alvaro/.env.prod
           ssh -p 2222 alvaro@62.171.175.92 "chmod 600 /home/alvaro/.env.prod"
