@@ -44,6 +44,7 @@ import {
   parsearPaginacion,
 } from '../../common/pagination';
 import { patronBusqueda } from '../../common/sql.util';
+import { CacheTtl } from '../../common/cache-ttl';
 import { ArchivosService } from '../archivos/archivos.service';
 import { ReservasService } from '../reservas/reservas.service';
 import { ReservaStateMachine } from '../reservas/reserva-state-machine';
@@ -100,6 +101,24 @@ const ROL_A_BE: Record<string, string> = { SA: 'superadmin', AD: 'administrador'
 /** Tipos de documento que usa el índice ciego `documento_idx`. */
 const TIPOS_DOCUMENTO = ['V', 'E', 'P', 'OTRO'] as const;
 
+interface PrecargaTours {
+  puntos: PuntoSalida[];
+  puntosPorTour: Map<string, TourPuntoAbordaje[]>;
+  versionesForm: Map<string, TourFormVersion>;
+  terminosPorPlantilla: Map<string, PlantillaTerminosVersion>;
+}
+
+interface PrecargaReservas {
+  fechas: Map<string, FechaTour>;
+  tours: Map<string, Tour>;
+  pasajeros: Map<string, Pasajero[]>;
+  firmas: Map<string, Firma>;
+  vouchers: Map<string, Voucher>;
+  ajustes: Map<string, ReservaAjuste[]>;
+  lineas: Map<string, ReservaLinea[]>;
+  promos: Map<string, CodigoPromocional>;
+}
+
 @Injectable()
 export class AdminFxService {
   constructor(
@@ -144,6 +163,13 @@ export class AdminFxService {
     private readonly comprobanteService: ComprobanteService,
   ) {}
 
+  private readonly cacheEstatico = new CacheTtl();
+
+  /** Limpia el caché TTL de datos estáticos (tests). */
+  limpiarCacheEstatico(): void {
+    this.cacheEstatico.limpiar();
+  }
+
   // =========================================================================
   // Serializers admin → contrato frontend
   // =========================================================================
@@ -181,11 +207,100 @@ export class AdminFxService {
     return { fecha, pasajeros, firma, voucher, ajustes, lineas, tour };
   }
 
+  private static agruparPor<T>(filas: T[], clave: (f: T) => string): Map<string, T[]> {
+    const mapa = new Map<string, T[]>();
+    for (const f of filas) {
+      const k = clave(f);
+      const lista = mapa.get(k);
+      if (lista) lista.push(f);
+      else mapa.set(k, [f]);
+    }
+    return mapa;
+  }
+
+  private static primerPor<T>(filas: T[], clave: (f: T) => string): Map<string, T> {
+    const mapa = new Map<string, T>();
+    for (const f of filas) {
+      const k = clave(f);
+      if (!mapa.has(k)) mapa.set(k, f);
+    }
+    return mapa;
+  }
+
+  private contextoDesdePrecarga(r: Reserva, pre: PrecargaReservas) {
+    const fecha = pre.fechas.get(r.fecha_tour_id) ?? null;
+    return {
+      fecha,
+      pasajeros: pre.pasajeros.get(r.id) ?? [],
+      firma: pre.firmas.get(r.id) ?? null,
+      voucher: pre.vouchers.get(r.id) ?? null,
+      ajustes: pre.ajustes.get(r.id) ?? [],
+      lineas: pre.lineas.get(r.id) ?? [],
+      tour: fecha ? (pre.tours.get(fecha.tour_id) ?? null) : null,
+    };
+  }
+
+  /** Precarga en batch (IN) de todo el contexto que `reservaFe` necesita por fila. */
+  private async precargarReservas(reservas: Reserva[]): Promise<PrecargaReservas> {
+    const ids = reservas.map((r) => r.id);
+    const fechaIds = [...new Set(reservas.map((r) => r.fecha_tour_id).filter(Boolean))];
+    const [fechas, pasajeros, firmas, vouchers, ajustes, lineas] = await Promise.all([
+      fechaIds.length
+        ? this.fechaRepo.find({ where: { id: In(fechaIds) } })
+        : Promise.resolve([] as FechaTour[]),
+      ids.length
+        ? this.pasajeros.find({ where: { reserva_id: In(ids) }, order: { orden: 'ASC' } })
+        : Promise.resolve([] as Pasajero[]),
+      ids.length
+        ? this.firmas.find({ where: { reserva_id: In(ids), vigente: true }, order: { creado_en: 'DESC' } })
+        : Promise.resolve([] as Firma[]),
+      ids.length
+        ? this.vouchers.find({ where: { reserva_id: In(ids) }, order: { creado_en: 'DESC' } })
+        : Promise.resolve([] as Voucher[]),
+      ids.length
+        ? this.ajustes.find({ where: { reserva_id: In(ids), anulado_en: IsNull() } })
+        : Promise.resolve([] as ReservaAjuste[]),
+      ids.length
+        ? this.lineasRepo.find({ where: { reserva_id: In(ids), tipo: 'extra' }, order: { creado_en: 'ASC' } })
+        : Promise.resolve([] as ReservaLinea[]),
+    ]);
+    const tourIds = [...new Set(fechas.map((f) => f.tour_id))];
+    const promoIds = [
+      ...new Set(
+        ajustes
+          .filter((a) => a.origen === 'promo' && a.tipo === 'descuento' && a.codigo_promocional_id)
+          .map((a) => a.codigo_promocional_id as string),
+      ),
+    ];
+    const [toursRows, promosRows] = await Promise.all([
+      tourIds.length
+        ? this.tourRepo.find({ where: { id: In(tourIds) } })
+        : Promise.resolve([] as Tour[]),
+      promoIds.length
+        ? this.promos.find({ where: { id: In(promoIds) } })
+        : Promise.resolve([] as CodigoPromocional[]),
+    ]);
+    return {
+      fechas: new Map(fechas.map((f) => [f.id, f])),
+      tours: new Map(toursRows.map((t) => [t.id, t])),
+      pasajeros: AdminFxService.agruparPor(pasajeros, (p) => p.reserva_id),
+      firmas: AdminFxService.primerPor(firmas, (f) => f.reserva_id),
+      vouchers: AdminFxService.primerPor(vouchers, (v) => v.reserva_id),
+      ajustes: AdminFxService.agruparPor(ajustes, (a) => a.reserva_id),
+      lineas: AdminFxService.agruparPor(lineas, (l) => l.reserva_id),
+      promos: new Map(promosRows.map((p) => [p.id, p])),
+    };
+  }
+
   /** Reserva en formato frontend (datos sensibles enmascarados). */
-  async reservaFe(r: Reserva, opts: { conDetalle?: boolean } = {}): Promise<Record<string, unknown>> {
-    const { fecha, pasajeros, firma, voucher, ajustes, lineas, tour } = await this.contextoReserva(r);
+  async reservaFe(
+    r: Reserva,
+    opts: { conDetalle?: boolean; pre?: PrecargaReservas } = {},
+  ): Promise<Record<string, unknown>> {
+    const { fecha, pasajeros, firma, voucher, ajustes, lineas, tour } = opts.pre
+      ? this.contextoDesdePrecarga(r, opts.pre)
+      : await this.contextoReserva(r);
     const fechaSalida = fecha?.fecha_salida ?? '';
-    const tarifas = fecha ? await this.tarifas.find({ where: { fecha_tour_id: fecha.id } }) : [];
     const total = num(r.total_usd);
     const neto = num(r.aprobado_usd) - num(r.reembolsado_usd);
     const saldo = Math.max(0, total - neto).toFixed(2);
@@ -209,7 +324,9 @@ export class AdminFxService {
     const promoAjuste = ajustes.find((a) => a.origen === 'promo' && a.tipo === 'descuento');
     let promocion: Record<string, unknown> | null = null;
     if (promoAjuste?.codigo_promocional_id) {
-      const promo = await this.promos.findOne({ where: { id: promoAjuste.codigo_promocional_id } });
+      const promo = opts.pre
+        ? (opts.pre.promos.get(promoAjuste.codigo_promocional_id) ?? null)
+        : await this.promos.findOne({ where: { id: promoAjuste.codigo_promocional_id } });
       if (promo) {
         promocion = {
           codigo: promo.codigo,
@@ -296,8 +413,6 @@ export class AdminFxService {
       created_at: iso(r.creado_en) ?? undefined,
       updated_at: iso(r.actualizado_en) ?? undefined,
     };
-    void tarifas;
-    void fechaSalida;
     if (opts.conDetalle) {
       out.pagos = pagos;
       out.tour = tour ? await this.tourFe(tour) : null;
@@ -365,24 +480,57 @@ export class AdminFxService {
     return fe;
   }
 
-  private async tourFe(t: Tour): Promise<Record<string, unknown>> {
+  private puntosActivos(): Promise<PuntoSalida[]> {
+    // Catálogo casi estático: TTL corto; la escritura invalida por TTL, no por evento.
+    return this.cacheEstatico.obtener('puntos:activos', 60_000, () =>
+      this.puntos.find({ where: { activo: true }, order: { orden: 'ASC' } }),
+    );
+  }
+
+  private async precargarTours(tours: Tour[]): Promise<PrecargaTours> {
+    const ids = tours.map((t) => t.id);
+    const plantillaIds = [
+      ...new Set(tours.map((t) => t.plantilla_terminos_id).filter((x): x is string => Boolean(x))),
+    ];
+    const [puntos, puntosRows, versionesForm, terminosRows] = await Promise.all([
+      this.puntosActivos(),
+      ids.length
+        ? this.puntosTour.find({
+            where: { tour_id: In(ids), activo: true },
+            order: { orden: 'ASC' },
+          })
+        : Promise.resolve([] as TourPuntoAbordaje[]),
+      this.ultimasVersionesForm(),
+      plantillaIds.length
+        ? this.terminosVersiones.find({
+            where: { plantilla_id: In(plantillaIds), estado: 'publicada' },
+            order: { version: 'DESC' },
+          })
+        : Promise.resolve([] as PlantillaTerminosVersion[]),
+    ]);
+    const terminosPorPlantilla = new Map<string, PlantillaTerminosVersion>();
+    for (const v of terminosRows) {
+      if (!terminosPorPlantilla.has(v.plantilla_id)) terminosPorPlantilla.set(v.plantilla_id, v);
+    }
+    return {
+      puntos,
+      puntosPorTour: AdminFxService.agruparPor(puntosRows, (p) => p.tour_id),
+      versionesForm,
+      terminosPorPlantilla,
+    };
+  }
+
+  private async tourFe(t: Tour, pre?: PrecargaTours): Promise<Record<string, unknown>> {
     // Los puntos de salida son un catálogo global (Guatire, Guarenas,
     // Caracas…), pero **la hora de recogida es la de cada tour**: el mismo
     // punto se recoge a distinta hora según el viaje.
-    const puntos = await this.puntos.find({ where: { activo: true }, order: { orden: 'ASC' } });
-    const puntosTour = await this.puntosTour.find({
-      where: { tour_id: t.id, activo: true },
-      order: { orden: 'ASC' },
-    });
-    const fv = await this.ultimasVersionesForm();
-    const version = fv.get(t.id);
+    const ctx = pre ?? (await this.precargarTours([t]));
+    const puntosTour = ctx.puntosPorTour.get(t.id) ?? [];
+    const version = ctx.versionesForm.get(t.id);
     const termVersion = t.plantilla_terminos_id
-      ? await this.terminosVersiones.findOne({
-          where: { plantilla_id: t.plantilla_terminos_id, estado: 'publicada' },
-          order: { version: 'DESC' },
-        })
+      ? (ctx.terminosPorPlantilla.get(t.plantilla_terminos_id) ?? null)
       : null;
-    const base = tourPublico(t, puntos, version?.id ?? null, termVersion?.id ?? null, puntosTour);
+    const base = tourPublico(t, ctx.puntos, version?.id ?? null, termVersion?.id ?? null, puntosTour);
     return {
       ...base,
       clave: t.clave ?? '',
@@ -400,18 +548,27 @@ export class AdminFxService {
     };
   }
 
-  private async fechaFe(f: FechaTour): Promise<Record<string, unknown>> {
-    const cupos = await this.cuposOpcion.find({ where: { fecha_tour_id: f.id } });
-    return fechaPublica(f, cupos);
+  private async fechasConCupos(fechas: FechaTour[]): Promise<Record<string, unknown>[]> {
+    const ids = fechas.map((f) => f.id);
+    const cupos = ids.length ? await this.cuposOpcion.find({ where: { fecha_tour_id: In(ids) } }) : [];
+    const porFecha = AdminFxService.agruparPor(cupos, (c) => c.fecha_tour_id);
+    return fechas.map((f) => fechaPublica(f, porFecha.get(f.id) ?? []));
   }
 
-  private async ultimasVersionesForm(): Promise<Map<string, TourFormVersion>> {
-    const versiones = await this.formVersions.find({ order: { creado_en: 'DESC' } });
-    const mapa = new Map<string, TourFormVersion>();
-    for (const v of versiones) {
-      if (!mapa.has(v.tour_id)) mapa.set(v.tour_id, v);
-    }
-    return mapa;
+  private async fechaFe(f: FechaTour): Promise<Record<string, unknown>> {
+    return (await this.fechasConCupos([f]))[0];
+  }
+
+  private ultimasVersionesForm(): Promise<Map<string, TourFormVersion>> {
+    // TTL corto: una versión nueva tarda ≤30 s en verse en listados (aceptable en panel).
+    return this.cacheEstatico.obtener('form:versiones', 30_000, async () => {
+      const versiones = await this.formVersions.find({ order: { creado_en: 'DESC' } });
+      const mapa = new Map<string, TourFormVersion>();
+      for (const v of versiones) {
+        if (!mapa.has(v.tour_id)) mapa.set(v.tour_id, v);
+      }
+      return mapa;
+    });
   }
 
   private async terminosVersionFe(id: string | null): Promise<Record<string, unknown> | null> {
@@ -443,54 +600,82 @@ export class AdminFxService {
   // =========================================================================
 
   async dashboard() {
-    const reservas = await this.reservaRepo.find();
-    const porEstado = new Map<string, number>();
-    for (const r of reservas) porEstado.set(r.estado, (porEstado.get(r.estado) ?? 0) + 1);
+    const ahora = new Date();
+    const inicioMes = new Date(ahora.getFullYear(), ahora.getMonth(), 1);
+    const inicio12 = new Date(ahora.getFullYear(), ahora.getMonth() - 11, 1);
+    const limiteExpira = new Date(Date.now() + 24 * 3600 * 1000).toISOString();
 
-    const fechas = await this.fechaRepo.find({ where: { estado: 'publicada' }, order: { fecha_salida: 'ASC' } });
+    const [resumenRows, fechas, pagos12, porExpirar] = await Promise.all([
+      this.reservaRepo
+        .createQueryBuilder('r')
+        .select('r.estado', 'estado')
+        .addSelect('COUNT(*)', 'n')
+        .addSelect("MIN(CASE WHEN r.estado = 'pendiente_pago' THEN r.creado_en END)", 'min_pendiente')
+        .groupBy('r.estado')
+        .getRawMany<{ estado: string; n: string | number; min_pendiente: string | Date | null }>(),
+      this.fechaRepo.find({ where: { estado: 'publicada' }, order: { fecha_salida: 'ASC' } }),
+      this.pagoRepo
+        .createQueryBuilder('p')
+        .select('p.reserva_id', 'reserva_id')
+        .addSelect('p.monto_usd_equivalente', 'monto')
+        .addSelect('p.validado_en', 'validado_en')
+        .where('p.estado = :e', { e: 'aprobado' })
+        .andWhere('p.validado_en >= :d', { d: inicio12.toISOString() })
+        .getRawMany<{ reserva_id: string; monto: string | number; validado_en: string | Date | null }>(),
+      this.reservaRepo
+        .createQueryBuilder('r')
+        .where('r.expira_en IS NOT NULL')
+        .andWhere('r.expira_en < :limite', { limite: limiteExpira })
+        .andWhere('r.estado NOT IN (:...est)', {
+          est: ['confirmada', 'completada', 'cancelada', 'expirada'],
+        })
+        .orderBy('r.expira_en', 'ASC')
+        .take(5)
+        .getMany(),
+    ]);
+
+    const porEstado = new Map<string, number>();
+    let pendientesTotal = 0;
+    let minPendiente: string | Date | null = null;
+    for (const row of resumenRows) {
+      porEstado.set(row.estado, num(row.n));
+      if (row.estado === 'pendiente_pago') {
+        pendientesTotal = num(row.n);
+        minPendiente = row.min_pendiente;
+      }
+    }
+
     const proximas = fechas.slice(0, 6);
-    const ocupacion = await Promise.all(
-      proximas.map(async (f) => ({
-        fecha_tour_id: f.id,
-        tour: (await this.tourRepo.findOne({ where: { id: f.tour_id } }))?.nombre ?? 'Tour',
-        fecha: f.fecha_salida,
-        hora: f.hora_salida,
-        vendidos: f.cupos_vendidos,
-        retenidos: f.cupos_retenidos,
-        total: f.cupos_total + (f.sobrecupo_autorizado ?? 0),
-      })),
-    );
+    const tourIds = [...new Set(proximas.map((f) => f.tour_id))];
+    const toursRows = tourIds.length ? await this.tourRepo.find({ where: { id: In(tourIds) } }) : [];
+    const tourPorId = new Map(toursRows.map((t) => [t.id, t.nombre]));
+    const ocupacion = proximas.map((f) => ({
+      fecha_tour_id: f.id,
+      tour: tourPorId.get(f.tour_id) ?? 'Tour',
+      fecha: f.fecha_salida,
+      hora: f.hora_salida,
+      vendidos: f.cupos_vendidos,
+      retenidos: f.cupos_retenidos,
+      total: f.cupos_total + (f.sobrecupo_autorizado ?? 0),
+    }));
 
     // Reservas firmadas que esperan que la agencia las confirme (ya no existe
     // la cola de pagos por validar).
-    const porConfirmar = await this.reservaRepo.find({ where: { estado: 'pendiente_pago' } });
-    const masAntiguo = porConfirmar.length
-      ? Math.max(...porConfirmar.map((r) => Math.max(0, Math.round((Date.now() - new Date(r.creado_en).getTime()) / 60000))))
+    const masAntiguo = minPendiente
+      ? Math.max(0, Math.round((Date.now() - new Date(minPendiente).getTime()) / 60000))
       : 0;
 
-    const ahora = new Date();
-    const inicioMes = new Date(ahora.getFullYear(), ahora.getMonth(), 1);
-    const aprobadosMes = await this.pagoRepo
-      .createQueryBuilder('p')
-      .where('p.estado = :e', { e: 'aprobado' })
-      .andWhere('p.validado_en >= :d', { d: inicioMes.toISOString() })
-      .getMany();
-    const ingresos = aprobadosMes.reduce((acc, p) => acc + num(p.monto_usd_equivalente), 0);
-
-    // Serie de ventas de los últimos 12 meses (para el gráfico del dashboard).
-    const inicio12 = new Date(ahora.getFullYear(), ahora.getMonth() - 11, 1);
-    const pagos12 = await this.pagoRepo
-      .createQueryBuilder('p')
-      .where('p.estado = :e', { e: 'aprobado' })
-      .andWhere('p.validado_en >= :d', { d: inicio12.toISOString() })
-      .getMany();
+    const inicioMesTime = inicioMes.getTime();
+    let ingresos = 0;
     const porMes = new Map<string, { total_usd: number; reservas: Set<string> }>();
     for (const p of pagos12) {
       const cuando = p.validado_en ? new Date(p.validado_en) : null;
       if (!cuando || Number.isNaN(cuando.getTime())) continue;
+      const monto = num(p.monto);
+      if (cuando.getTime() >= inicioMesTime) ingresos += monto;
       const mes = `${cuando.getFullYear()}-${String(cuando.getMonth() + 1).padStart(2, '0')}`;
       const actual = porMes.get(mes) ?? { total_usd: 0, reservas: new Set<string>() };
-      actual.total_usd += num(p.monto_usd_equivalente);
+      actual.total_usd += monto;
       actual.reservas.add(p.reserva_id);
       porMes.set(mes, actual);
     }
@@ -507,10 +692,11 @@ export class AdminFxService {
     }
 
     const atencion: Record<string, unknown>[] = [];
-    const porConfirmarLista = porConfirmar
-      .slice()
-      .sort((a, b) => new Date(a.creado_en).getTime() - new Date(b.creado_en).getTime())
-      .slice(0, 10);
+    const porConfirmarLista = await this.reservaRepo.find({
+      where: { estado: 'pendiente_pago' },
+      order: { creado_en: 'ASC' },
+      take: 10,
+    });
     for (const r of porConfirmarLista) {
       atencion.push({
         id: r.id,
@@ -521,10 +707,7 @@ export class AdminFxService {
         severidad: 'media',
       });
     }
-    const porExpirar = reservas.filter(
-      (r) => r.expira_en && new Date(r.expira_en) < new Date(Date.now() + 24 * 3600 * 1000) && !['confirmada', 'completada', 'cancelada', 'expirada'].includes(r.estado),
-    );
-    for (const r of porExpirar.slice(0, 5)) {
+    for (const r of porExpirar) {
       atencion.push({
         id: r.id,
         tipo: 'reserva',
@@ -538,7 +721,7 @@ export class AdminFxService {
     return {
       reservas_por_estado: [...porEstado.entries()].map(([estado, total]) => ({ estado, total })),
       ocupacion_proximas: ocupacion,
-      por_confirmar: [{ total: porConfirmar.length, mas_antiguo_min: masAntiguo }],
+      por_confirmar: [{ total: pendientesTotal, mas_antiguo_min: masAntiguo }],
       ingresos_mes_usd: ingresos.toFixed(2),
       ventas_por_mes,
       requiere_atencion: atencion,
@@ -586,7 +769,8 @@ export class AdminFxService {
     aplicarOrdenYCursor(qb, 'r', orden, decodificarCursor(cursor));
     const filas = await qb.take(limite + 1).getMany();
     const { datos, siguiente_cursor } = cortarPaginaKeyset(filas, limite, orden);
-    const items = await Promise.all(datos.map((r) => this.reservaFe(r)));
+    const pre = await this.precargarReservas(datos);
+    const items = await Promise.all(datos.map((r) => this.reservaFe(r, { pre })));
     return { items, next_cursor: siguiente_cursor, total };
   }
 
@@ -600,7 +784,8 @@ export class AdminFxService {
     const qb = this.reservaRepo.createQueryBuilder('r').orderBy('r.creado_en', 'DESC').take(200);
     if (fechaTourId) qb.andWhere('r.fecha_tour_id = :fid', { fid: fechaTourId });
     const rows = await qb.getMany();
-    const items = await Promise.all(rows.map((r) => this.reservaFe(r)));
+    const pre = await this.precargarReservas(rows);
+    const items = await Promise.all(rows.map((r) => this.reservaFe(r, { pre })));
     const estados = ['enlace_creado', 'en_registro', 'pendiente_firma', 'pendiente_pago', 'pago_en_verificacion', 'confirmada', 'completada', 'cancelada', 'expirada'];
     return {
       columnas: estados.map((estado) => ({
@@ -1228,11 +1413,16 @@ export class AdminFxService {
     const cursor = f.cursor ? Number(f.cursor) : 0;
     const [rows, total] = await qb.skip(cursor).take(limite).getManyAndCount();
     const claves = await this.clavesMetodo();
+    const reservasRows = rows.length
+      ? await this.reservaRepo.find({ where: { id: In(rows.map((p) => p.reserva_id)) } })
+      : [];
+    const reservaPorId = new Map(reservasRows.map((r) => [r.id, r]));
+    const preReservas = await this.precargarReservas(reservasRows);
     const items = await Promise.all(
       rows.map(async (p) => {
         const fe = await this.pagoFe(p, claves);
-        const reserva = await this.reservaRepo.findOne({ where: { id: p.reserva_id } });
-        fe.reserva = reserva ? await this.reservaFe(reserva) : null;
+        const reserva = reservaPorId.get(p.reserva_id);
+        fe.reserva = reserva ? await this.reservaFe(reserva, { pre: preReservas }) : null;
         return fe;
       }),
     );
@@ -1508,7 +1698,8 @@ export class AdminFxService {
     aplicarOrdenYCursor(qb, 't', orden, decodificarCursor(cursor));
     const filas = await qb.take(limite + 1).getMany();
     const { datos, siguiente_cursor } = cortarPaginaKeyset(filas, limite, orden);
-    const items = await Promise.all(datos.map((t) => this.tourFe(t)));
+    const preTours = await this.precargarTours(datos);
+    const items = await Promise.all(datos.map((t) => this.tourFe(t, preTours)));
     const stats = await this.statsSalidasPorTour(datos.map((t) => t.id));
     for (const item of items) {
       const s = stats.get(String((item as Record<string, unknown>).id)) ?? {
@@ -1547,19 +1738,23 @@ export class AdminFxService {
     const tour = await this.tourRepo.findOne({ where: { id } });
     if (!tour) throw ApiError.noEncontrado('Tour');
     const fechas = await this.fechaRepo.find({ where: { tour_id: id }, order: { fecha_salida: 'ASC' } });
-    const fechasFe = await Promise.all(fechas.map((f) => this.fechaFe(f)));
-    const tarifasRows = await this.tarifas.find();
-    const fechasIds = new Set(fechas.map((f) => f.id));
-    const tarifas = tarifasRows.filter((t) => fechasIds.has(t.fecha_tour_id)).map((t) => tarifaPublica(t));
-    const fv = await this.ultimasVersionesForm();
-    const version = fv.get(id);
+    const fechasIds = fechas.map((f) => f.id);
+    const [fechasFe, preTour, tarifasRows, versiones] = await Promise.all([
+      this.fechasConCupos(fechas),
+      this.precargarTours([tour]),
+      fechasIds.length
+        ? this.tarifas.find({ where: { fecha_tour_id: In(fechasIds) } })
+        : Promise.resolve([] as Tarifa[]),
+      this.formVersions.find({
+        where: { tour_id: id },
+        order: { version: 'DESC' },
+      }),
+    ]);
+    const tarifas = tarifasRows.map((t) => tarifaPublica(t));
+    const version = preTour.versionesForm.get(id);
     const formulario = version ? formularioPublico(version) : null;
-    const versiones = await this.formVersions.find({
-      where: { tour_id: id },
-      order: { version: 'DESC' },
-    });
     return {
-      tour: await this.tourFe(tour),
+      tour: await this.tourFe(tour, preTour),
       fechas: fechasFe,
       tarifas,
       formulario,
@@ -1658,7 +1853,7 @@ export class AdminFxService {
   /** Crea varias salidas con sus tarifas (fechas explícitas o recurrentes). */
   async fechasMasivo(tourId: string, body: Record<string, unknown>) {
     const resultado = await this.catalogoService.fechasMasivo(tourId, body as never);
-    const fechas = await Promise.all(resultado.fechas.map((f) => this.fechaFe(f)));
+    const fechas = await this.fechasConCupos(resultado.fechas);
     return {
       fechas,
       creadas: resultado.creadas,
@@ -1675,6 +1870,7 @@ export class AdminFxService {
   /** Publica la versión del formulario: crea la n+1 y archiva la anterior. */
   async publicarFormulario(tourId: string, usuarioId: string) {
     const resultado = await this.toursService.publicarFormulario(tourId, usuarioId);
+    this.cacheEstatico.limpiar('form:versiones');
     return {
       version: resultado.version.version,
       estado: resultado.version.estado,
@@ -1715,12 +1911,12 @@ export class AdminFxService {
 
   async fechas(tourId: string) {
     const fechas = await this.fechaRepo.find({ where: { tour_id: tourId }, order: { fecha_salida: 'ASC' } });
-    return Promise.all(fechas.map((f) => this.fechaFe(f)));
+    return this.fechasConCupos(fechas);
   }
 
   async fechasTodas() {
     const fechas = await this.fechaRepo.find({ order: { fecha_salida: 'ASC' } });
-    return Promise.all(fechas.map((f) => this.fechaFe(f)));
+    return this.fechasConCupos(fechas);
   }
 
   async guardarFecha(body: Record<string, unknown>) {
@@ -1856,6 +2052,7 @@ export class AdminFxService {
         }),
       );
     }
+    this.cacheEstatico.limpiar('form:versiones');
     return { errores: errores.filter((e) => e.nivel === 'advertencia') };
   }
 
@@ -1926,8 +2123,10 @@ export class AdminFxService {
     ]);
     const porEstado = new Map<string, number>();
     for (const r of reservasRows) porEstado.set(r.estado, (porEstado.get(r.estado) ?? 0) + 1);
+    const manifestReservas = reservasRows.filter((r) => !['cancelada', 'expirada'].includes(r.estado));
+    const preReservas = await this.precargarReservas(manifestReservas);
     const manifest = await Promise.all(
-      reservasRows.filter((r) => !['cancelada', 'expirada'].includes(r.estado)).map((r) => this.reservaFe(r)),
+      manifestReservas.map((r) => this.reservaFe(r, { pre: preReservas })),
     );
     return {
       fecha: await this.fechaFe(fecha),
@@ -2093,7 +2292,8 @@ export class AdminFxService {
       where: { id: In(reservaIds) },
       order: { creado_en: 'DESC' },
     });
-    const reservas = await Promise.all(reservasRows.map((r) => this.reservaFe(r)));
+    const preReservas = await this.precargarReservas(reservasRows);
+    const reservas = await Promise.all(reservasRows.map((r) => this.reservaFe(r, { pre: preReservas })));
 
     // Estadísticas de viaje: destinos, fechas y estados.
     const toursMap = new Map<string, { tour_id: string; tour: string; veces: number }>();

@@ -29,6 +29,7 @@ import {
   Voucher,
 } from '../../database/entities';
 import { ApiError } from '../../common/errors';
+import { CacheTtl } from '../../common/cache-ttl';
 import { hashToken, nuevoTokenEnlace, sha256Hex, verificarEnlaceVoucher } from '../../common/crypto.util';
 import { cifrarONull, cifrarTexto, descifrarONull, indiceDocumento, ultimos4 } from '../../common/datos-sensibles';
 import { ReservaStateMachine } from '../reservas/reserva-state-machine';
@@ -143,6 +144,13 @@ export class PublicoService {
     private readonly comprobanteService: ComprobanteService,
   ) {}
 
+  private readonly cacheEstatico = new CacheTtl();
+
+  /** Limpia el caché TTL de datos estáticos (tests). */
+  limpiarCacheEstatico(): void {
+    this.cacheEstatico.limpiar();
+  }
+
   // -------------------------------------------------------------------------
   // Agencia
   // -------------------------------------------------------------------------
@@ -195,7 +203,7 @@ export class PublicoService {
       this.tarifas.find({ where: { fecha_tour_id: fecha.id } }),
       this.cuposOpcion.find({ where: { fecha_tour_id: fecha.id } }),
       // Catálogo global de puntos de salida (compartido por todos los tours).
-      this.puntos.find({ where: { activo: true }, order: { orden: 'ASC' } }),
+      this.puntosActivos(),
     ]);
     // Puntos del tour: la hora de recogida es la de este viaje.
     const puntosTour = await this.puntosTour.find({
@@ -232,15 +240,26 @@ export class PublicoService {
     };
   }
 
-  private async mapaConfig(): Promise<Map<string, unknown>> {
-    const lista = (await this.configService.listar()) as Record<string, unknown>;
-    return new Map(Object.entries(lista));
+  private puntosActivos(): Promise<PuntoSalida[]> {
+    // Catálogo casi estático: el panel tolera ≤60 s de rezago.
+    return this.cacheEstatico.obtener('puntos:activos', 60_000, () =>
+      this.puntos.find({ where: { activo: true }, order: { orden: 'ASC' } }),
+    );
   }
 
-  private async tasaVigente(): Promise<TasaCambio | null> {
-    const todas = await this.tasas.find({ order: { vigente_desde: 'DESC' } });
-    const ahora = new Date();
-    return todas.find((t) => new Date(t.vigente_desde) <= ahora) ?? null;
+  private mapaConfig(): Promise<Map<string, unknown>> {
+    return this.cacheEstatico.obtener('config:mapa', 30_000, async () => {
+      const lista = (await this.configService.listar()) as Record<string, unknown>;
+      return new Map(Object.entries(lista));
+    });
+  }
+
+  private tasaVigente(): Promise<TasaCambio | null> {
+    return this.cacheEstatico.obtener('tasa:vigente', 60_000, async () => {
+      const todas = await this.tasas.find({ order: { vigente_desde: 'DESC' } });
+      const ahora = new Date();
+      return todas.find((t) => new Date(t.vigente_desde) <= ahora) ?? null;
+    });
   }
 
   private async terminosVigente(): Promise<{ version: PlantillaTerminosVersion; plantilla: PlantillaTerminos } | null> {
