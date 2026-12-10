@@ -4,6 +4,21 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.5.0](https://github.com/Jazz09A/backend-CRM-viajes/compare/v1.4.0...v1.5.0) (2026-12-10)
+
+
+### Features
+
+* **vouchers:** envía el voucher al confirmar la reserva ([3967b14](https://github.com/Jazz09A/backend-CRM-viajes/commit/3967b1485f080905984a90a4d822d78cc4bc0c2a))
+* **vouchers:** envía el voucher al confirmar la reserva ([7ef5cc2](https://github.com/Jazz09A/backend-CRM-viajes/commit/7ef5cc24314c17099ae449c3be003ebd12634b29))
+* **vouchers:** promueve envío inmediato del voucher a producción ([0bf7d9c](https://github.com/Jazz09A/backend-CRM-viajes/commit/0bf7d9cc4f09db0de388a663382be64f84c2a211))
+
+
+### Performance Improvements
+
+* **adminfx:** elimina N+1 con precargas batch y caché TTL ([9c4db75](https://github.com/Jazz09A/backend-CRM-viajes/commit/9c4db754a73c9a6ffae2d9c5961c43ceace1b7fd))
+* **adminfx:** elimina N+1 con precargas batch y caché TTL ([11ea8c2](https://github.com/Jazz09A/backend-CRM-viajes/commit/11ea8c25021daf1bad0fca2af3103e501183300e))
+
 ## [1.4.0](https://github.com/Jazz09A/backend-CRM-viajes/compare/v1.3.0...v1.4.0) (2026-12-10)
 
 
