@@ -1516,6 +1516,7 @@ export class PublicoService {
     });
     await this.firmas.save(firma);
     await this.stateMachine.transicionar(reserva.id, 'firmar', { tipo: 'cliente' });
+    await this.vouchersService.procesarPendienteEnSegundoPlano(reserva.id);
     const pub = firmaPublica(firma);
 
     // La transición incrementó la versión del server (fuente de verdad).

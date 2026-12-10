@@ -10,7 +10,7 @@ import { VoucherPdfService } from './voucher-pdf.service';
 import { VouchersGateway } from './vouchers.gateway';
 import { generarHtmlVoucher } from './voucher-template';
 import { horaLegible, resumenPagoReserva } from '../reservas/domain';
-import { ph } from '../../common/sql.util';
+import { afectados, ph } from '../../common/sql.util';
 import { firmarEnlaceVoucher } from '../../common/crypto.util';
 import { EmailOtpService } from '../correo/otp.service';
 
@@ -50,6 +50,7 @@ function resumenPasajeros(pasajeros: { categoria?: string | null }[]): string {
 @Injectable()
 export class VouchersService {
   private readonly logger = new Logger(VouchersService.name);
+  private readonly procesando = new Set<string>();
 
   constructor(
     @InjectDataSource() private readonly ds: DataSource,
@@ -93,8 +94,9 @@ export class VouchersService {
         motivo_regeneracion: motivo,
       }),
     );
-    // Encolar evento outbox para el worker
+    // Encolar evento outbox para el worker (respaldo si el disparo directo falla)
     await this.outbox('voucher.generar', { voucher_id: voucher.id, reserva_id: reservaId });
+    this.procesarEnSegundoPlano(voucher.id);
     return voucher;
   }
 
@@ -107,18 +109,23 @@ export class VouchersService {
     return { url: await this.archivosService.obtenerUrlFirmada(voucher.archivo_id), expira_en: new Date(Date.now() + 5 * 60 * 1000) };
   }
 
-  /**
-   * Procesa un voucher: genera PDF, sube a storage, actualiza estado.
-   * Llamado por el worker/outbox.
-   */
   async procesarVoucher(voucherId: string): Promise<void> {
-    const voucher = await this.vouchers.findOne({ where: { id: voucherId } });
-    if (!voucher || voucher.estado !== 'generando') return;
+    if (this.procesando.has(voucherId)) return;
+    this.procesando.add(voucherId);
+    try {
+      await this.procesarVoucherReclamado(voucherId);
+    } finally {
+      this.procesando.delete(voucherId);
+    }
+  }
+
+  private async procesarVoucherReclamado(voucherId: string): Promise<void> {
+    const voucher = await this.reclamarParaProcesar(voucherId);
+    if (!voucher) return;
 
     try {
-      voucher.intentos += 1;
       const datos = await this.cargarDatosVoucher(voucher.reserva_id);
-      const appUrl = this.config.get<string>('PUBLIC_APP_URL') ?? 'http://localhost:8080';
+      const appUrl = this.config.get<string>('publicAppUrl') ?? 'http://localhost:8080';
       const qrUrl = `${appUrl}/v/${datos.verifToken}`;
       datos.qrDataUrl = await QRCode.toDataURL(qrUrl, { width: 240, margin: 1 });
       const html = generarHtmlVoucher(datos);
@@ -179,6 +186,42 @@ export class VouchersService {
     }
   }
 
+  async procesarPendienteEnSegundoPlano(reservaId: string): Promise<void> {
+    try {
+      const voucher = await this.vouchers.findOne({
+        where: { reserva_id: reservaId, estado: 'generando' },
+        order: { version: 'DESC' },
+      });
+      if (!voucher) return;
+      this.procesarEnSegundoPlano(voucher.id);
+    } catch (error) {
+      this.logger.warn(`No se pudo iniciar el voucher de la reserva ${reservaId}: ${(error as Error).message}`);
+    }
+  }
+
+  private procesarEnSegundoPlano(voucherId: string): void {
+    // procesarVoucher ya registra el fallo y el outbox reintenta después.
+    void this.procesarVoucher(voucherId).catch(() => undefined);
+  }
+
+  private async reclamarParaProcesar(voucherId: string): Promise<Voucher | null> {
+    const voucher = await this.vouchers.findOne({ where: { id: voucherId } });
+    if (!voucher || (voucher.estado !== 'generando' && voucher.estado !== 'error')) return null;
+    const d = this.ds.options.type as string;
+    const resultado = await this.ds.query(
+      `UPDATE voucher
+       SET estado = 'generando', intentos = intentos + 1
+       WHERE id = ${ph(d, 0)}
+         AND estado IN (${ph(d, 1)}, ${ph(d, 2)})
+         AND intentos = ${ph(d, 3)}`,
+      [voucherId, 'generando', 'error', voucher.intentos],
+    );
+    if (afectados(d, resultado) !== 1) return null;
+    voucher.estado = 'generando';
+    voucher.intentos += 1;
+    return voucher;
+  }
+
   /**
    * Envía por correo el voucher vigente al correo verificado del titular.
    *
@@ -203,15 +246,15 @@ export class VouchersService {
     // Enlace de larga duración firmado con HMAC: el correo no puede depender
     // del token del enlace de reserva (caduca con la reserva) ni de una URL
     // firmada del storage de 5 minutos.
-    const baseApi = this.config.get<string>('PUBLIC_API_URL') ?? 'http://localhost:3001/api/v1';
-    const secreto = this.config.get<string>('FILE_SIGNING_SECRET') ?? 'dev-file-secret-cambiar';
-    const dias = Number(this.config.get<string>('VOUCHER_EMAIL_LINK_TTL_DAYS') ?? 30);
+    const baseApi = this.config.get<string>('publicApiUrl') ?? 'http://localhost:3001';
+    const secreto = this.config.get<string>('fileSigningSecret') ?? 'dev-file-secret-cambiar';
+    const dias = Number(this.config.get<number>('voucherEmailLinkTtlDays') ?? 30);
     const { exp, sig } = firmarEnlaceVoucher(
       secreto,
       voucher.id,
       new Date(Date.now() + dias * 24 * 3600 * 1000),
     );
-    const voucherUrl = `${baseApi}/public/voucher/${voucher.id}/descarga-email?exp=${exp}&sig=${sig}`;
+    const voucherUrl = `${baseApi}/api/v1/public/voucher/${voucher.id}/descarga-email?exp=${exp}&sig=${sig}`;
 
     const resumen = resumenPagoReserva(reserva);
     const dinero = (monto: string) => `$${monto}`;
