@@ -4,6 +4,20 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.4.0](https://github.com/Jazz09A/backend-CRM-viajes/compare/v1.3.0...v1.4.0) (2026-12-10)
+
+
+### Features
+
+* **usuarios:** alta con correo corporativo y contraseña temporal obligatoria ([7b6c079](https://github.com/Jazz09A/backend-CRM-viajes/commit/7b6c07994a5f03b35ab24d3378fb5d82830f38ca))
+* **usuarios:** correo corporativo + contraseña temporal con cambio obligatorio ([ace1136](https://github.com/Jazz09A/backend-CRM-viajes/commit/ace1136c97cc4e10d158825466b5e1c4a818c37e))
+
+
+### Bug Fixes
+
+* **adminfx:** exportar UsuariosService (DI en staging) ([a093968](https://github.com/Jazz09A/backend-CRM-viajes/commit/a0939684dc1ac3bbc904fa404e929c2efeafa97a))
+* **adminfx:** exportar UsuariosService para resolver dependencias ([fe751d2](https://github.com/Jazz09A/backend-CRM-viajes/commit/fe751d20c09cec3102f1035123915141f5631863))
+
 ## [1.3.0](https://github.com/Jazz09A/backend-CRM-viajes/compare/v1.2.0...v1.3.0) (2026-12-09)
 
 
