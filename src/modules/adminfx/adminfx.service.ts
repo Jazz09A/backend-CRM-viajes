@@ -60,6 +60,7 @@ import { FechasService } from '../fechas/fechas.service';
 import { ToursService } from '../tours/tours.service';
 import { CatalogoService } from '../catalogo/catalogo.service';
 import { UsuariosService } from '../usuarios/usuarios.service';
+import { VouchersService } from '../vouchers/vouchers.service';
 import { calcularPrecioAdministrado, diasHastaCumpleanos } from '../reservas/domain';
 import {
   CATEGORIA_A_BE,
@@ -139,6 +140,7 @@ export class AdminFxService {
     private readonly catalogoService: CatalogoService,
     private readonly usuariosService: UsuariosService,
     private readonly archivosService: ArchivosService,
+    private readonly vouchersService: VouchersService,
     private readonly comprobanteService: ComprobanteService,
   ) {}
 
@@ -1185,6 +1187,7 @@ export class AdminFxService {
       { tipo: 'usuario', id: usuarioId },
       { motivo },
     );
+    await this.vouchersService.procesarPendienteEnSegundoPlano(id);
 
     await this.auditoriaRepo.save(
       this.auditoriaRepo.create({
@@ -1353,6 +1356,7 @@ export class AdminFxService {
         await this.stateMachine.transicionar(id, 'confirmar_pago', { tipo: 'usuario', id: usuarioId }, {
           motivo: `Pago en efectivo de USD ${monto.toFixed(2)}`,
         });
+        await this.vouchersService.procesarPendienteEnSegundoPlano(id);
       }
     }
     // Comprobante del abono (mejor esfuerzo: si falla, se regenera al descargar).
@@ -1459,6 +1463,7 @@ export class AdminFxService {
         await this.stateMachine.transicionar(id, 'confirmar_pago', { tipo: 'usuario', id: usuarioId }, {
           motivo: `Pago registrado de ${moneda} ${montoNum.toFixed(2)}`,
         });
+        await this.vouchersService.procesarPendienteEnSegundoPlano(id);
       }
     }
     // Comprobante del abono (mejor esfuerzo: si falla, se regenera al descargar).

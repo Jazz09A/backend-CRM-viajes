@@ -10,6 +10,7 @@ import { ReservasModule } from '../reservas/reservas.module';
 import { ToursModule } from '../tours/tours.module';
 import { ArchivosModule } from '../archivos/archivos.module';
 import { UsuariosModule } from '../usuarios/usuarios.module';
+import { VouchersModule } from '../vouchers/vouchers.module';
 
 @Module({
   imports: [
@@ -22,6 +23,7 @@ import { UsuariosModule } from '../usuarios/usuarios.module';
     ToursModule,
     ArchivosModule,
     UsuariosModule,
+    VouchersModule,
   ],
   controllers: [AdminFxController],
   providers: [AdminFxService],
