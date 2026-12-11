@@ -321,9 +321,10 @@ describe('Documento de tour (el catálogo como contrato)', () => {
     assert.equal(await ds.getRepository(Tarifa).count(), 4);
   });
 
-  it('persiste las cenas de un tour full_day', async () => {
+  it('persiste las cenas de un tour fin_de_semana', async () => {
     const ctx = await prepararCatalogo();
     const doc = documento();
+    doc.tipo = 'fin_de_semana';
     doc.cenas = [{ hora: '19:30', titulo: 'Cena en el hotel', detalle: 'Parrilla' }];
     const { tourId } = await ds.transaction((em) => aplicarDocumentoTour(em, doc, ctx));
 
@@ -339,16 +340,15 @@ describe('Documento de tour (el catálogo como contrato)', () => {
     ]);
   });
 
-  it('rechaza cenas en un tour que no es full_day', async () => {
+  it('rechaza cenas en un tour full_day', async () => {
     const ctx = await prepararCatalogo();
     const doc = documento();
-    doc.tipo = 'multi_dia';
     doc.cenas = [{ hora: '19:30', titulo: 'Cena', detalle: 'Parrilla' }];
     await assert.rejects(
       ds.transaction((em) => aplicarDocumentoTour(em, doc, ctx)),
-      (error: { status?: number; codigo?: string; getResponse?: () => { mensaje?: string } }) => {
+      (error: { codigo?: string; getResponse?: () => { mensaje?: string } }) => {
         assert.equal(error.codigo, 'VALIDACION');
-        assert.match(String(error.getResponse?.().mensaje ?? ''), /Las cenas sólo aplican a viajes Full Day/);
+        assert.match(String(error.getResponse?.().mensaje ?? ''), /Las cenas sólo aplican a fines de semana y multi día/);
         return true;
       },
     );
@@ -357,6 +357,7 @@ describe('Documento de tour (el catálogo como contrato)', () => {
   it('descarta bloques de cena vacíos', async () => {
     const ctx = await prepararCatalogo();
     const doc = documento();
+    doc.tipo = 'fin_de_semana';
     doc.cenas = [
       { hora: '', titulo: '', detalle: '' },
       { hora: '20:00', titulo: 'Cena', detalle: 'Buffet' },

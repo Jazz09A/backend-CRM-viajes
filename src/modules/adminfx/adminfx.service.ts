@@ -1801,16 +1801,17 @@ export class AdminFxService {
 
     const tipoEfectivo = (datos.tipo as Tour['tipo'] | undefined) ?? tourActual?.tipo ?? 'full_day';
     const cenasEfectivas = (datos.cenas as unknown[] | undefined) ?? tourActual?.cenas ?? [];
-    if (cenasEfectivas.length > 0 && tipoEfectivo !== 'full_day') {
+    if (cenasEfectivas.length > 0 && tipoEfectivo === 'full_day') {
       if (
-        tourActual?.tipo === 'full_day' &&
+        tourActual &&
+        tourActual.tipo !== 'full_day' &&
         datos.tipo !== undefined &&
-        datos.tipo !== 'full_day' &&
+        datos.tipo === 'full_day' &&
         datos.cenas === undefined
       ) {
         throw ApiError.validacion('Quita las cenas antes de cambiar el tipo de tour');
       }
-      throw ApiError.validacion('Las cenas sólo aplican a viajes Full Day');
+      throw ApiError.validacion('Las cenas sólo aplican a fines de semana y multi día');
     }
 
     if (id) {
