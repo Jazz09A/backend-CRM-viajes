@@ -35,7 +35,7 @@ import { AdminFxService } from './adminfx.service';
 
 /**
  * Cenas del viaje (`PUT /adminfx/tours/:id`): contenido descriptivo que sólo
- * existe en tours `full_day`.
+ * existe en tours `fin_de_semana` y `multi_dia` (los que incluyen noches).
  */
 describe('AdminFxService.guardarTour (cenas)', () => {
   let ds: DataSource;
@@ -105,10 +105,10 @@ describe('AdminFxService.guardarTour (cenas)', () => {
 
   const cenas = [{ hora: '19:30', titulo: 'Cena de grupo', detalle: 'Parrilla en el hotel' }];
 
-  it('guarda cenas en un tour full_day', async () => {
+  it('guarda cenas en un tour fin_de_semana', async () => {
     const creado = await service.guardarTour(null, {
-      nombre: 'Choroní · Full Day',
-      tipo: 'full_day',
+      nombre: 'Mérida · Fin de semana',
+      tipo: 'fin_de_semana',
       cenas,
     });
     const tour = await ds.getRepository(Tour).findOneByOrFail({ id: String(creado.id) });
@@ -123,52 +123,52 @@ describe('AdminFxService.guardarTour (cenas)', () => {
       return true;
     };
 
-  it('rechaza cenas al crear un tour que no es full_day', async () => {
+  it('rechaza cenas al crear un tour full_day', async () => {
     await assert.rejects(
       service.guardarTour(null, {
-        nombre: 'Multi día',
-        tipo: 'multi_dia',
-        cenas,
-      }),
-      esValidacion(/Las cenas sólo aplican a viajes Full Day/),
-    );
-  });
-
-  it('rechaza agregar cenas a un tour multi_dia existente', async () => {
-    const tour = await ds.getRepository(Tour).save(
-      ds.getRepository(Tour).create({ nombre: 'Multi día', tipo: 'multi_dia' }),
-    );
-    await assert.rejects(
-      service.guardarTour(tour.id, { cenas }),
-      esValidacion(/Las cenas sólo aplican a viajes Full Day/),
-    );
-  });
-
-  it('bloquea cambiar el tipo si el tour tiene cenas', async () => {
-    const tour = await ds.getRepository(Tour).save(
-      ds.getRepository(Tour).create({
         nombre: 'Full day',
         tipo: 'full_day',
         cenas,
       }),
+      esValidacion(/Las cenas sólo aplican a fines de semana y multi día/),
+    );
+  });
+
+  it('rechaza agregar cenas a un tour full_day existente', async () => {
+    const tour = await ds.getRepository(Tour).save(
+      ds.getRepository(Tour).create({ nombre: 'Full day', tipo: 'full_day' }),
     );
     await assert.rejects(
-      service.guardarTour(tour.id, { tipo: 'multi_dia' }),
+      service.guardarTour(tour.id, { cenas }),
+      esValidacion(/Las cenas sólo aplican a fines de semana y multi día/),
+    );
+  });
+
+  it('bloquea cambiar el tipo a full_day si el tour tiene cenas', async () => {
+    const tour = await ds.getRepository(Tour).save(
+      ds.getRepository(Tour).create({
+        nombre: 'Fin de semana',
+        tipo: 'fin_de_semana',
+        cenas,
+      }),
+    );
+    await assert.rejects(
+      service.guardarTour(tour.id, { tipo: 'full_day' }),
       esValidacion(/Quita las cenas antes de cambiar el tipo/),
     );
   });
 
-  it('permite cambiar el tipo en el mismo guardado que quita las cenas', async () => {
+  it('permite cambiar a full_day en el mismo guardado que quita las cenas', async () => {
     const tour = await ds.getRepository(Tour).save(
       ds.getRepository(Tour).create({
-        nombre: 'Full day',
-        tipo: 'full_day',
+        nombre: 'Fin de semana',
+        tipo: 'fin_de_semana',
         cenas,
       }),
     );
-    await service.guardarTour(tour.id, { tipo: 'multi_dia', cenas: [] });
+    await service.guardarTour(tour.id, { tipo: 'full_day', cenas: [] });
     const actualizado = await ds.getRepository(Tour).findOneByOrFail({ id: tour.id });
-    assert.equal(actualizado.tipo, 'multi_dia');
+    assert.equal(actualizado.tipo, 'full_day');
     assert.deepEqual(actualizado.cenas, []);
   });
 });

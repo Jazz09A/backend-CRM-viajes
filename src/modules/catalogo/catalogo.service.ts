@@ -124,8 +124,8 @@ export class CatalogoService {
     if (!['full_day', 'fin_de_semana', 'multi_dia'].includes(tipo)) {
       throw ApiError.validacion('Tipo de tour inválido');
     }
-    if ((entrada.cenas?.length ?? 0) > 0 && tipo !== 'full_day') {
-      throw ApiError.validacion('Las cenas sólo aplican a viajes Full Day');
+    if ((entrada.cenas?.length ?? 0) > 0 && tipo === 'full_day') {
+      throw ApiError.validacion('Las cenas sólo aplican a fines de semana y multi día');
     }
 
     const hora = entrada.hora_salida ? String(entrada.hora_salida) : null;

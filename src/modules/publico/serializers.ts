@@ -322,8 +322,8 @@ export function tourPublico(
     duracion_noches: tour.duracion_noches ?? null,
     descripcion: tour.descripcion ?? '',
     itinerario: tour.itinerario ?? [],
-    // Candado de salida: las cenas sólo existen en viajes full_day.
-    cenas: tour.tipo === 'full_day' ? (tour.cenas ?? []) : [],
+    // Candado de salida: las cenas no existen en viajes full_day.
+    cenas: tour.tipo !== 'full_day' ? (tour.cenas ?? []) : [],
     incluye: tour.incluye ?? [],
     no_incluye: tour.no_incluye ?? [],
     imagenes: tour.imagenes ?? [],

@@ -360,8 +360,8 @@ export async function aplicarDocumentoTour(
   }
   const creado = !fila;
 
-  if ((doc.cenas?.length ?? 0) > 0 && (doc.tipo ?? 'full_day') !== 'full_day') {
-    throw ApiError.validacion('Las cenas sólo aplican a viajes Full Day');
+  if ((doc.cenas?.length ?? 0) > 0 && (doc.tipo ?? 'full_day') === 'full_day') {
+    throw ApiError.validacion('Las cenas sólo aplican a fines de semana y multi día');
   }
 
   const datos: Partial<Tour> = {

@@ -390,14 +390,14 @@ describe('serializers — firma, voucher y catálogo', () => {
     assert.equal(conPropios['formulario_id'], 'fv');
   });
 
-  it('tourPublico expone cenas sólo en full_day', () => {
+  it('tourPublico expone cenas sólo fuera de full_day', () => {
     const cenas = [{ hora: '19:30', titulo: 'Cena', detalle: 'Parrilla' }];
     const base = {
       id: 't1',
       nombre: 'Tour',
       familia: null,
-      duracion_dias: 1,
-      duracion_noches: 0,
+      duracion_dias: 2,
+      duracion_noches: 1,
       estado: 'activo',
       politica_cancelacion_id: 'pol1',
       cenas,
@@ -406,10 +406,10 @@ describe('serializers — firma, voucher y catálogo', () => {
     const full = { ...base, tipo: 'full_day' } as Tour;
     const multi = { ...base, tipo: 'multi_dia' } as Tour;
 
-    const conCenas = tourPublico(full, [], 'fv', 'tv', undefined);
+    const conCenas = tourPublico(multi, [], 'fv', 'tv', undefined);
     assert.deepEqual(conCenas['cenas'], cenas);
 
-    const sinCenas = tourPublico(multi, [], 'fv', 'tv', undefined);
+    const sinCenas = tourPublico(full, [], 'fv', 'tv', undefined);
     assert.deepEqual(sinCenas['cenas'], []);
   });
 
