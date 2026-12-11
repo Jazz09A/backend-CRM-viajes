@@ -333,7 +333,7 @@ export function fusionarCamposFormulario(
   definicionBase: Record<string, unknown>[],
 ): Record<string, unknown>[] {
   const basePorId = new Map(definicionBase.map((c) => [String(c?.id ?? ''), c]));
-  const fusionados = camposActuales.map((c) => {
+  let fusionados = camposActuales.map((c) => {
     const id = String(c?.id ?? '');
     // Los campos del sistema se reemplazan por la versión del catálogo
     // (p. ej. las opciones de punto de salida cambian con el catálogo).
@@ -344,6 +344,18 @@ export function fusionarCamposFormulario(
   if (desayunoBase && !tieneCampoDesayuno(camposActuales)) {
     fusionados.push(desayunoBase);
   }
+  // Las comidas por día (`*_dia_N`) reemplazan la selección única de
+  // almuerzo y el sabor de empanada, que son de full_day: si el tour ya
+  // tiene pernocta se quitan aunque vinieran del formulario publicado.
+  const hayComidasPorDia = definicionBase.some((c) =>
+    /^(desayuno|almuerzo|cena)_dia_\d+$/.test(String(c?.id ?? '')),
+  );
+  if (hayComidasPorDia) {
+    fusionados = fusionados.filter(
+      (c) => !['almuerzo', 'sabor_desayuno'].includes(String(c?.id ?? '')),
+    );
+  }
+
   // El desayuno va primero que el almuerzo: se reubica aunque ya existiera
   // en otra posición (formularios publicados antes del cambio de orden).
   const idxDesayuno = fusionados.findIndex((c) => c?.id === 'sabor_desayuno');

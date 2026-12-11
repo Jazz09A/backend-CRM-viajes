@@ -430,8 +430,9 @@ describe('Documento de tour (el catálogo como contrato)', () => {
     doc.incluye = ['Día 1: desayuno, almuerzo y cena', 'Día 2: desayuno y almuerzo'];
     const { tourId } = await ds.transaction((em) => aplicarDocumentoTour(em, doc, ctx));
 
-    // Simula un formulario publicado antes del cambio: sin campos por día
-    // y con un campo personalizado del admin.
+    // Simula un formulario publicado antes del cambio: sin campos por día,
+    // con los campos únicos de full_day (almuerzo, sabor de empanada) y con
+    // un campo personalizado del admin.
     const repoForms = ds.getRepository(TourFormVersion);
     const viejo = await repoForms.findOneOrFail({ where: { tour_id: tourId, estado: 'publicada' } });
     const camposViejos = (viejo.definicion as { campos: Record<string, unknown>[] }).campos.filter(
@@ -441,6 +442,20 @@ describe('Documento de tour (el catálogo como contrato)', () => {
       ...(viejo.definicion as Record<string, unknown>),
       campos: [
         ...camposViejos,
+        {
+          id: 'almuerzo',
+          label: 'Selección de almuerzo',
+          tipo: 'select',
+          alcance: 'por_pasajero',
+          opciones: [],
+        },
+        {
+          id: 'sabor_desayuno',
+          label: '¿Qué sabor de empanada deseas?',
+          tipo: 'select',
+          alcance: 'por_pasajero',
+          opciones: [],
+        },
         { id: 'talla_camiseta', label: 'Talla de camiseta', tipo: 'select', opciones: [] },
       ],
     };
@@ -457,6 +472,9 @@ describe('Documento de tour (el catálogo como contrato)', () => {
     for (const id of ['desayuno_dia_1', 'cena_dia_1', 'almuerzo_dia_2']) {
       assert.ok(ids.includes(id), `falta ${id} tras la fusión`);
     }
+    // Los campos únicos de full_day se reemplazan por los de cada día.
+    assert.ok(!ids.includes('almuerzo'));
+    assert.ok(!ids.includes('sabor_desayuno'));
     assert.ok(ids.includes('talla_camiseta'));
   });
 
