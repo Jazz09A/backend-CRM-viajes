@@ -124,6 +124,9 @@ export class CatalogoService {
     if (!['full_day', 'fin_de_semana', 'multi_dia'].includes(tipo)) {
       throw ApiError.validacion('Tipo de tour inválido');
     }
+    if ((entrada.cenas?.length ?? 0) > 0 && tipo !== 'full_day') {
+      throw ApiError.validacion('Las cenas sólo aplican a viajes Full Day');
+    }
 
     const hora = entrada.hora_salida ? String(entrada.hora_salida) : null;
     if (hora && !/^([01]\d|2[0-3]):[0-5]\d$/.test(hora)) {
@@ -177,6 +180,7 @@ export class CatalogoService {
       incluye: (entrada.incluye ?? []).map((i) => String(i).trim()).filter(Boolean),
       no_incluye: (entrada.no_incluye ?? []).map((i) => String(i).trim()).filter(Boolean),
       itinerario: normalizarItinerario(entrada.itinerario),
+      cenas: normalizarItinerario(entrada.cenas),
       notas: (entrada.notas ?? []).map((n) => String(n).trim()).filter(Boolean),
     };
   }
