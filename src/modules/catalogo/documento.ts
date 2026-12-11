@@ -13,6 +13,7 @@
 import { createHash } from 'crypto';
 import { EntityManager } from 'typeorm';
 import { v7 as uuidv7 } from 'uuid';
+import { ApiError } from '../../common/errors';
 import {
   Configuracion,
   FechaTour,
@@ -74,6 +75,7 @@ export interface DocumentoTour {
   incluye: string[];
   no_incluye: string[];
   itinerario: DocumentoItinerario[];
+  cenas?: DocumentoItinerario[];
   notas: string[];
 }
 
@@ -358,6 +360,10 @@ export async function aplicarDocumentoTour(
   }
   const creado = !fila;
 
+  if ((doc.cenas?.length ?? 0) > 0 && (doc.tipo ?? 'full_day') !== 'full_day') {
+    throw ApiError.validacion('Las cenas sólo aplican a viajes Full Day');
+  }
+
   const datos: Partial<Tour> = {
     clave,
     nombre: doc.nombre,
@@ -371,6 +377,7 @@ export async function aplicarDocumentoTour(
       doc.reserva_usd === null || doc.reserva_usd === undefined ? null : String(doc.reserva_usd),
     descripcion: doc.descripcion ?? null,
     itinerario: normalizarItinerario(doc.itinerario),
+    cenas: normalizarItinerario(doc.cenas),
     incluye: doc.incluye ?? [],
     no_incluye: doc.no_incluye ?? [],
     notas: doc.notas ?? [],
@@ -874,6 +881,7 @@ export async function documentoDesdeTour(
     incluye: tour.incluye ?? [],
     no_incluye: tour.no_incluye ?? [],
     itinerario: (tour.itinerario ?? []) as DocumentoItinerario[],
+    cenas: (tour.cenas ?? []) as DocumentoItinerario[],
     notas: tour.notas ?? [],
   };
 }

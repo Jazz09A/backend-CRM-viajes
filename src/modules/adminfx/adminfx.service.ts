@@ -60,6 +60,7 @@ import { CuposService } from '../cupos/cupos.service';
 import { FechasService } from '../fechas/fechas.service';
 import { ToursService } from '../tours/tours.service';
 import { CatalogoService } from '../catalogo/catalogo.service';
+import { normalizarItinerario } from '../catalogo/documento';
 import { UsuariosService } from '../usuarios/usuarios.service';
 import { VouchersService } from '../vouchers/vouchers.service';
 import { calcularPrecioAdministrado, diasHastaCumpleanos } from '../reservas/domain';
@@ -1768,6 +1769,7 @@ export class AdminFxService {
       tipo: body.tipo,
       descripcion: body.descripcion,
       itinerario: body.itinerario,
+      cenas: body.cenas !== undefined ? normalizarItinerario(body.cenas) : undefined,
       incluye: body.incluye,
       no_incluye: body.no_incluye,
       imagenes: body.imagenes,
@@ -1793,9 +1795,26 @@ export class AdminFxService {
         : null;
       datos.plantilla_terminos_id = v?.plantilla_id ?? null;
     }
+
+    const tourActual = id ? await this.tourRepo.findOne({ where: { id } }) : null;
+    if (id && !tourActual) throw ApiError.noEncontrado('Tour');
+
+    const tipoEfectivo = (datos.tipo as Tour['tipo'] | undefined) ?? tourActual?.tipo ?? 'full_day';
+    const cenasEfectivas = (datos.cenas as unknown[] | undefined) ?? tourActual?.cenas ?? [];
+    if (cenasEfectivas.length > 0 && tipoEfectivo !== 'full_day') {
+      if (
+        tourActual?.tipo === 'full_day' &&
+        datos.tipo !== undefined &&
+        datos.tipo !== 'full_day' &&
+        datos.cenas === undefined
+      ) {
+        throw ApiError.validacion('Quita las cenas antes de cambiar el tipo de tour');
+      }
+      throw ApiError.validacion('Las cenas sólo aplican a viajes Full Day');
+    }
+
     if (id) {
-      const tour = await this.tourRepo.findOne({ where: { id } });
-      if (!tour) throw ApiError.noEncontrado('Tour');
+      const tour = tourActual!;
       Object.assign(tour, Object.fromEntries(Object.entries(datos).filter(([, v]) => v !== undefined)));
       tour.version += 1;
       await this.tourRepo.save(tour);
@@ -1810,6 +1829,7 @@ export class AdminFxService {
         tipo: (datos.tipo as Tour['tipo']) ?? 'full_day',
         nombre: String(datos.nombre ?? 'Nuevo tour'),
         itinerario: (datos.itinerario as unknown[]) ?? [],
+        cenas: (datos.cenas as unknown[]) ?? [],
         incluye: (datos.incluye as string[]) ?? [],
         no_incluye: (datos.no_incluye as string[]) ?? [],
         imagenes: (datos.imagenes as string[]) ?? [],

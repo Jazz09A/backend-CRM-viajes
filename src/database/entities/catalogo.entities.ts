@@ -46,6 +46,9 @@ export class Tour extends ConTimestamps {
 
   @Column({ type: 'simple-json', default: () => "'[]'" }) itinerario!: unknown[];
 
+  /** Cenas del viaje (sólo `full_day`): `{hora, titulo, detalle}` como el itinerario. */
+  @Column({ type: 'simple-json', default: () => "'[]'" }) cenas!: unknown[];
+
   @Column({ type: 'simple-json', default: () => "'[]'" }) incluye!: string[];
 
   @Column({ type: 'simple-json', default: () => "'[]'" }) no_incluye!: string[];

@@ -321,6 +321,51 @@ describe('Documento de tour (el catálogo como contrato)', () => {
     assert.equal(await ds.getRepository(Tarifa).count(), 4);
   });
 
+  it('persiste las cenas de un tour full_day', async () => {
+    const ctx = await prepararCatalogo();
+    const doc = documento();
+    doc.cenas = [{ hora: '19:30', titulo: 'Cena en el hotel', detalle: 'Parrilla' }];
+    const { tourId } = await ds.transaction((em) => aplicarDocumentoTour(em, doc, ctx));
+
+    const tour = await ds.getRepository(Tour).findOne({ where: { id: tourId } });
+    assert.ok(tour);
+    assert.deepEqual(tour.cenas, [
+      { hora: '19:30', titulo: 'Cena en el hotel', detalle: 'Parrilla' },
+    ]);
+
+    const leido = await ds.transaction((em) => documentoDesdeTour(em, tourId));
+    assert.deepEqual(leido?.cenas, [
+      { hora: '19:30', titulo: 'Cena en el hotel', detalle: 'Parrilla' },
+    ]);
+  });
+
+  it('rechaza cenas en un tour que no es full_day', async () => {
+    const ctx = await prepararCatalogo();
+    const doc = documento();
+    doc.tipo = 'multi_dia';
+    doc.cenas = [{ hora: '19:30', titulo: 'Cena', detalle: 'Parrilla' }];
+    await assert.rejects(
+      ds.transaction((em) => aplicarDocumentoTour(em, doc, ctx)),
+      (error: { status?: number; codigo?: string; getResponse?: () => { mensaje?: string } }) => {
+        assert.equal(error.codigo, 'VALIDACION');
+        assert.match(String(error.getResponse?.().mensaje ?? ''), /Las cenas sólo aplican a viajes Full Day/);
+        return true;
+      },
+    );
+  });
+
+  it('descarta bloques de cena vacíos', async () => {
+    const ctx = await prepararCatalogo();
+    const doc = documento();
+    doc.cenas = [
+      { hora: '', titulo: '', detalle: '' },
+      { hora: '20:00', titulo: 'Cena', detalle: 'Buffet' },
+    ];
+    const { tourId } = await ds.transaction((em) => aplicarDocumentoTour(em, doc, ctx));
+    const tour = await ds.getRepository(Tour).findOne({ where: { id: tourId } });
+    assert.deepEqual(tour?.cenas, [{ hora: '20:00', titulo: 'Cena', detalle: 'Buffet' }]);
+  });
+
   it('el documento se reconstruye desde la base con la misma forma', async () => {
     const ctx = await prepararCatalogo();
     const { tourId } = await ds.transaction((em) => aplicarDocumentoTour(em, documento(), ctx));
