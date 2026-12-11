@@ -385,6 +385,9 @@ export class CatalogoService {
 
     const definicion = formularioBase({
       incluye: tour.incluye ?? [],
+      tipo: tour.tipo,
+      duracion: { dias: tour.duracion_dias ?? null, noches: tour.duracion_noches ?? null },
+      referencia: `${tour.clave ?? ''} ${tour.nombre}`,
       puntos: puntosTour.map((p) => ({
         clave: p.clave,
         nombre: porClave.get(p.clave)?.nombre ?? p.nombre,

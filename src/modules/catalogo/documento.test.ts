@@ -367,6 +367,99 @@ describe('Documento de tour (el catálogo como contrato)', () => {
     assert.deepEqual(tour?.cenas, [{ hora: '20:00', titulo: 'Cena', detalle: 'Buffet' }]);
   });
 
+  it('un fin_de_semana con comidas genera selección por día y momento', async () => {
+    const ctx = await prepararCatalogo();
+    const doc = documento();
+    doc.tipo = 'fin_de_semana';
+    doc.duracion = { dias: 2, noches: 1 };
+    doc.incluye = [
+      'Día 1 (sábado): desayuno, almuerzo y cena',
+      'Día 2 (domingo): desayuno y almuerzo — retorno 4:00 p. m., sin cena',
+    ];
+    const { tourId } = await ds.transaction((em) => aplicarDocumentoTour(em, doc, ctx));
+
+    const forms = await ds
+      .getRepository(TourFormVersion)
+      .find({ where: { tour_id: tourId, estado: 'publicada' } });
+    const campos = (forms[0].definicion as { campos: Record<string, unknown>[] }).campos;
+    const ids = campos.map((c) => c.id);
+
+    for (const id of [
+      'desayuno_dia_1',
+      'almuerzo_dia_1',
+      'cena_dia_1',
+      'desayuno_dia_2',
+      'almuerzo_dia_2',
+    ]) {
+      assert.ok(ids.includes(id), `falta el campo ${id}`);
+    }
+    // Sin cena el día del retorno ni el campo único legado de almuerzo.
+    assert.ok(!ids.includes('cena_dia_2'));
+    assert.ok(!ids.includes('almuerzo'));
+    assert.ok(!ids.includes('sabor_desayuno'));
+
+    const cena = campos.find((c) => c.id === 'cena_dia_1');
+    assert.deepEqual(cena?.comida, { momento: 'cena', dia: 1 });
+    assert.equal(cena?.grupo, 'comida');
+    assert.equal(cena?.alcance, 'por_pasajero');
+    assert.equal(cena?.obligatorio, true);
+  });
+
+  it('un multi_día sin comidas declaradas no genera campos de comida por día', async () => {
+    const ctx = await prepararCatalogo();
+    const doc = documento();
+    doc.tipo = 'multi_dia';
+    doc.duracion = { dias: 3, noches: 2 };
+    // «Snacks y meriendas» no es una comida seleccionable.
+    doc.incluye = ['Snacks y meriendas'];
+    const { tourId } = await ds.transaction((em) => aplicarDocumentoTour(em, doc, ctx));
+
+    const forms = await ds
+      .getRepository(TourFormVersion)
+      .find({ where: { tour_id: tourId, estado: 'publicada' } });
+    const campos = (forms[0].definicion as { campos: Record<string, unknown>[] }).campos;
+    assert.ok(!campos.some((c) => /^(desayuno|almuerzo|cena)_dia_\d+$/.test(String(c.id ?? ''))));
+    assert.ok(!campos.some((c) => c.id === 'almuerzo' || c.id === 'sabor_desayuno'));
+  });
+
+  it('la fusión agrega los campos por día que falten sin borrar los personalizados', async () => {
+    const ctx = await prepararCatalogo();
+    const doc = documento();
+    doc.tipo = 'multi_dia';
+    doc.duracion = { dias: 2, noches: 1 };
+    doc.incluye = ['Día 1: desayuno, almuerzo y cena', 'Día 2: desayuno y almuerzo'];
+    const { tourId } = await ds.transaction((em) => aplicarDocumentoTour(em, doc, ctx));
+
+    // Simula un formulario publicado antes del cambio: sin campos por día
+    // y con un campo personalizado del admin.
+    const repoForms = ds.getRepository(TourFormVersion);
+    const viejo = await repoForms.findOneOrFail({ where: { tour_id: tourId, estado: 'publicada' } });
+    const camposViejos = (viejo.definicion as { campos: Record<string, unknown>[] }).campos.filter(
+      (c) => !/^(desayuno|almuerzo|cena)_dia_\d+$/.test(String(c.id ?? '')),
+    );
+    viejo.definicion = {
+      ...(viejo.definicion as Record<string, unknown>),
+      campos: [
+        ...camposViejos,
+        { id: 'talla_camiseta', label: 'Talla de camiseta', tipo: 'select', opciones: [] },
+      ],
+    };
+    await repoForms.save(viejo);
+
+    const segunda = await ds.transaction((em) => aplicarDocumentoTour(em, doc, ctx));
+    assert.equal(segunda.formularioPublicado, true);
+
+    const publicado = await repoForms.findOneOrFail({
+      where: { tour_id: tourId, estado: 'publicada' },
+    });
+    const campos = (publicado.definicion as { campos: Record<string, unknown>[] }).campos;
+    const ids = campos.map((c) => c.id);
+    for (const id of ['desayuno_dia_1', 'cena_dia_1', 'almuerzo_dia_2']) {
+      assert.ok(ids.includes(id), `falta ${id} tras la fusión`);
+    }
+    assert.ok(ids.includes('talla_camiseta'));
+  });
+
   it('el documento se reconstruye desde la base con la misma forma', async () => {
     const ctx = await prepararCatalogo();
     const { tourId } = await ds.transaction((em) => aplicarDocumentoTour(em, documento(), ctx));
