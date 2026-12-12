@@ -276,4 +276,37 @@ describe('PublicoService — respuestas del formulario', () => {
     const respuesta = await service.completarPaso('token', 'preguntas', {});
     assert.equal(respuesta.paso_actual, 'resumen');
   });
+
+  it('guardarAcompanantes no pisa respuestas guardadas con una copia vieja', async () => {
+    reservaActual = await crearReservaConForm();
+    const acomp = await repo(Pasajero).save(
+      repo(Pasajero).create({
+        reserva_id: reservaActual.id,
+        orden: 1,
+        es_titular: false,
+        ref_cliente: 'ref-acomp-1',
+        nombre: 'Acomp Prueba',
+        tipo_doc: 'V',
+        categoria: 'adulto',
+        respuestas: { desayuno: 'cazon' },
+      }),
+    );
+
+    // El cliente reenvía la lista con una copia vieja (`respuestas` vacío).
+    await service.guardarAcompanantes('token', [
+      {
+        ref_cliente: 'ref-acomp-1',
+        es_titular: false,
+        nombre: 'Acomp Prueba',
+        tipo_doc: 'V',
+        documento: '12345678',
+        fecha_nacimiento: '1990-01-01',
+        categoria: 'Adulto',
+        respuestas: {},
+      },
+    ]);
+
+    const actualizado = await repo(Pasajero).findOneByOrFail({ id: acomp.id });
+    assert.deepEqual(actualizado.respuestas, { desayuno: 'cazon' });
+  });
 });
