@@ -8,8 +8,8 @@ import { ApiError } from '../../common/errors';
 import { ArchivosService } from '../archivos/archivos.service';
 import { VoucherPdfService } from './voucher-pdf.service';
 import { VouchersGateway } from './vouchers.gateway';
-import { generarHtmlVoucher } from './voucher-template';
-import { horaLegible, resumenPagoReserva } from '../reservas/domain';
+import { generarHtmlVoucher, type SeleccionGrupo } from './voucher-template';
+import { horaLegible, resumenPagoReserva, type MomentoComida } from '../reservas/domain';
 import { afectados, ph } from '../../common/sql.util';
 import { firmarEnlaceVoucher } from '../../common/crypto.util';
 import { EmailOtpService } from '../correo/otp.service';
@@ -44,6 +44,60 @@ function resumenPasajeros(pasajeros: { categoria?: string | null }[]): string {
     return `${n} ${n === 1 ? singular : etiqueta}`;
   });
   return `${total} ${total === 1 ? 'pasajero' : 'pasajeros'} (${partes.join(', ')})`;
+}
+
+const MOMENTO_SEL: Record<MomentoComida, string> = {
+  desayuno: 'Desayuno',
+  almuerzo: 'Almuerzo',
+  cena: 'Cena',
+};
+
+/** Selecciones legibles del pasajero agrupadas por día (tag `comida` del campo). */
+export function agruparSelecciones(
+  campos: Record<string, unknown>[],
+  respuestas: Record<string, unknown>,
+): SeleccionGrupo[] {
+  const grupos = new Map<number | null, string[]>();
+  const agregar = (dia: number | null, texto: string) => {
+    const items = grupos.get(dia) ?? [];
+    items.push(texto);
+    grupos.set(dia, items);
+  };
+  for (const campo of campos) {
+    const id = String(campo?.id ?? '');
+    const tipo = String(campo?.tipo ?? '');
+    if (!id || id === 'punto_abordaje') continue;
+    if (tipo !== 'select' && tipo !== 'multiselect') continue;
+    const valor = respuestas[id];
+    if (valor === undefined || valor === null || valor === '') continue;
+    const valores = (Array.isArray(valor) ? valor : [valor]).filter(
+      (v): v is string => typeof v === 'string' && v !== '',
+    );
+    if (!valores.length) continue;
+    const opciones = Array.isArray(campo.opciones) ? campo.opciones : [];
+    const legibles = valores.map((v) => {
+      const op = opciones.find((o) => (o as { valor?: unknown })?.valor === v) as
+        | { label?: string }
+        | undefined;
+      return op?.label ?? v;
+    });
+    const comida = campo.comida as { momento?: MomentoComida; dia?: unknown } | undefined;
+    const dia = typeof comida?.dia === 'number' ? comida.dia : null;
+    if (dia !== null) {
+      const momento = MOMENTO_SEL[comida?.momento as MomentoComida] ?? String(comida?.momento ?? '');
+      agregar(dia, `${momento}: ${legibles.join(', ')}`);
+      continue;
+    }
+    // Campos a mano sin tag `comida` pero con label «X · Día N».
+    const label = String(campo.label ?? id);
+    const m = /^(.*?)\s*·\s*D[ií]a\s+(\d+)\s*$/i.exec(label);
+    if (m) agregar(Number(m[2]), `${m[1].trim()}: ${legibles.join(', ')}`);
+    else agregar(null, `${label}: ${legibles.join(', ')}`);
+  }
+  return [...grupos.entries()].map(([dia, items]) => ({
+    titulo: dia === null ? null : `Día ${dia}`,
+    items,
+  }));
 }
 
 /** Vouchers PDF (spec 6.6, 8.7). La generación real corre en el worker. */
@@ -353,33 +407,6 @@ export class VouchersService {
       : await this.formVersions.findOne({ where: { tour_id: tour.id, estado: 'publicada' } });
     const camposForm =
       ((formVersion?.definicion ?? {}) as { campos?: Record<string, unknown>[] }).campos ?? [];
-    const etiquetaOpcion = (campo: Record<string, unknown>, valor: unknown): string => {
-      const opciones = Array.isArray(campo.opciones) ? campo.opciones : [];
-      const op = opciones.find((o) => (o as { valor?: unknown })?.valor === valor) as
-        | { label?: string }
-        | undefined;
-      return op?.label ?? String(valor);
-    };
-    const seleccionesDe = (p: Pasajero): string[] => {
-      const respuestas = (p.respuestas ?? {}) as Record<string, unknown>;
-      const out: string[] = [];
-      for (const campo of camposForm) {
-        const id = String(campo?.id ?? '');
-        const tipo = String(campo?.tipo ?? '');
-        if (!id || id === 'punto_abordaje') continue;
-        if (tipo !== 'select' && tipo !== 'multiselect') continue;
-        const valor = respuestas[id];
-        if (valor === undefined || valor === null || valor === '') continue;
-        const valores = (Array.isArray(valor) ? valor : [valor]).filter(
-          (v): v is string => typeof v === 'string' && v !== '',
-        );
-        if (!valores.length) continue;
-        out.push(
-          `${String(campo.label ?? id)}: ${valores.map((v) => etiquetaOpcion(campo, v)).join(', ')}`,
-        );
-      }
-      return out;
-    };
 
     const [firmaEmpresaDataUrl, firmaCliente, configAgencia] = await Promise.all([
       this.dataUrlFirmaEmpresa(),
@@ -432,7 +459,7 @@ export class VouchersService {
           documento: p.documento_ultimos4 ? `***${p.documento_ultimos4}` : 'Sin documento',
           // Punto de salida propio del pasajero (si lo definió) o el de la reserva.
           puntoAbordaje: puntoDePasajero(p),
-          selecciones: seleccionesDe(p),
+          selecciones: agruparSelecciones(camposForm, respuestas),
           // Condición médica declarada por pasajero (campo `detalle_alergias`).
           alergias: detalle ? detalle : undefined,
         };

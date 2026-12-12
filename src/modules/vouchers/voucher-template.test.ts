@@ -57,7 +57,10 @@ describe('generarHtmlVoucher', () => {
             nota: 'sin costo',
             documento: 'OTRO-1',
             puntoAbordaje: 'Otro punto', // distinto al global → se muestra
-            selecciones: ['Almuerzo: pollo', 'Café'],
+            selecciones: [
+              { titulo: 'Día 1', items: ['Almuerzo: pollo'] },
+              { titulo: null, items: ['Café: solo'] },
+            ],
             alergias: 'nueces',
           },
           {
@@ -72,12 +75,40 @@ describe('generarHtmlVoucher', () => {
     );
     assert.match(html, /sin costo/);
     assert.match(html, /Salida: Otro punto/);
-    assert.match(html, /Almuerzo: pollo, Café/);
+    assert.match(html, /Día 1/);
+    assert.match(html, /Almuerzo: pollo/);
+    assert.match(html, /Café: solo/);
     assert.match(html, /Alergias: nueces/);
     // El punto global va en la sección viaje (sin prefijo "Salida:"); los
     // pasajeros que repiten el global NO generan línea "Salida:".
     assert.doesNotMatch(html, /Salida: CCCT Los Dos Caminos/);
     assert.equal((html.match(/Salida: Otro punto/g) ?? []).length, 1);
+  });
+
+  it('selecciones multi-día: un bloque por día con sus comidas en lista', () => {
+    const html = generarHtmlVoucher(
+      datos({
+        pasajeros: [
+          {
+            nombre: 'Viajera',
+            nota: '',
+            documento: '***5079',
+            selecciones: [
+              { titulo: 'Día 1', items: ['Desayuno: Molida', 'Almuerzo: Pollo frito', 'Cena: Perros calientes'] },
+              { titulo: 'Día 2', items: ['Desayuno: Cazón', 'Almuerzo: Pescado frito', 'Cena: Hamburguesas'] },
+              { titulo: 'Día 3', items: ['Desayuno: Pollo', 'Almuerzo: Vegetariano'] },
+            ],
+          },
+        ],
+      }),
+    );
+    assert.match(html, /class="sel-dia">Día 1/);
+    assert.match(html, /class="sel-dia">Día 2/);
+    assert.match(html, /class="sel-dia">Día 3/);
+    assert.match(html, /<li>Desayuno: Molida<\/li>/);
+    assert.match(html, /<li>Cena: Hamburguesas<\/li>/);
+    // Cada ítem va en su propia línea, no en una sola separada por comas.
+    assert.doesNotMatch(html, /Molida, Almuerzo/);
   });
 
   it('con varios puntos de salida cada pasajero muestra el suyo', () => {
