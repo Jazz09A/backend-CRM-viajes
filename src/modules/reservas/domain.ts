@@ -57,10 +57,15 @@ export interface CampoDef {
  * formulario público sin borrarlos de la definición.
  *
  * Además reconoce los ids de los formularios anteriores a la marca `grupo`
- * (`almuerzo`, `menu_infantil`), para no depender de republicar formularios
- * ya publicados.
+ * (`almuerzo`, `menu_infantil`, `desayuno`, `sabor_desayuno`), para no
+ * depender de republicar formularios ya publicados.
  */
-const CAMPOS_COMIDA_LEGADO: ReadonlySet<string> = new Set(['almuerzo', 'menu_infantil']);
+const CAMPOS_COMIDA_LEGADO: ReadonlySet<string> = new Set([
+  'almuerzo',
+  'menu_infantil',
+  'desayuno',
+  'sabor_desayuno',
+]);
 
 export function esCampoComida(campo: CampoDef): boolean {
   return campo.grupo === 'comida' || campo.comida != null || CAMPOS_COMIDA_LEGADO.has(campo.id);

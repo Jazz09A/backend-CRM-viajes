@@ -199,15 +199,17 @@ describe('Documento de tour (el catálogo como contrato)', () => {
     // El tour incluye comidas → aparece la selección de almuerzo.
     assert.ok(campos.some((c) => c.id === 'almuerzo'));
     // Y desayuno con empanadas → selección obligatoria del relleno.
-    const desayuno = campos.find((c) => c.id === 'sabor_desayuno');
+    const desayuno = campos.find((c) => c.id === 'desayuno');
     assert.ok(desayuno);
     assert.equal(desayuno.tipo, 'select');
     assert.equal(desayuno.alcance, 'por_pasajero');
     assert.equal(desayuno.obligatorio, true);
+    assert.equal(desayuno.grupo, 'comida');
     assert.deepEqual(
       (desayuno.opciones as { valor: string }[]).map((o) => o.valor),
       ['cazon', 'molida', 'pollo', 'queso'],
     );
+    assert.ok(!campos.some((c) => c.id === 'sabor_desayuno'));
   });
 
   it('sin desayuno en el incluye no agrega el campo de empanadas', async () => {
@@ -251,11 +253,48 @@ describe('Documento de tour (el catálogo como contrato)', () => {
       where: { tour_id: tourId, estado: 'publicada' },
     });
     const campos = (publicado.definicion as { campos: Record<string, unknown>[] }).campos;
-    assert.ok(campos.some((c) => c.id === 'sabor_desayuno'));
+    assert.ok(campos.some((c) => c.id === 'desayuno'));
     assert.ok(campos.some((c) => c.id === 'talla_camiseta'));
     // Una sola versión publicada (la vieja quedó archivada).
     const publicadas = await repoForms.find({ where: { tour_id: tourId, estado: 'publicada' } });
     assert.equal(publicadas.length, 1);
+  });
+
+  it('al reimportar migra el legado sabor_desayuno a desayuno sin duplicar', async () => {
+    const ctx = await prepararCatalogo();
+    const doc = documento();
+    const { tourId } = await ds.transaction((em) => aplicarDocumentoTour(em, doc, ctx));
+    const repoForms = ds.getRepository(TourFormVersion);
+    const viejo = await repoForms.findOneOrFail({ where: { tour_id: tourId, estado: 'publicada' } });
+    const camposViejos = (viejo.definicion as { campos: Record<string, unknown>[] }).campos;
+    // Simula el formulario publicado con el modelo legado.
+    viejo.definicion = {
+      ...(viejo.definicion as Record<string, unknown>),
+      campos: camposViejos.map((c) =>
+        c.id === 'desayuno'
+          ? {
+              ...c,
+              id: 'sabor_desayuno',
+              label: '¿Qué sabor de empanada deseas?',
+            }
+          : c,
+      ),
+    };
+    await repoForms.save(viejo);
+
+    const segunda = await ds.transaction((em) => aplicarDocumentoTour(em, doc, ctx));
+    assert.equal(segunda.formularioPublicado, true);
+
+    const publicado = await repoForms.findOneOrFail({
+      where: { tour_id: tourId, estado: 'publicada' },
+    });
+    const campos = (publicado.definicion as { campos: Record<string, unknown>[] }).campos;
+    const ids = campos.map((c) => c.id);
+    assert.ok(ids.includes('desayuno'));
+    assert.ok(!ids.includes('sabor_desayuno'));
+    assert.equal(ids.filter((id) => id === 'desayuno').length, 1);
+    const desayuno = campos.find((c) => c.id === 'desayuno');
+    assert.equal(desayuno?.grupo, 'comida');
   });
 
   it('sin puntos propios hereda los del catálogo global, y con un solo precio deriva las categorías', async () => {
@@ -393,9 +432,10 @@ describe('Documento de tour (el catálogo como contrato)', () => {
     ]) {
       assert.ok(ids.includes(id), `falta el campo ${id}`);
     }
-    // Sin cena el día del retorno ni el campo único legado de almuerzo.
+    // Sin cena el día del retorno ni el campo único legado de comida.
     assert.ok(!ids.includes('cena_dia_2'));
     assert.ok(!ids.includes('almuerzo'));
+    assert.ok(!ids.includes('desayuno'));
     assert.ok(!ids.includes('sabor_desayuno'));
 
     const cena = campos.find((c) => c.id === 'cena_dia_1');
@@ -419,7 +459,9 @@ describe('Documento de tour (el catálogo como contrato)', () => {
       .find({ where: { tour_id: tourId, estado: 'publicada' } });
     const campos = (forms[0].definicion as { campos: Record<string, unknown>[] }).campos;
     assert.ok(!campos.some((c) => /^(desayuno|almuerzo|cena)_dia_\d+$/.test(String(c.id ?? ''))));
-    assert.ok(!campos.some((c) => c.id === 'almuerzo' || c.id === 'sabor_desayuno'));
+    assert.ok(
+      !campos.some((c) => ['almuerzo', 'desayuno', 'sabor_desayuno'].includes(String(c.id ?? ''))),
+    );
   });
 
   it('la fusión agrega los campos por día que falten sin borrar los personalizados', async () => {
@@ -474,6 +516,7 @@ describe('Documento de tour (el catálogo como contrato)', () => {
     }
     // Los campos únicos de full_day se reemplazan por los de cada día.
     assert.ok(!ids.includes('almuerzo'));
+    assert.ok(!ids.includes('desayuno'));
     assert.ok(!ids.includes('sabor_desayuno'));
     assert.ok(ids.includes('talla_camiseta'));
   });

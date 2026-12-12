@@ -301,19 +301,21 @@ export function camposComidaPorDia(dias: number, noches: number): Record<string,
 }
 
 /**
- * Campo del formulario base para el sabor de las empanadas del desayuno.
- * Id estable (`sabor_desayuno`) para que la sincronización lo reconozca;
- * los agregados a mano desde la biblioteca llevan sufijo aleatorio.
+ * Campo de selección del desayuno del full day (empanadas: hay que pedir el
+ * relleno). Id estable (`desayuno`) para que la sincronización lo reconozca;
+ * los agregados a mano desde la biblioteca llevan sufijo aleatorio. El id
+ * legado `sabor_desayuno` se migra en `fusionarCamposFormulario`.
  */
-export function campoSaborDesayuno(): Record<string, unknown> {
+export function campoDesayuno(): Record<string, unknown> {
   return {
-    id: 'sabor_desayuno',
-    label: '¿Qué sabor de empanada deseas?',
+    id: 'desayuno',
+    label: 'Desayuno',
     ayuda: 'El desayuno incluye empanadas: elige un sabor para cada pasajero.',
     tipo: 'select',
     alcance: 'por_pasajero',
     obligatorio: true,
     aplica_a: ['Adulto', 'Tercera Edad', 'Niño'],
+    grupo: 'comida',
     opciones: OPCIONES_DESAYUNO,
   };
 }
@@ -337,28 +339,30 @@ export function fusionarCamposFormulario(
     const id = String(c?.id ?? '');
     // Los campos del sistema se reemplazan por la versión del catálogo
     // (p. ej. las opciones de punto de salida cambian con el catálogo).
+    // El legado `sabor_desayuno` migra al `desayuno` del full day.
+    if (id === 'sabor_desayuno') return basePorId.get('desayuno') ?? c;
     return basePorId.get(id) ?? c;
   });
 
-  const desayunoBase = definicionBase.find((c) => c?.id === 'sabor_desayuno');
+  const desayunoBase = definicionBase.find((c) => c?.id === 'desayuno');
   if (desayunoBase && !tieneCampoDesayuno(camposActuales)) {
     fusionados.push(desayunoBase);
   }
   // Las comidas por día (`*_dia_N`) reemplazan la selección única de
-  // almuerzo y el sabor de empanada, que son de full_day: si el tour ya
-  // tiene pernocta se quitan aunque vinieran del formulario publicado.
+  // desayuno y almuerzo, que son de full_day: si el tour ya tiene pernocta
+  // se quitan aunque vinieran del formulario publicado.
   const hayComidasPorDia = definicionBase.some((c) =>
     /^(desayuno|almuerzo|cena)_dia_\d+$/.test(String(c?.id ?? '')),
   );
   if (hayComidasPorDia) {
     fusionados = fusionados.filter(
-      (c) => !['almuerzo', 'sabor_desayuno'].includes(String(c?.id ?? '')),
+      (c) => !['almuerzo', 'desayuno', 'sabor_desayuno'].includes(String(c?.id ?? '')),
     );
   }
 
   // El desayuno va primero que el almuerzo: se reubica aunque ya existiera
   // en otra posición (formularios publicados antes del cambio de orden).
-  const idxDesayuno = fusionados.findIndex((c) => c?.id === 'sabor_desayuno');
+  const idxDesayuno = fusionados.findIndex((c) => c?.id === 'desayuno');
   const idxAlmuerzo = fusionados.findIndex((c) => c?.id === 'almuerzo');
   if (idxDesayuno >= 0 && idxAlmuerzo >= 0 && idxDesayuno > idxAlmuerzo) {
     const [desayuno] = fusionados.splice(idxDesayuno, 1);
@@ -372,7 +376,16 @@ export function fusionarCamposFormulario(
     if (!id || presentes.has(id)) continue;
     if (/^(desayuno|almuerzo|cena)_dia_\d+$/.test(id)) fusionados.push(base);
   }
-  return fusionados;
+  // La migración `sabor_desayuno` → `desayuno` puede dejar el id repetido si
+  // el formulario publicado ya tenía ambos: gana la primera aparición.
+  const vistos = new Set<string>();
+  return fusionados.filter((c) => {
+    const id = String(c?.id ?? '');
+    if (!id) return true;
+    if (vistos.has(id)) return false;
+    vistos.add(id);
+    return true;
+  });
 }
 
 export function formularioBase(opts: {
@@ -412,10 +425,10 @@ export function formularioBase(opts: {
       .map((p) => ({ valor: p.clave, label: p.nombre })),
   });
 
-  // Con pernocta el desayuno por día ya pide el sabor: `sabor_desayuno`
-  // queda sólo para full_day y tours sin días resueltos.
+  // Con pernocta el desayuno por día ya pide el sabor: `desayuno` (full
+  // day) queda sólo para tours sin días resueltos.
   if (tieneDesayunoEmpanadas(opts.incluye) && !porDia) {
-    campos.push(campoSaborDesayuno());
+    campos.push(campoDesayuno());
   }
 
   if (porDia) {
