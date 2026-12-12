@@ -1028,7 +1028,10 @@ export class PublicoService {
       const norm =
         tipoDoc === 'OTRO' || tipoDoc === 'P' ? doc.trim().toUpperCase() : doc.replace(/\D/g, '');
       const fn = String(p.fecha_nacimiento ?? '');
-      const respuestas = (p.respuestas ?? {}) as Record<string, unknown>;
+      // Las respuestas del formulario las escribe `guardarRespuestas`: la
+      // copia que viaja con el pasajero puede venir vieja y borraría lo ya
+      // contestado.
+      const respuestas = (existente?.respuestas ?? p.respuestas ?? {}) as Record<string, unknown>;
       // Foto del documento: `undefined` = no viene en el payload (se
       // conserva la guardada), `null` = el cliente la quitó.
       const idPrevia =
