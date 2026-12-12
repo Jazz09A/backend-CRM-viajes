@@ -671,7 +671,7 @@ export class PublicoService {
       contacto_emergencia_telefono: body.contacto_emergencia_telefono ? String(body.contacto_emergencia_telefono) : undefined,
     };
 
-    const detalles: { campo: string; mensaje: string }[] = [];
+    const detalles: { campo: string; pasajero_ref?: string; mensaje: string }[] = [];
     const nombre = validarNombre(datos.nombre);
     if (!nombre.ok) detalles.push({ campo: 'nombre', mensaje: nombre.mensaje! });
     const doc = validarDocumento(datos.tipo_doc === 'OTRO' ? 'OTRO' : datos.tipo_doc, datos.documento);
@@ -710,7 +710,7 @@ export class PublicoService {
     }
 
     if (detalles.length > 0) {
-      throw new ApiError(422, 'VALIDACION', 'Revisa los datos marcados antes de continuar.', detalles.map((d) => ({ campo: d.campo, codigo: 'VALIDACION', mensaje: d.mensaje })));
+      throw new ApiError(422, 'VALIDACION', 'Revisa los datos marcados antes de continuar.', detalles.map((d) => ({ campo: d.campo, pasajero_ref: d.pasajero_ref, codigo: 'VALIDACION', mensaje: d.mensaje })));
     }
 
     let titular = ctx.pasajeros.find((p) => p.es_titular);
@@ -1116,6 +1116,15 @@ export class PublicoService {
       reserva.respuestas_globales = { ...(reserva.respuestas_globales ?? {}), ...body.globales };
     }
     if (body.por_pasajero) {
+      // Una clave que no es ningún pasajero actual se descartaba en silencio:
+      // las respuestas se perdían y el paso luego fallaba con 422 confuso.
+      const refsVigentes = new Set(ctx.pasajeros.map((p) => p.ref_cliente ?? p.id));
+      const desconocidas = Object.keys(body.por_pasajero).filter((ref) => !refsVigentes.has(ref));
+      if (desconocidas.length > 0) {
+        throw new ApiError(422, 'VALIDACION', 'Hay respuestas de un pasajero que ya no está en la reserva. Recarga la página e inténtalo de nuevo.', [
+          { campo: 'pasajeros', codigo: 'VALIDACION', mensaje: 'Hay respuestas de un pasajero que ya no está en la reserva. Recarga la página e inténtalo de nuevo.' },
+        ]);
+      }
       for (const p of ctx.pasajeros) {
         const ref = p.ref_cliente ?? p.id;
         const nuevas = body.por_pasajero[ref];
@@ -1141,7 +1150,7 @@ export class PublicoService {
     await this.validarHold(ctx);
     this.validarVersion(ctx, version);
 
-    const detalles: { campo: string; mensaje: string }[] = [];
+    const detalles: { campo: string; pasajero_ref?: string; mensaje: string }[] = [];
 
     if (paso === 'titular') {
       const t = ctx.pasajeros.find((p) => p.es_titular);
@@ -1167,13 +1176,15 @@ export class PublicoService {
     if (paso === 'acompanantes') {
       const politicaDoc = String(ctx.config.get('documento_menores') ?? 'opcional');
       for (const p of ctx.pasajeros) {
+        const ref = p.ref_cliente ?? p.id;
         if (!p.nombre) {
-          detalles.push({ campo: `pasajero:${p.ref_cliente ?? p.id}:nombre`, mensaje: 'Escribe el nombre del pasajero.' });
+          detalles.push({ campo: 'nombre', pasajero_ref: ref, mensaje: 'Escribe el nombre del pasajero.' });
         }
         // Política: cada pasajero viaja con su documento de identidad fotografiado.
         if (!p.documento_imagen_id) {
           detalles.push({
-            campo: `pasajero:${p.ref_cliente ?? p.id}:documento_imagen`,
+            campo: 'documento_imagen',
+            pasajero_ref: ref,
             mensaje: 'Sube la foto del documento de identidad.',
           });
         }
@@ -1181,10 +1192,10 @@ export class PublicoService {
         const edad = fn ? edadEn(fn, this.fechaSalida(ctx)) : null;
         const esMenor = (edad ?? 99) < 18;
         if (!fn) {
-          detalles.push({ campo: `pasajero:${p.ref_cliente ?? p.id}:fecha_nacimiento`, mensaje: 'Escribe la fecha de nacimiento.' });
+          detalles.push({ campo: 'fecha_nacimiento', pasajero_ref: ref, mensaje: 'Escribe la fecha de nacimiento.' });
         } else if (!esMenor || politicaDoc === 'obligatorio') {
           if (!descifrarONull(p.documento_enc)) {
-            detalles.push({ campo: `pasajero:${p.ref_cliente ?? p.id}:documento`, mensaje: 'Escribe el número de documento.' });
+            detalles.push({ campo: 'documento', pasajero_ref: ref, mensaje: 'Escribe el número de documento.' });
           }
         }
       }
@@ -1194,10 +1205,7 @@ export class PublicoService {
       const fctx = this.contextoFormulario(ctx);
       const validacion = validarFormulario(fctx);
       for (const e of validacion.errores) {
-        detalles.push({
-          campo: e.pasajero_ref ? `pasajero:${e.pasajero_ref}:${e.campo}` : e.campo,
-          mensaje: e.mensaje,
-        });
+        detalles.push({ campo: e.campo, pasajero_ref: e.pasajero_ref, mensaje: e.mensaje });
       }
     }
 
@@ -1211,7 +1219,7 @@ export class PublicoService {
     }
 
     if (detalles.length > 0) {
-      throw new ApiError(422, 'VALIDACION', 'Revisa los datos marcados antes de continuar.', detalles.map((d) => ({ campo: d.campo, codigo: 'VALIDACION', mensaje: d.mensaje })));
+      throw new ApiError(422, 'VALIDACION', 'Revisa los datos marcados antes de continuar.', detalles.map((d) => ({ campo: d.campo, pasajero_ref: d.pasajero_ref, codigo: 'VALIDACION', mensaje: d.mensaje })));
     }
 
     const siguiente: Record<string, string> = {
