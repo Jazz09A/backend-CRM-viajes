@@ -290,8 +290,14 @@ export class AdminFxController {
 
   @Post('fechas')
   @Roles('superadmin', 'administrador', 'operador')
-  guardarFecha(@Body() body: Record<string, unknown>) {
-    return this.service.guardarFecha(body);
+  guardarFecha(@Body() body: Record<string, unknown>, @CurrentUser() user: UsuarioActual) {
+    return this.service.guardarFecha(body, user.id);
+  }
+
+  @Post('fechas/:id/publicar')
+  @Roles('superadmin', 'administrador', 'operador')
+  publicarFecha(@Param('id') id: string, @CurrentUser() user: UsuarioActual) {
+    return this.service.publicarFecha(id, user.id);
   }
 
   @Post('fechas/:id/cerrar')
