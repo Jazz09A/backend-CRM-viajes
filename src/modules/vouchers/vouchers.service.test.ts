@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { VouchersService } from './vouchers.service';
+import { VouchersService, agruparSelecciones } from './vouchers.service';
 
 type CorreoEnviado = {
   to: string;
@@ -169,5 +169,63 @@ describe('VouchersService.procesarVoucher', () => {
     assert.equal(f.pdfs(), 0);
     assert.equal(f.correoEnviado.length, 0);
     assert.equal(f.voucher.estado, 'generando');
+  });
+});
+
+const campoComida = (id: string, momento: string, dia: number, opciones: { valor: string; label: string }[]) => ({
+  id,
+  tipo: 'select',
+  label: `${momento[0].toUpperCase()}${momento.slice(1)} · Día ${dia}`,
+  comida: { momento, dia },
+  opciones,
+});
+
+describe('agruparSelecciones', () => {
+  const campos = [
+    campoComida('desayuno_dia_1', 'desayuno', 1, [{ valor: 'molida', label: 'Molida' }]),
+    campoComida('almuerzo_dia_1', 'almuerzo', 1, [{ valor: 'pollo_frito', label: 'Pollo frito' }]),
+    campoComida('desayuno_dia_2', 'desayuno', 2, [{ valor: 'cazon', label: 'Cazón' }]),
+    { id: 'punto_abordaje', tipo: 'select', label: 'Punto', opciones: [{ valor: 'ccct', label: 'CCCT' }] },
+    { id: 'empanada', tipo: 'select', label: 'Sabor de empanada', opciones: [{ valor: 'queso', label: 'Queso' }] },
+    { id: 'cena_dia_2_manual', tipo: 'select', label: 'Cena · Día 2', opciones: [{ valor: 'pasta', label: 'Pasta' }] },
+    { id: 'notas', tipo: 'texto', label: 'Notas' },
+  ];
+
+  it('agrupa comidas por día usando el tag `comida` y deja el resto suelto', () => {
+    const grupos = agruparSelecciones(campos, {
+      desayuno_dia_1: 'molida',
+      almuerzo_dia_1: 'pollo_frito',
+      desayuno_dia_2: 'cazon',
+      punto_abordaje: 'ccct',
+      empanada: 'queso',
+      notas: 'texto libre',
+    });
+    assert.deepEqual(grupos, [
+      { titulo: 'Día 1', items: ['Desayuno: Molida', 'Almuerzo: Pollo frito'] },
+      { titulo: 'Día 2', items: ['Desayuno: Cazón'] },
+      { titulo: null, items: ['Sabor de empanada: Queso'] },
+    ]);
+  });
+
+  it('campo sin tag `comida` pero con label «X · Día N» agrupa por el label', () => {
+    const grupos = agruparSelecciones(campos, { cena_dia_2_manual: 'pasta' });
+    assert.deepEqual(grupos, [{ titulo: 'Día 2', items: ['Cena: Pasta'] }]);
+  });
+
+  it('omite campos vacíos, no-select y punto_abordaje', () => {
+    assert.deepEqual(agruparSelecciones(campos, {}), []);
+    assert.deepEqual(agruparSelecciones(campos, { punto_abordaje: 'ccct', notas: 'x' }), []);
+    assert.deepEqual(agruparSelecciones(campos, { desayuno_dia_1: '' }), []);
+  });
+
+  it('multiselect junta los valores en un solo ítem', () => {
+    const camposMulti = [
+      { id: 'extras', tipo: 'multiselect', label: 'Extras', opciones: [
+        { valor: 'a', label: 'A' }, { valor: 'b', label: 'B' },
+      ] },
+    ];
+    assert.deepEqual(agruparSelecciones(camposMulti, { extras: ['a', 'b'] }), [
+      { titulo: null, items: ['Extras: A, B'] },
+    ]);
   });
 });

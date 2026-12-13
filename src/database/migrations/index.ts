@@ -9,6 +9,7 @@ import { PagoRecibo1794026342827 } from './1794026342827-PagoRecibo';
 import { OtpCorreoVerificado1794026342828 } from './1794026342828-OtpCorreoVerificado';
 import { AppLog1796753478711 } from './1796753478711-AppLog';
 import { UsuarioDebeCambiarPassword1796790000000 } from './1796790000000-UsuarioDebeCambiarPassword';
+import { TourCenas1797012687319 } from './1797012687319-TourCenas';
 
 /**
  * Migraciones versionadas (spec: producción usa migraciones, no synchronize).
@@ -29,4 +30,5 @@ export const MIGRATIONS = [
   OtpCorreoVerificado1794026342828,
   AppLog1796753478711,
   UsuarioDebeCambiarPassword1796790000000,
+  TourCenas1797012687319,
 ];

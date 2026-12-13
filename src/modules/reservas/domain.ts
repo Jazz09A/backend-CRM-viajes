@@ -13,6 +13,8 @@ export type Respuesta = string | number | boolean | string[] | null;
 export type Categoria = string;
 export type TipoDocumento = 'V' | 'E' | 'P' | 'OTRO';
 
+export type MomentoComida = 'desayuno' | 'almuerzo' | 'cena';
+
 export interface CampoDef {
   id: string;
   label: string;
@@ -35,6 +37,12 @@ export interface CampoDef {
   /** Marca de origen para opciones dinámicas: `puntos_salida` usa el catálogo global. */
   fuente?: string;
   /**
+   * Comida por día de viajes con pernocta: `momento` + `dia` ordenan las
+   * columnas de los manifiestos y la cocina. Los ids estables son
+   * `desayuno_dia_N`, `almuerzo_dia_N`, `cena_dia_N`.
+   */
+  comida?: { momento: MomentoComida; dia: number };
+  /**
    * Puntos del catálogo que NO se pueden elegir (p. ej. los de Caracas),
    * agrupados por ciudad y mostrados sólo como referencia en el formulario.
    */
@@ -49,13 +57,18 @@ export interface CampoDef {
  * formulario público sin borrarlos de la definición.
  *
  * Además reconoce los ids de los formularios anteriores a la marca `grupo`
- * (`almuerzo`, `menu_infantil`), para no depender de republicar formularios
- * ya publicados.
+ * (`almuerzo`, `menu_infantil`, `desayuno`, `sabor_desayuno`), para no
+ * depender de republicar formularios ya publicados.
  */
-const CAMPOS_COMIDA_LEGADO: ReadonlySet<string> = new Set(['almuerzo', 'menu_infantil']);
+const CAMPOS_COMIDA_LEGADO: ReadonlySet<string> = new Set([
+  'almuerzo',
+  'menu_infantil',
+  'desayuno',
+  'sabor_desayuno',
+]);
 
 export function esCampoComida(campo: CampoDef): boolean {
-  return campo.grupo === 'comida' || CAMPOS_COMIDA_LEGADO.has(campo.id);
+  return campo.grupo === 'comida' || campo.comida != null || CAMPOS_COMIDA_LEGADO.has(campo.id);
 }
 
 /**

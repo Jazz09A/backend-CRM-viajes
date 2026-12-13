@@ -227,7 +227,19 @@ async function procesar(ds: DataSource, catalogo: DocumentoCatalogo, opciones: O
 
   const ejecutar = async <T>(fn: (em: EntityManager) => Promise<T>): Promise<T> => {
     if (!escribir) {
-      return fn(ds.manager);
+      // La simulación corre en una transacción que siempre se revierte: el
+      // reporte refleja lo que se escribiría sin tocar la base.
+      try {
+        return await ds.transaction(async (em) => {
+          const resultado = await fn(em);
+          throw { __rollbackSimulacion: resultado };
+        });
+      } catch (error) {
+        if (error && typeof error === 'object' && '__rollbackSimulacion' in error) {
+          return (error as { __rollbackSimulacion: T }).__rollbackSimulacion;
+        }
+        throw error;
+      }
     }
     return ds.transaction(async (em) => fn(em));
   };

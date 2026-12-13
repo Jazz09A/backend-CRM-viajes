@@ -54,6 +54,13 @@ const CONDICIONES: { titulo: string; texto: string }[] = [
   },
 ];
 
+/** Grupo de selecciones del pasajero: comidas por día o ítems sueltos. */
+export interface SeleccionGrupo {
+  /** 'Día 1'… para campos de comida por día; null para el resto. */
+  titulo: string | null;
+  items: string[];
+}
+
 export interface VoucherTemplateData {
   /** Nombre de la agencia impreso en el voucher (config `agencia_nombre`). */
   agenciaNombre: string;
@@ -72,7 +79,7 @@ export interface VoucherTemplateData {
     documento: string;
     /** Punto de salida propio del pasajero (salidas personalizadas). */
     puntoAbordaje?: string;
-    selecciones: string[];
+    selecciones: SeleccionGrupo[];
     alergias?: string;
   }[];
   /** Total del viaje (precio completo de la reserva). */
@@ -109,7 +116,18 @@ export function generarHtmlVoucher(datos: VoucherTemplateData): string {
       <div class="pasajero-detalles">
         <span>Doc: ${p.documento}</span>
         ${p.puntoAbordaje && (datos.multiplesPuntos || p.puntoAbordaje !== datos.puntoAbordaje) ? `<span>Salida: ${p.puntoAbordaje}</span>` : ''}
-        ${p.selecciones.length > 0 ? `<span>Selecciones: ${p.selecciones.join(', ')}</span>` : ''}
+        ${p.selecciones.length > 0 ? `
+          <div class="selecciones">
+            <span class="sel-label">Selecciones</span>
+            <div class="sel-grupos">
+              ${p.selecciones.map((g) => `
+                <div class="sel-grupo">
+                  ${g.titulo ? `<span class="sel-dia">${g.titulo}</span>` : ''}
+                  <ul>${g.items.map((item) => `<li>${item}</li>`).join('')}</ul>
+                </div>
+              `).join('')}
+            </div>
+          </div>` : ''}
         ${p.alergias ? `<span class="alergia">Alergias: ${p.alergias}</span>` : ''}
       </div>
     </div>
@@ -280,6 +298,41 @@ export function generarHtmlVoucher(datos: VoucherTemplateData): string {
       gap: 3px;
       font-size: 11px;
       color: #4b5563;
+    }
+    .selecciones {
+      margin-top: 4px;
+    }
+    .sel-label {
+      display: block;
+      font-size: 10px;
+      color: #6b7280;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 4px;
+    }
+    .sel-grupos {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+    .sel-dia {
+      display: block;
+      font-size: 10px;
+      font-weight: bold;
+      color: #1e3a8a;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 2px;
+    }
+    .sel-grupo ul {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .sel-grupo li::before {
+      content: '· ';
+      font-weight: bold;
     }
     .alergia {
       color: #dc2626;

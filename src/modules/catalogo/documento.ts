@@ -13,6 +13,7 @@
 import { createHash } from 'crypto';
 import { EntityManager } from 'typeorm';
 import { v7 as uuidv7 } from 'uuid';
+import { ApiError } from '../../common/errors';
 import {
   Configuracion,
   FechaTour,
@@ -28,6 +29,7 @@ import {
   Usuario,
 } from '../../database/entities';
 import type { CategoriaPasajero, TipoTour } from '../../database/entities';
+import type { MomentoComida } from '../reservas/domain';
 
 // ---------------------------------------------------------------------------
 // Tipos del documento
@@ -74,6 +76,7 @@ export interface DocumentoTour {
   incluye: string[];
   no_incluye: string[];
   itinerario: DocumentoItinerario[];
+  cenas?: DocumentoItinerario[];
   notas: string[];
 }
 
@@ -154,26 +157,166 @@ function tieneDesayunoEmpanadas(incluye: string[]): boolean {
   return incluye.some((i) => /desayuno|empanada/i.test(i));
 }
 
+const OPCIONES_DESAYUNO = [
+  { valor: 'cazon', label: 'Cazón' },
+  { valor: 'molida', label: 'Molida' },
+  { valor: 'pollo', label: 'Pollo' },
+  { valor: 'queso', label: 'Queso' },
+];
+
+const OPCIONES_ALMUERZO = [
+  { valor: 'pescado', label: 'Pescado frito' },
+  { valor: 'pollo', label: 'Pollo frito' },
+  { valor: 'vegetariano', label: 'Vegetariano' },
+];
+
+// Opciones de ejemplo: el admin las ajusta en el editor antes de publicar.
+const OPCIONES_CENA = [
+  { valor: 'perros_calientes', label: 'Perros calientes' },
+  { valor: 'hamburguesas', label: 'Hamburguesas' },
+  { valor: 'vegetariano', label: 'Vegetariano' },
+];
+
 /**
- * Campo del formulario base para el sabor de las empanadas del desayuno.
- * Id estable (`sabor_desayuno`) para que la sincronización lo reconozca;
- * los agregados a mano desde la biblioteca llevan sufijo aleatorio.
+ * Campo de selección de comida de un día concreto del viaje
+ * (`desayuno_dia_2`, `cena_dia_1`…). El tag `comida` ordena las columnas
+ * del manifiesto y la cocina por día y momento.
  */
-export function campoSaborDesayuno(): Record<string, unknown> {
+export function campoComidaDia(momento: MomentoComida, dia: number): Record<string, unknown> {
+  const comun = {
+    tipo: 'select',
+    alcance: 'por_pasajero',
+    obligatorio: true,
+    aplica_a: ['Adulto', 'Tercera Edad', 'Niño'],
+    grupo: 'comida',
+    comida: { momento, dia },
+  };
+  if (momento === 'desayuno') {
+    return {
+      ...comun,
+      id: `desayuno_dia_${dia}`,
+      label: `Desayuno · Día ${dia}`,
+      ayuda: 'Elige tu desayuno de este día.',
+      opciones: OPCIONES_DESAYUNO,
+    };
+  }
+  if (momento === 'almuerzo') {
+    return {
+      ...comun,
+      id: `almuerzo_dia_${dia}`,
+      label: `Almuerzo · Día ${dia}`,
+      ayuda: 'El menú se sirve al mediodía, en el destino.',
+      opciones: OPCIONES_ALMUERZO,
+    };
+  }
   return {
-    id: 'sabor_desayuno',
-    label: '¿Qué sabor de empanada deseas?',
+    ...comun,
+    id: `cena_dia_${dia}`,
+    label: `Cena · Día ${dia}`,
+    ayuda: 'Elige tu cena de este día.',
+    opciones: OPCIONES_CENA,
+  };
+}
+
+const enteroPositivo = (v: unknown): number | null => {
+  const n = Number(v);
+  return Number.isInteger(n) && n >= 1 ? n : null;
+};
+
+const enteroNoNegativo = (v: unknown): number | null => {
+  const n = Number(v);
+  return Number.isInteger(n) && n >= 0 ? n : null;
+};
+
+/** Mayor «Día N» declarado en las inclusiones («Día 2 (retorno)…»). */
+function maxDiaIncluye(incluye: string[]): number | null {
+  let max = 0;
+  for (const item of incluye) {
+    const m = /^\s*D[ií]a\s+(\d+)/i.exec(item);
+    if (m) max = Math.max(max, Number(m[1]));
+  }
+  return max > 0 ? max : null;
+}
+
+/**
+ * Duración embebida en la clave/nombre del tour: «3d2n», «2n3d», «3 días».
+ * Último recurso cuando `duracion` no está declarada (el catálogo no la trae).
+ */
+function inferirDuracionReferencia(ref: string | null | undefined): { dias?: number; noches?: number } | null {
+  const texto = String(ref ?? '');
+  if (!texto) return null;
+  const dn = /(\d+)\s*d(?:ia)?s?\s*-?\s*(\d+)\s*n(?:oche)?s?/i.exec(texto);
+  if (dn) return { dias: Number(dn[1]), noches: Number(dn[2]) };
+  const nd = /(\d+)\s*n(?:oche)?s?\s*-?\s*(\d+)\s*d(?:ia)?s?/i.exec(texto);
+  if (nd) return { noches: Number(nd[1]), dias: Number(nd[2]) };
+  const soloDias = /(\d+)\s*d(?:ias?)?\b/i.exec(texto);
+  if (soloDias) return { dias: Number(soloDias[1]) };
+  return null;
+}
+
+/**
+ * Días y noches efectivos de un tour con pernocta. `null` cuando no se
+ * puede saber (el formulario no genera comidas por día y el admin las
+ * agrega a mano desde el editor).
+ */
+export function resolverDiasTour(opts: {
+  tipo?: string | null;
+  duracion?: { dias?: number | null; noches?: number | null } | null;
+  incluye?: string[];
+  referencia?: string | null;
+}): { dias: number; noches: number } | null {
+  const tipo = opts.tipo ?? 'full_day';
+  if (tipo === 'full_day') return null;
+
+  const inferido = inferirDuracionReferencia(opts.referencia);
+  const dias =
+    enteroPositivo(opts.duracion?.dias) ??
+    (enteroNoNegativo(opts.duracion?.noches) !== null
+      ? (enteroNoNegativo(opts.duracion?.noches) as number) + 1
+      : null) ??
+    maxDiaIncluye(opts.incluye ?? []) ??
+    inferido?.dias ??
+    (tipo === 'fin_de_semana' ? 2 : null);
+  if (dias === null) return null;
+
+  const noches = Math.min(
+    enteroNoNegativo(opts.duracion?.noches) ?? inferido?.noches ?? Math.max(0, dias - 1),
+    dias,
+  );
+  return { dias, noches };
+}
+
+/**
+ * Campos de comida por día para el formulario base: desayuno y almuerzo
+ * cada día, cena sólo en los días con pernocta (en orden de viaje).
+ */
+export function camposComidaPorDia(dias: number, noches: number): Record<string, unknown>[] {
+  const campos: Record<string, unknown>[] = [];
+  for (let dia = 1; dia <= dias; dia++) {
+    campos.push(campoComidaDia('desayuno', dia));
+    campos.push(campoComidaDia('almuerzo', dia));
+    if (dia <= noches) campos.push(campoComidaDia('cena', dia));
+  }
+  return campos;
+}
+
+/**
+ * Campo de selección del desayuno del full day (empanadas: hay que pedir el
+ * relleno). Id estable (`desayuno`) para que la sincronización lo reconozca;
+ * los agregados a mano desde la biblioteca llevan sufijo aleatorio. El id
+ * legado `sabor_desayuno` se migra en `fusionarCamposFormulario`.
+ */
+export function campoDesayuno(): Record<string, unknown> {
+  return {
+    id: 'desayuno',
+    label: 'Desayuno',
     ayuda: 'El desayuno incluye empanadas: elige un sabor para cada pasajero.',
     tipo: 'select',
     alcance: 'por_pasajero',
     obligatorio: true,
     aplica_a: ['Adulto', 'Tercera Edad', 'Niño'],
-    opciones: [
-      { valor: 'cazon', label: 'Cazón' },
-      { valor: 'molida', label: 'Molida' },
-      { valor: 'pollo', label: 'Pollo' },
-      { valor: 'queso', label: 'Queso' },
-    ],
+    grupo: 'comida',
+    opciones: OPCIONES_DESAYUNO,
   };
 }
 
@@ -192,26 +335,57 @@ export function fusionarCamposFormulario(
   definicionBase: Record<string, unknown>[],
 ): Record<string, unknown>[] {
   const basePorId = new Map(definicionBase.map((c) => [String(c?.id ?? ''), c]));
-  const fusionados = camposActuales.map((c) => {
+  let fusionados = camposActuales.map((c) => {
     const id = String(c?.id ?? '');
     // Los campos del sistema se reemplazan por la versión del catálogo
     // (p. ej. las opciones de punto de salida cambian con el catálogo).
+    // El legado `sabor_desayuno` migra al `desayuno` del full day.
+    if (id === 'sabor_desayuno') return basePorId.get('desayuno') ?? c;
     return basePorId.get(id) ?? c;
   });
 
-  const desayunoBase = definicionBase.find((c) => c?.id === 'sabor_desayuno');
+  const desayunoBase = definicionBase.find((c) => c?.id === 'desayuno');
   if (desayunoBase && !tieneCampoDesayuno(camposActuales)) {
     fusionados.push(desayunoBase);
   }
+  // Las comidas por día (`*_dia_N`) reemplazan la selección única de
+  // desayuno y almuerzo, que son de full_day: si el tour ya tiene pernocta
+  // se quitan aunque vinieran del formulario publicado.
+  const hayComidasPorDia = definicionBase.some((c) =>
+    /^(desayuno|almuerzo|cena)_dia_\d+$/.test(String(c?.id ?? '')),
+  );
+  if (hayComidasPorDia) {
+    fusionados = fusionados.filter(
+      (c) => !['almuerzo', 'desayuno', 'sabor_desayuno'].includes(String(c?.id ?? '')),
+    );
+  }
+
   // El desayuno va primero que el almuerzo: se reubica aunque ya existiera
   // en otra posición (formularios publicados antes del cambio de orden).
-  const idxDesayuno = fusionados.findIndex((c) => c?.id === 'sabor_desayuno');
+  const idxDesayuno = fusionados.findIndex((c) => c?.id === 'desayuno');
   const idxAlmuerzo = fusionados.findIndex((c) => c?.id === 'almuerzo');
   if (idxDesayuno >= 0 && idxAlmuerzo >= 0 && idxDesayuno > idxAlmuerzo) {
     const [desayuno] = fusionados.splice(idxDesayuno, 1);
     fusionados.splice(idxAlmuerzo, 0, desayuno);
   }
-  return fusionados;
+  // Las comidas por día (`*_dia_N`) son campos de sistema: si el tour ganó
+  // días o pernoctas, se agregan al final conservando los campos a mano.
+  const presentes = new Set(fusionados.map((c) => String(c?.id ?? '')));
+  for (const base of definicionBase) {
+    const id = String(base?.id ?? '');
+    if (!id || presentes.has(id)) continue;
+    if (/^(desayuno|almuerzo|cena)_dia_\d+$/.test(id)) fusionados.push(base);
+  }
+  // La migración `sabor_desayuno` → `desayuno` puede dejar el id repetido si
+  // el formulario publicado ya tenía ambos: gana la primera aparición.
+  const vistos = new Set<string>();
+  return fusionados.filter((c) => {
+    const id = String(c?.id ?? '');
+    if (!id) return true;
+    if (vistos.has(id)) return false;
+    vistos.add(id);
+    return true;
+  });
 }
 
 export function formularioBase(opts: {
@@ -222,8 +396,19 @@ export function formularioBase(opts: {
     ciudad?: string | null;
     seleccionable?: boolean;
   }[];
+  /** Tours con pernocta: habilita la comida por día. */
+  tipo?: string | null;
+  duracion?: { dias?: number | null; noches?: number | null } | null;
+  /** Clave/nombre del tour: último recurso para inferir la duración. */
+  referencia?: string | null;
 }): { campos: Record<string, unknown>[] } {
   const campos: Record<string, unknown>[] = [];
+  const porDia = resolverDiasTour({
+    tipo: opts.tipo,
+    duracion: opts.duracion,
+    incluye: opts.incluye,
+    referencia: opts.referencia,
+  });
 
   campos.push({
     id: 'punto_abordaje',
@@ -240,27 +425,33 @@ export function formularioBase(opts: {
       .map((p) => ({ valor: p.clave, label: p.nombre })),
   });
 
-  // El desayuno va primero: es lo primero que se consume en el viaje.
-  if (tieneDesayunoEmpanadas(opts.incluye)) {
-    campos.push(campoSaborDesayuno());
+  // Con pernocta el desayuno por día ya pide el sabor: `desayuno` (full
+  // day) queda sólo para tours sin días resueltos.
+  if (tieneDesayunoEmpanadas(opts.incluye) && !porDia) {
+    campos.push(campoDesayuno());
   }
 
-  const tieneComidas = opts.incluye.some((i) => /almuerzo|desayuno|merienda|cena/i.test(i));
-  if (tieneComidas) {
-    campos.push({
-      id: 'almuerzo',
-      label: 'Selección de almuerzo',
-      ayuda: 'El menú se sirve al mediodía, en el destino.',
-      tipo: 'select',
-      alcance: 'por_pasajero',
-      obligatorio: true,
-      aplica_a: ['Adulto', 'Tercera Edad', 'Niño'],
-      opciones: [
-        { valor: 'pescado', label: 'Pescado frito' },
-        { valor: 'pollo', label: 'Pollo frito' },
-        { valor: 'vegetariano', label: 'Vegetariano' },
-      ],
-    });
+  if (porDia) {
+    // «Snacks y meriendas» no es una comida seleccionable: se exige un
+    // desayuno, almuerzo o cena declarado en las inclusiones.
+    const tieneComidasDia = opts.incluye.some((i) => /desayuno|almuerzo|cena/i.test(i));
+    if (tieneComidasDia) {
+      campos.push(...camposComidaPorDia(porDia.dias, porDia.noches));
+    }
+  } else {
+    const tieneComidas = opts.incluye.some((i) => /almuerzo|desayuno|merienda|cena/i.test(i));
+    if (tieneComidas) {
+      campos.push({
+        id: 'almuerzo',
+        label: 'Selección de almuerzo',
+        ayuda: 'El menú se sirve al mediodía, en el destino.',
+        tipo: 'select',
+        alcance: 'por_pasajero',
+        obligatorio: true,
+        aplica_a: ['Adulto', 'Tercera Edad', 'Niño'],
+        opciones: OPCIONES_ALMUERZO,
+      });
+    }
   }
 
   campos.push({
@@ -358,6 +549,10 @@ export async function aplicarDocumentoTour(
   }
   const creado = !fila;
 
+  if ((doc.cenas?.length ?? 0) > 0 && (doc.tipo ?? 'full_day') === 'full_day') {
+    throw ApiError.validacion('Las cenas sólo aplican a fines de semana y multi día');
+  }
+
   const datos: Partial<Tour> = {
     clave,
     nombre: doc.nombre,
@@ -371,6 +566,7 @@ export async function aplicarDocumentoTour(
       doc.reserva_usd === null || doc.reserva_usd === undefined ? null : String(doc.reserva_usd),
     descripcion: doc.descripcion ?? null,
     itinerario: normalizarItinerario(doc.itinerario),
+    cenas: normalizarItinerario(doc.cenas),
     incluye: doc.incluye ?? [],
     no_incluye: doc.no_incluye ?? [],
     notas: doc.notas ?? [],
@@ -475,6 +671,9 @@ export async function aplicarDocumentoTour(
   if (opciones.crearFormulario !== false) {
     const definicion = formularioBase({
       incluye: doc.incluye ?? [],
+      tipo: doc.tipo ?? 'full_day',
+      duracion: doc.duracion ?? null,
+      referencia: `${doc.clave ?? ''} ${doc.nombre}`,
       puntos: puntos.map((p) => {
         const ref = catalogoPuntos.get(p.clave);
         return {
@@ -874,6 +1073,7 @@ export async function documentoDesdeTour(
     incluye: tour.incluye ?? [],
     no_incluye: tour.no_incluye ?? [],
     itinerario: (tour.itinerario ?? []) as DocumentoItinerario[],
+    cenas: (tour.cenas ?? []) as DocumentoItinerario[],
     notas: tour.notas ?? [],
   };
 }

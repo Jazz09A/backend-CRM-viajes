@@ -60,6 +60,8 @@ describe('domain — detección de campos especiales', () => {
     assert.equal(esCampoComida(campo({ id: 'x', tipo: 'select', grupo: 'comida' })), true);
     assert.equal(esCampoComida(campo({ id: 'almuerzo', tipo: 'select' })), true);
     assert.equal(esCampoComida(campo({ id: 'menu_infantil', tipo: 'select' })), true);
+    assert.equal(esCampoComida(campo({ id: 'desayuno', tipo: 'select' })), true);
+    assert.equal(esCampoComida(campo({ id: 'sabor_desayuno', tipo: 'select' })), true);
     assert.equal(esCampoComida(campo({ id: 'menu', tipo: 'select' })), false);
   });
 

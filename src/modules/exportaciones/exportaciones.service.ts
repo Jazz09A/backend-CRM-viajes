@@ -19,7 +19,7 @@ import { descifrarONull } from '../../common/datos-sensibles';
 import { ArchivosService } from '../archivos/archivos.service';
 import { UsuarioActual } from '../../common/decorators/current-user.decorator';
 import { Rol } from '../../common/decorators/roles.decorator';
-import { esCampoComida, horaLegible, type CampoDef } from '../reservas/domain';
+import { esCampoComida, horaLegible, type CampoDef, type MomentoComida } from '../reservas/domain';
 
 const PERMISOS_POR_TIPO: Record<TipoExportacion, Rol[]> = {
   reservas: ['superadmin', 'administrador', 'operador', 'validador'],
@@ -40,13 +40,44 @@ const RELLENO_TOTAL = 'FFE8EEF5';
 const TINTA_BLANCA = 'FFFFFFFF';
 const BORDE_SUAVE = 'FFD0D7DE';
 
-type RolComida = 'desayuno' | 'almuerzo' | 'menu_infantil' | 'extra';
+type RolComida = 'desayuno' | 'almuerzo' | 'cena' | 'menu_infantil' | 'extra';
+
+interface ComidaDia {
+  momento: MomentoComida;
+  dia: number;
+}
 
 interface CampoComidaExport {
   id: string;
   label: string;
   rol: RolComida;
+  /** Presente cuando el campo pide la comida de un día concreto del viaje. */
+  comida?: ComidaDia;
   etiquetas: Map<string, string>;
+}
+
+const ORDEN_MOMENTO: Record<MomentoComida, number> = { desayuno: 0, almuerzo: 1, cena: 2 };
+const MOMENTO_LEGIBLE: Record<MomentoComida, string> = {
+  desayuno: 'Desayuno',
+  almuerzo: 'Almuerzo',
+  cena: 'Cena',
+};
+const MOMENTO_PLURAL: Record<MomentoComida, string> = {
+  desayuno: 'Desayunos',
+  almuerzo: 'Almuerzos',
+  cena: 'Cenas',
+};
+
+/** 1 → A, 27 → AA (para merges del manifiesto con más de 26 columnas). */
+function letraColumna(indice: number): string {
+  let resto = indice;
+  let texto = '';
+  while (resto > 0) {
+    resto -= 1;
+    texto = String.fromCharCode(65 + (resto % 26)) + texto;
+    resto = Math.floor(resto / 26);
+  }
+  return texto;
 }
 
 interface ColumnaCocina {
@@ -553,7 +584,7 @@ export class ExportacionesService {
 
     const rows = await this.ds.query(
       `SELECT p.orden, p.nombre, p.categoria, p.tipo_doc, p.documento_enc, p.fecha_nacimiento_enc,
-              p.es_titular, p.telefono, p.respuestas, r.codigo, r.respuestas_globales
+              p.es_titular, p.telefono, p.respuestas, r.codigo, r.form_version_id, r.respuestas_globales
        FROM pasajero p
        JOIN reserva r ON r.id = p.reserva_id
        WHERE r.fecha_tour_id = ${ph(d, 0)} AND r.estado != 'cancelada'
@@ -562,9 +593,58 @@ export class ExportacionesService {
     );
     const puntos = await this.mapaPuntos();
 
+    // Comidas pedidas en el formulario de cada reserva: una columna por
+    // día y momento («Día 1 · Almuerzo»…), en orden de viaje.
+    const versiones = await this.ds.query(
+      `SELECT v.id, v.definicion
+       FROM tour_form_version v
+       JOIN fecha_tour f ON f.tour_id = v.tour_id
+       WHERE f.id = ${ph(d, 0)}`,
+      [fechaTourId],
+    );
+    const comidaPorVersion = new Map<string, CampoComidaExport[]>();
+    for (const version of versiones) {
+      const definicion =
+        typeof version.definicion === 'string' ? JSON.parse(version.definicion) : version.definicion;
+      comidaPorVersion.set(String(version.id), this.camposComida(definicion?.campos));
+    }
+    const versionesUsadas = new Set(rows.map((r) => String(r.form_version_id ?? '')));
+    const camposUsados: CampoComidaExport[] = [];
+    for (const versionId of versionesUsadas) {
+      camposUsados.push(...(comidaPorVersion.get(String(versionId)) ?? []));
+    }
+    const { tagueadas, sueltas } = this.clavesComida(camposUsados);
+    const presentes = new Set(sueltas);
+    const extras = sueltas.filter((c) => c.startsWith('extra:'));
+    const ordenComida = [...tagueadas];
+    for (const clave of ['desayuno', 'almuerzo', 'menu_infantil', ...extras]) {
+      if (presentes.has(clave)) ordenComida.push(clave);
+    }
+    const encabezadosComida = ordenComida.map((clave) =>
+      this.encabezadoComida(clave, camposUsados),
+    );
+
+    const comidasDe = (row: Record<string, unknown>): string[] => {
+      const respuestas = this.comoObjeto(row.respuestas);
+      const campos = comidaPorVersion.get(String(row.form_version_id ?? '')) ?? [];
+      const porClave = new Map<string, string[]>();
+      for (const campo of campos) {
+        const clave = this.claveComida(campo);
+        const etiquetas = this.valoresComida(respuestas[campo.id]).map(
+          (valor) => campo.etiquetas.get(valor) ?? valor,
+        );
+        if (etiquetas.length === 0) continue;
+        porClave.set(clave, [...(porClave.get(clave) ?? []), ...etiquetas]);
+      }
+      return ordenComida.map((clave) => {
+        const valores = porClave.get(clave);
+        return valores?.length ? valores.join(', ') : SIN_SELECCION;
+      });
+    };
+
     const ws = wb.addWorksheet('Manifest');
-    const TOTAL_COLUMNAS = 9;
-    [8, 30, 15, 18, 18, 10, 15, 16, 34].forEach((ancho, indice) => {
+    const TOTAL_COLUMNAS = 9 + ordenComida.length;
+    [8, 30, 15, 18, 18, 10, 15, 16, 34, ...ordenComida.map(() => 22)].forEach((ancho, indice) => {
       ws.getColumn(indice + 1).width = ancho;
     });
 
@@ -588,7 +668,7 @@ export class ExportacionesService {
     const fecha = String(salida.fecha_salida ?? '');
     const fechaLegible = this.fechaLegible(fecha);
     const titulo = `Manifiesto · ${salida.tour} · ${fechaLegible} · ${horaLegible(String(salida.hora_salida ?? ''))}`;
-    const ultimaColumna = String.fromCharCode(64 + TOTAL_COLUMNAS);
+    const ultimaColumna = letraColumna(TOTAL_COLUMNAS);
 
     const filaTitulo = ws.addRow([titulo]);
     ws.mergeCells(`A${filaTitulo.number}:${ultimaColumna}${filaTitulo.number}`);
@@ -605,6 +685,7 @@ export class ExportacionesService {
       'Reserva',
       'Teléfono',
       'Punto de salida',
+      ...encabezadosComida,
     ]);
     for (let c = 1; c <= TOTAL_COLUMNAS; c++) filaEncabezado.getCell(c).style = estiloEncabezado;
 
@@ -619,6 +700,7 @@ export class ExportacionesService {
         String(row.codigo ?? ''),
         String(row.telefono ?? ''),
         this.puntoDeRespuestas(row, puntos),
+        ...comidasDe(row),
       ]);
       if (indice % 2 === 1) {
         for (let c = 1; c <= TOTAL_COLUMNAS; c++) {
@@ -715,11 +797,81 @@ export class ExportacionesService {
     this.hojaDetalleCocina(wb, datos);
   }
 
+  /** Tag `comida` válido de un campo (`{momento, dia}`) o `null`. */
+  private comidaValida(bruto: unknown): ComidaDia | null {
+    if (!bruto || typeof bruto !== 'object') return null;
+    const c = bruto as { momento?: unknown; dia?: unknown };
+    if (c.momento !== 'desayuno' && c.momento !== 'almuerzo' && c.momento !== 'cena') return null;
+    const dia = Number(c.dia);
+    if (!Number.isInteger(dia) || dia < 1) return null;
+    return { momento: c.momento, dia };
+  }
+
+  /** Clave de agrupación: `dia:N:momento` para campos por día, si no el rol. */
+  private claveComida(campo: CampoComidaExport): string {
+    if (campo.comida) return `dia:${campo.comida.dia}:${campo.comida.momento}`;
+    return campo.rol === 'extra' ? `extra:${campo.id}` : campo.rol;
+  }
+
+  /**
+   * Claves de comida ordenadas para columnas/bloques: primero las de día
+   * (`dia:N:momento`, por día y desayuno→almuerzo→cena) y después las
+   * sueltas en el orden legado del export.
+   */
+  private clavesComida(campos: CampoComidaExport[]): {
+    tagueadas: string[];
+    sueltas: string[];
+  } {
+    const porClave = new Map<string, ComidaDia>();
+    const sueltas = new Set<string>();
+    for (const campo of campos) {
+      const clave = this.claveComida(campo);
+      if (campo.comida) porClave.set(clave, campo.comida);
+      else sueltas.add(clave);
+    }
+    const tagueadas = [...porClave.entries()]
+      .sort(
+        (a, b) =>
+          a[1].dia - b[1].dia ||
+          ORDEN_MOMENTO[a[1].momento] - ORDEN_MOMENTO[b[1].momento] ||
+          a[0].localeCompare(b[0]),
+      )
+      .map(([clave]) => clave);
+    return { tagueadas, sueltas: [...sueltas] };
+  }
+
+  /** Encabezado legible de una clave de comida. */
+  private encabezadoComida(clave: string, campos: CampoComidaExport[]): string {
+    const tag = /^dia:(\d+):(desayuno|almuerzo|cena)$/.exec(clave);
+    if (tag) return `Día ${tag[1]} · ${MOMENTO_LEGIBLE[tag[2] as MomentoComida]}`;
+    if (clave === 'desayuno') return 'Desayuno';
+    if (clave === 'almuerzo') return 'Almuerzo';
+    if (clave === 'menu_infantil') {
+      return campos.find((c) => this.claveComida(c) === clave)?.label ?? clave;
+    }
+    if (clave.startsWith('extra:')) {
+      const id = clave.slice('extra:'.length);
+      return campos.find((c) => c.id === id)?.label ?? id;
+    }
+    return clave;
+  }
+
+  /** Título del bloque del Resumen para una clave de comida. */
+  private tituloBloqueComida(clave: string, campos: CampoComidaExport[]): string {
+    const tag = /^dia:(\d+):(desayuno|almuerzo|cena)$/.exec(clave);
+    if (tag) return `Día ${tag[1]} · ${MOMENTO_PLURAL[tag[2] as MomentoComida]}`;
+    if (clave === 'desayuno') return 'Desayunos';
+    if (clave === 'almuerzo') return 'Almuerzos';
+    const campo = campos.find((c) => this.claveComida(c) === clave);
+    return campo?.label ?? clave;
+  }
+
   /**
    * Campos de comida de una definición de formulario: los marcados con
-   * `grupo: 'comida'` (o los ids legados `almuerzo`/`menu_infantil`) más
-   * los que el id delata como desayuno (`sabor|desayuno|empanada`), para
-   * no perder formularios ya publicados.
+   * `grupo: 'comida'` (o los ids legados `almuerzo`/`menu_infantil`), los
+   * que llevan tag `comida` (desayuno/almuerzo/cena de un día) y los que
+   * el id delata como desayuno (`sabor|desayuno|empanada`), para no perder
+   * formularios ya publicados.
    */
   private camposComida(definicionCampos: unknown): CampoComidaExport[] {
     const campos = Array.isArray(definicionCampos) ? definicionCampos : [];
@@ -727,22 +879,31 @@ export class ExportacionesService {
     for (const bruto of campos) {
       const campo = bruto as CampoDef;
       if (!campo || typeof campo.id !== 'string' || !campo.id) continue;
-      const esDesayuno = /sabor|desayuno|empanada/i.test(campo.id);
-      if (!esDesayuno && !esCampoComida(campo)) continue;
+      const comida = this.comidaValida(campo.comida);
+      const esDesayuno = !comida && /sabor|desayuno|empanada/i.test(campo.id);
+      if (!comida && !esDesayuno && !esCampoComida(campo)) continue;
       const etiquetas = new Map<string, string>();
       for (const opcion of Array.isArray(campo.opciones) ? campo.opciones : []) {
         if (typeof opcion?.valor === 'string') {
           etiquetas.set(opcion.valor, String(opcion.label ?? opcion.valor));
         }
       }
-      const rol: RolComida = esDesayuno
-        ? 'desayuno'
-        : campo.id === 'almuerzo'
-          ? 'almuerzo'
-          : campo.id === 'menu_infantil'
-            ? 'menu_infantil'
-            : 'extra';
-      resultado.push({ id: campo.id, label: String(campo.label ?? campo.id), rol, etiquetas });
+      const rol: RolComida = comida
+        ? comida.momento
+        : esDesayuno
+          ? 'desayuno'
+          : campo.id === 'almuerzo'
+            ? 'almuerzo'
+            : campo.id === 'menu_infantil'
+              ? 'menu_infantil'
+              : 'extra';
+      resultado.push({
+        id: campo.id,
+        label: String(campo.label ?? campo.id),
+        rol,
+        comida: comida ?? undefined,
+        etiquetas,
+      });
     }
     return resultado;
   }
@@ -766,35 +927,42 @@ export class ExportacionesService {
     puntos: Map<string, string>,
     titulares: Map<string, string>,
   ): DatosCocina {
-    const claveDe = (campo: CampoComidaExport) =>
-      campo.rol === 'extra' ? `extra:${campo.id}` : campo.rol;
+    const claveDe = (campo: CampoComidaExport) => this.claveComida(campo);
 
-    // Campos menu_infantil / extra presentes en las versiones que usan las
-    // reservas de la salida (el detalle muestra columna sólo si existen).
+    // Campos de las versiones que usan las reservas de la salida (el
+    // detalle muestra columna sólo si existen).
     const versionesUsadas = new Set(rows.map((r) => String(r.form_version_id ?? '')));
-    let menuLabel: string | null = null;
-    const extras = new Map<string, CampoComidaExport>();
+    const camposUsados: CampoComidaExport[] = [];
     for (const versionId of versionesUsadas) {
-      for (const campo of comidaPorVersion.get(versionId) ?? []) {
-        if (campo.rol === 'menu_infantil') menuLabel ??= campo.label;
-        else if (campo.rol === 'extra' && !extras.has(campo.id)) extras.set(campo.id, campo);
-      }
+      camposUsados.push(...(comidaPorVersion.get(versionId) ?? []));
     }
+    const { tagueadas, sueltas } = this.clavesComida(camposUsados);
+    const presentes = new Set(sueltas);
+    const extras = sueltas.filter((c) => c.startsWith('extra:'));
 
-    const tituloBloque = new Map<string, string>([
-      ['almuerzo', 'Almuerzos'],
-      ['desayuno', 'Desayunos'],
-    ]);
-    const ordenClaves = ['almuerzo', 'desayuno'];
-    if (menuLabel !== null) {
-      tituloBloque.set('menu_infantil', menuLabel);
-      ordenClaves.push('menu_infantil');
+    // Columnas del detalle: primero la base, luego las comidas —las de día
+    // (Día N · Momento) y después las sueltas en el orden legado
+    // (Desayuno, Almuerzo, menú infantil, extras)— y al final alergias.
+    const ordenColumnas = [...tagueadas];
+    for (const clave of ['desayuno', 'almuerzo', 'menu_infantil', ...extras]) {
+      if (presentes.has(clave)) ordenColumnas.push(clave);
     }
-    for (const campo of extras.values()) {
-      const clave = `extra:${campo.id}`;
-      tituloBloque.set(clave, campo.label);
-      ordenClaves.push(clave);
+    const columnas: ColumnaCocina[] = [
+      { header: 'Reserva', key: 'reserva', width: 15 },
+      { header: 'Titular', key: 'titular', width: 28 },
+      { header: 'Pasajero', key: 'pasajero', width: 28 },
+      { header: 'Categoría', key: 'categoria', width: 14 },
+      { header: 'Teléfono', key: 'telefono', width: 16 },
+      { header: 'Punto de salida', key: 'punto', width: 34 },
+    ];
+    for (const clave of ordenColumnas) {
+      columnas.push({
+        header: this.encabezadoComida(clave, camposUsados),
+        key: clave,
+        width: clave.startsWith('dia:') ? 22 : 26,
+      });
     }
+    columnas.push({ header: 'Alergias', key: 'alergias', width: 42, wrap: true });
 
     // opción → cantidad y quiénes la eligieron (para que cocina sepa a quién
     // pedirle cada comida).
@@ -807,22 +975,6 @@ export class ExportacionesService {
       mapa.set(opcion, entrada);
       conteos.set(clave, mapa);
     };
-
-    const columnas: ColumnaCocina[] = [
-      { header: 'Reserva', key: 'reserva', width: 15 },
-      { header: 'Titular', key: 'titular', width: 28 },
-      { header: 'Pasajero', key: 'pasajero', width: 28 },
-      { header: 'Categoría', key: 'categoria', width: 14 },
-      { header: 'Teléfono', key: 'telefono', width: 16 },
-      { header: 'Punto de salida', key: 'punto', width: 34 },
-      { header: 'Desayuno', key: 'desayuno', width: 26 },
-      { header: 'Almuerzo', key: 'almuerzo', width: 26 },
-    ];
-    if (menuLabel !== null) columnas.push({ header: menuLabel, key: 'menu_infantil', width: 24 });
-    for (const campo of extras.values()) {
-      columnas.push({ header: campo.label, key: `extra:${campo.id}`, width: 24 });
-    }
-    columnas.push({ header: 'Alergias', key: 'alergias', width: 42, wrap: true });
 
     const filas: Record<string, unknown>[] = [];
     for (const row of rows) {
@@ -857,13 +1009,17 @@ export class ExportacionesService {
         categoria: CATEGORIAS_LEGIBLES[String(row.categoria ?? '')] ?? String(row.categoria ?? ''),
         telefono: String(row.telefono ?? ''),
         punto: this.puntoDeRespuestas(row, puntos),
-        desayuno: celda('desayuno'),
-        almuerzo: celda('almuerzo'),
         alergias: typeof alergias === 'string' ? alergias.trim() : '',
       };
-      if (menuLabel !== null) fila['menu_infantil'] = celda('menu_infantil');
-      for (const campo of extras.values()) fila[`extra:${campo.id}`] = celda(`extra:${campo.id}`);
+      for (const clave of ordenColumnas) fila[clave] = celda(clave);
       filas.push(fila);
+    }
+
+    // Resumen: primero las comidas por día (orden de viaje) y después las
+    // sueltas en el orden legado (Almuerzos, Desayunos, menú, extras).
+    const ordenClaves = [...tagueadas];
+    for (const clave of ['almuerzo', 'desayuno', 'menu_infantil', ...extras]) {
+      if (presentes.has(clave)) ordenClaves.push(clave);
     }
 
     const bloques: BloqueConteo[] = ordenClaves.map((clave) => {
@@ -875,7 +1031,7 @@ export class ExportacionesService {
         }))
         .sort((a, b) => b.cantidad - a.cantidad || a.opcion.localeCompare(b.opcion, 'es'));
       return {
-        titulo: tituloBloque.get(clave) ?? clave,
+        titulo: this.tituloBloqueComida(clave, camposUsados),
         filas: filasConteo,
         total: filasConteo.reduce((suma, f) => suma + f.cantidad, 0),
       };
