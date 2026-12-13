@@ -29,7 +29,7 @@ import {
   Usuario,
 } from '../../database/entities';
 import type { CategoriaPasajero, TipoTour } from '../../database/entities';
-import type { MomentoComida } from '../reservas/domain';
+import { esCampoComida, type CampoDef, type MomentoComida } from '../reservas/domain';
 
 // ---------------------------------------------------------------------------
 // Tipos del documento
@@ -300,6 +300,53 @@ export function camposComidaPorDia(dias: number, noches: number): Record<string,
   return campos;
 }
 
+/** ¿Las inclusiones declaran una comida elegible (no snacks ni meriendas)? */
+function tieneComidasDeclaradas(incluye: string[]): boolean {
+  return incluye.some((i) => /desayuno|almuerzo|cena/i.test(i));
+}
+
+/**
+ * Régimen de comidas del tour: la decisión única de qué preguntas de comida
+ * genera el formulario. `por_dia` para viajes con pernocta y comidas
+ * declaradas, `sencilla` para los full days (desayuno de empanadas y/o
+ * almuerzo) y `sin_comidas` cuando el plan no incluye comida seleccionable.
+ */
+export type RegimenComidas =
+  | { tipo: 'sin_comidas' }
+  | { tipo: 'sencilla'; desayuno: boolean; almuerzo: boolean }
+  | { tipo: 'por_dia'; dias: number; noches: number };
+
+export function resolverRegimenComidas(opts: {
+  tipo?: string | null;
+  duracion?: { dias?: number | null; noches?: number | null } | null;
+  incluye?: string[];
+  referencia?: string | null;
+}): RegimenComidas {
+  const porDia = resolverDiasTour(opts);
+  if (porDia) {
+    return tieneComidasDeclaradas(opts.incluye ?? [])
+      ? { tipo: 'por_dia', dias: porDia.dias, noches: porDia.noches }
+      : { tipo: 'sin_comidas' };
+  }
+  const incluye = opts.incluye ?? [];
+  const desayuno = tieneDesayunoEmpanadas(incluye);
+  const almuerzo = tieneComidasDeclaradas(incluye);
+  if (!desayuno && !almuerzo) return { tipo: 'sin_comidas' };
+  return { tipo: 'sencilla', desayuno, almuerzo };
+}
+
+/** Preguntas de comida del formulario según el régimen resuelto. */
+export function camposComidas(regimen: RegimenComidas): Record<string, unknown>[] {
+  if (regimen.tipo === 'por_dia') return camposComidaPorDia(regimen.dias, regimen.noches);
+  if (regimen.tipo === 'sencilla') {
+    const campos: Record<string, unknown>[] = [];
+    if (regimen.desayuno) campos.push(campoDesayuno());
+    if (regimen.almuerzo) campos.push(campoAlmuerzo());
+    return campos;
+  }
+  return [];
+}
+
 /**
  * Campo de selección del desayuno del full day (empanadas: hay que pedir el
  * relleno). Id estable (`desayuno`) para que la sincronización lo reconozca;
@@ -317,6 +364,21 @@ export function campoDesayuno(): Record<string, unknown> {
     aplica_a: ['Adulto', 'Tercera Edad', 'Niño'],
     grupo: 'comida',
     opciones: OPCIONES_DESAYUNO,
+  };
+}
+
+/** Campo «Selección de almuerzo» de los tours sin pernocta resuelta. */
+function campoAlmuerzo(): Record<string, unknown> {
+  return {
+    id: 'almuerzo',
+    label: 'Selección de almuerzo',
+    ayuda: 'El menú se sirve al mediodía, en el destino.',
+    tipo: 'select',
+    alcance: 'por_pasajero',
+    obligatorio: true,
+    aplica_a: ['Adulto', 'Tercera Edad', 'Niño'],
+    grupo: 'comida',
+    opciones: OPCIONES_ALMUERZO,
   };
 }
 
@@ -348,17 +410,13 @@ export function fusionarCamposFormulario(
   if (desayunoBase && !tieneCampoDesayuno(camposActuales)) {
     fusionados.push(desayunoBase);
   }
-  // Las comidas por día (`*_dia_N`) reemplazan la selección única de
-  // desayuno y almuerzo, que son de full_day: si el tour ya tiene pernocta
-  // se quitan aunque vinieran del formulario publicado.
-  const hayComidasPorDia = definicionBase.some((c) =>
-    /^(desayuno|almuerzo|cena)_dia_\d+$/.test(String(c?.id ?? '')),
+  // Las comidas las maneja el catálogo: cualquier selección de comida que
+  // el nuevo base ya no genera (plan sin comidas, menos días, full day →
+  // por día) se quita; los campos personalizados se conservan.
+  const idsBase = new Set(definicionBase.map((c) => String(c?.id ?? '')));
+  fusionados = fusionados.filter(
+    (c) => !esCampoComida(c as unknown as CampoDef) || idsBase.has(String(c?.id ?? '')),
   );
-  if (hayComidasPorDia) {
-    fusionados = fusionados.filter(
-      (c) => !['almuerzo', 'desayuno', 'sabor_desayuno'].includes(String(c?.id ?? '')),
-    );
-  }
 
   // El desayuno va primero que el almuerzo: se reubica aunque ya existiera
   // en otra posición (formularios publicados antes del cambio de orden).
@@ -403,12 +461,6 @@ export function formularioBase(opts: {
   referencia?: string | null;
 }): { campos: Record<string, unknown>[] } {
   const campos: Record<string, unknown>[] = [];
-  const porDia = resolverDiasTour({
-    tipo: opts.tipo,
-    duracion: opts.duracion,
-    incluye: opts.incluye,
-    referencia: opts.referencia,
-  });
 
   campos.push({
     id: 'punto_abordaje',
@@ -425,34 +477,16 @@ export function formularioBase(opts: {
       .map((p) => ({ valor: p.clave, label: p.nombre })),
   });
 
-  // Con pernocta el desayuno por día ya pide el sabor: `desayuno` (full
-  // day) queda sólo para tours sin días resueltos.
-  if (tieneDesayunoEmpanadas(opts.incluye) && !porDia) {
-    campos.push(campoDesayuno());
-  }
-
-  if (porDia) {
-    // «Snacks y meriendas» no es una comida seleccionable: se exige un
-    // desayuno, almuerzo o cena declarado en las inclusiones.
-    const tieneComidasDia = opts.incluye.some((i) => /desayuno|almuerzo|cena/i.test(i));
-    if (tieneComidasDia) {
-      campos.push(...camposComidaPorDia(porDia.dias, porDia.noches));
-    }
-  } else {
-    const tieneComidas = opts.incluye.some((i) => /almuerzo|desayuno|merienda|cena/i.test(i));
-    if (tieneComidas) {
-      campos.push({
-        id: 'almuerzo',
-        label: 'Selección de almuerzo',
-        ayuda: 'El menú se sirve al mediodía, en el destino.',
-        tipo: 'select',
-        alcance: 'por_pasajero',
-        obligatorio: true,
-        aplica_a: ['Adulto', 'Tercera Edad', 'Niño'],
-        opciones: OPCIONES_ALMUERZO,
-      });
-    }
-  }
+  campos.push(
+    ...camposComidas(
+      resolverRegimenComidas({
+        tipo: opts.tipo,
+        duracion: opts.duracion,
+        incluye: opts.incluye,
+        referencia: opts.referencia,
+      }),
+    ),
+  );
 
   campos.push({
     id: 'tiene_alergias',
