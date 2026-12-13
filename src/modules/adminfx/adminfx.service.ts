@@ -26,11 +26,13 @@ import {
   Tarifa,
   Tour,
   TourFormVersion,
+  TourPrecio,
   TourPuntoAbordaje,
   PuntoSalida,
   Usuario,
   Voucher,
 } from '../../database/entities';
+import type { EstadoFecha } from '../../database/entities';
 import { ApiError } from '../../common/errors';
 import { sha256Hex } from '../../common/crypto.util';
 import { Rol } from '../../common/decorators/roles.decorator';
@@ -60,7 +62,7 @@ import { CuposService } from '../cupos/cupos.service';
 import { FechasService } from '../fechas/fechas.service';
 import { ToursService } from '../tours/tours.service';
 import { CatalogoService } from '../catalogo/catalogo.service';
-import { normalizarItinerario } from '../catalogo/documento';
+import { CATEGORIAS, normalizarItinerario, RANGOS_EDAD } from '../catalogo/documento';
 import { UsuariosService } from '../usuarios/usuarios.service';
 import { VouchersService } from '../vouchers/vouchers.service';
 import { calcularPrecioAdministrado, diasHastaCumpleanos } from '../reservas/domain';
@@ -1940,26 +1942,102 @@ export class AdminFxService {
     return this.fechasConCupos(fechas);
   }
 
-  async guardarFecha(body: Record<string, unknown>) {
+  async guardarFecha(body: Record<string, unknown>, usuarioId: string) {
     const tourId = String(body.tour_id ?? '');
     const id = body.id ? String(body.id) : null;
-    const datos = {
-      tour_id: tourId,
-      fecha_salida: String(body.fecha_salida ?? ''),
-      hora_salida: String(body.hora_salida ?? '08:00'),
-      cupos_total: Number(body.cupos_total ?? 20),
-      corte_venta_horas: Number(body.corte_venta_horas ?? 12),
-    };
+    const estadoDeseado = (body.estado ? String(body.estado) : null) as EstadoFecha | null;
+
+    let fecha: FechaTour;
     if (id) {
-      const fecha = await this.fechaRepo.findOne({ where: { id } });
-      if (!fecha) throw ApiError.noEncontrado('Fecha');
-      Object.assign(fecha, datos, { version: fecha.version + 1 });
-      await this.fechaRepo.save(fecha);
+      const actual = await this.fechaRepo.findOne({ where: { id } });
+      if (!actual) throw ApiError.noEncontrado('Fecha');
+      if (body.fecha_salida !== undefined) actual.fecha_salida = String(body.fecha_salida);
+      if (body.hora_salida !== undefined) actual.hora_salida = String(body.hora_salida);
+      if (body.cupos_total !== undefined) {
+        const cupos = Number(body.cupos_total);
+        const ocupado = actual.cupos_retenidos + actual.cupos_vendidos;
+        if (cupos < ocupado) {
+          throw ApiError.validacion('cupos_total no puede ser menor que lo ocupado', [
+            { campo: 'cupos_total', codigo: 'CUPO_MENOR_A_OCUPADO', mensaje: `Mínimo ${ocupado}` },
+          ]);
+        }
+        actual.cupos_total = cupos;
+      }
+      if (body.corte_venta_horas !== undefined) actual.corte_venta_horas = Number(body.corte_venta_horas);
+      actual.version += 1;
+      fecha = await this.fechaRepo.save(actual);
     } else {
-      await this.fechaRepo.save(this.fechaRepo.create({ ...datos, estado: 'borrador' }));
+      const tour = await this.tourRepo.findOne({ where: { id: tourId } });
+      if (!tour) throw ApiError.noEncontrado('Tour');
+      const fechaSalida = String(body.fecha_salida ?? '');
+      const duplicada = await this.fechaRepo.findOne({ where: { tour_id: tourId, fecha_salida: fechaSalida } });
+      if (duplicada) {
+        throw ApiError.validacion('Ya existe una salida para esa fecha', [
+          { campo: 'fecha_salida', codigo: 'FECHA_DUPLICADA', mensaje: 'Edita la salida existente' },
+        ]);
+      }
+      fecha = await this.fechaRepo.save(
+        this.fechaRepo.create({
+          tour_id: tourId,
+          fecha_salida: fechaSalida,
+          hora_salida: String(body.hora_salida ?? '08:00'),
+          cupos_total: Number(body.cupos_total ?? 20),
+          corte_venta_horas: Number(body.corte_venta_horas ?? 12),
+          estado: 'borrador',
+        }),
+      );
     }
-    const lista = await this.fechaRepo.find({ where: { tour_id: tourId }, order: { fecha_salida: 'ASC' } });
-    return this.fechaFe(lista[lista.length - 1]);
+
+    // Sin tarifas la salida no puede publicarse: se copia la matriz del tour.
+    const nTarifas = await this.tarifas.count({ where: { fecha_tour_id: fecha.id } });
+    if (nTarifas === 0) await this.copiarMatrizTarifas(fecha.tour_id, fecha.id);
+
+    if (estadoDeseado && estadoDeseado !== fecha.estado) {
+      const accion = this.accionEstadoFecha(fecha.estado, estadoDeseado);
+      await this.fechasService.cambiarEstado(fecha.id, accion, usuarioId, typeof body.motivo === 'string' ? body.motivo : undefined);
+      fecha = await this.fechaRepo.findOneOrFail({ where: { id: fecha.id } });
+    }
+    return this.fechaFe(fecha);
+  }
+
+  async publicarFecha(id: string, usuarioId: string) {
+    const fecha = await this.fechaRepo.findOne({ where: { id } });
+    if (!fecha) throw ApiError.noEncontrado('Fecha');
+    const nTarifas = await this.tarifas.count({ where: { fecha_tour_id: id } });
+    if (nTarifas === 0) await this.copiarMatrizTarifas(fecha.tour_id, id);
+    await this.fechasService.cambiarEstado(id, 'publicar', usuarioId);
+    return { ok: true };
+  }
+
+  /** Transiciones alcanzables desde el guardado de salida (cancelar va por su flujo con confirmación). */
+  private accionEstadoFecha(actual: EstadoFecha, deseada: EstadoFecha): 'publicar' | 'cerrar' | 'reabrir' {
+    const accion = (
+      {
+        borrador: { publicada: 'publicar' },
+        publicada: { cerrada: 'cerrar' },
+        cerrada: { publicada: 'reabrir' },
+      } as Partial<Record<EstadoFecha, Partial<Record<EstadoFecha, 'publicar' | 'cerrar' | 'reabrir'>>>>
+    )[actual]?.[deseada];
+    if (!accion) {
+      throw ApiError.transicionInvalida(`No se puede pasar una salida de ${actual} a ${deseada}`);
+    }
+    return accion;
+  }
+
+  /** Copia la matriz de precios del tour (`tour_precio`) como tarifas de la salida. */
+  private async copiarMatrizTarifas(tourId: string, fechaId: string) {
+    const precios = await this.fechaRepo.manager.getRepository(TourPrecio).find({ where: { tour_id: tourId } });
+    const matriz = new Map(precios.map((p) => [p.categoria, Number(p.precio_usd)]));
+    const filas = CATEGORIAS.filter((c) => Number.isFinite(matriz.get(c))).map((categoria) =>
+      this.tarifas.create({
+        fecha_tour_id: fechaId,
+        categoria,
+        edad_min: RANGOS_EDAD[categoria].min,
+        edad_max: RANGOS_EDAD[categoria].max,
+        precio_usd: categoria === 'infante' ? '0.00' : Number(matriz.get(categoria)).toFixed(2),
+      }),
+    );
+    if (filas.length) await this.tarifas.save(filas);
   }
 
   async cerrarFecha(id: string, body: { expirar_pendientes: boolean; motivo?: string }, usuarioId: string) {
