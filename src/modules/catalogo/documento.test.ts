@@ -521,6 +521,106 @@ describe('Documento de tour (el catálogo como contrato)', () => {
     assert.ok(ids.includes('talla_camiseta'));
   });
 
+  it('la fusión quita todas las comidas cuando el documento deja de declararlas', async () => {
+    const ctx = await prepararCatalogo();
+    const doc = documento();
+    doc.tipo = 'multi_dia';
+    doc.duracion = { dias: 3, noches: 2 };
+    doc.incluye = [
+      'Día 1: desayuno, almuerzo y cena',
+      'Día 2: desayuno, almuerzo y cena',
+      'Día 3: desayuno y almuerzo',
+    ];
+    const { tourId } = await ds.transaction((em) => aplicarDocumentoTour(em, doc, ctx));
+
+    // Simula el publicado residual: comidas únicas legadas y un campo custom.
+    const repoForms = ds.getRepository(TourFormVersion);
+    const viejo = await repoForms.findOneOrFail({ where: { tour_id: tourId, estado: 'publicada' } });
+    const camposViejos = (viejo.definicion as { campos: Record<string, unknown>[] }).campos;
+    viejo.definicion = {
+      ...(viejo.definicion as Record<string, unknown>),
+      campos: [
+        ...camposViejos,
+        {
+          id: 'almuerzo',
+          label: 'Selección de almuerzo',
+          tipo: 'select',
+          alcance: 'por_pasajero',
+          opciones: [],
+        },
+        { id: 'menu_infantil', label: 'Menú del niño', tipo: 'select', opciones: [] },
+        { id: 'talla_camiseta', label: 'Talla de camiseta', tipo: 'select', opciones: [] },
+      ],
+    };
+    await repoForms.save(viejo);
+
+    // El plan pasa a no incluir comidas (p. ej. básico): todo campo de
+    // comida de sistema se quita, el personalizado se conserva.
+    doc.incluye = ['Snacks y meriendas'];
+    const segunda = await ds.transaction((em) => aplicarDocumentoTour(em, doc, ctx));
+    assert.equal(segunda.formularioPublicado, true);
+
+    const publicado = await repoForms.findOneOrFail({
+      where: { tour_id: tourId, estado: 'publicada' },
+    });
+    const campos = (publicado.definicion as { campos: Record<string, unknown>[] }).campos;
+    const ids = campos.map((c) => String(c.id ?? ''));
+    assert.ok(
+      !ids.some((id) => /^(desayuno|almuerzo|cena)_dia_\d+$/.test(id)),
+      `quedaron comidas por día: ${ids}`,
+    );
+    assert.ok(!ids.includes('almuerzo'));
+    assert.ok(!ids.includes('desayuno'));
+    assert.ok(!ids.includes('sabor_desayuno'));
+    assert.ok(!ids.includes('menu_infantil'));
+    assert.ok(ids.includes('talla_camiseta'));
+  });
+
+  it('un full_day con sólo meriendas no genera la selección de almuerzo', async () => {
+    const ctx = await prepararCatalogo();
+    const doc = documento();
+    doc.incluye = ['Snacks y meriendas'];
+    const { tourId } = await ds.transaction((em) => aplicarDocumentoTour(em, doc, ctx));
+
+    const forms = await ds
+      .getRepository(TourFormVersion)
+      .find({ where: { tour_id: tourId, estado: 'publicada' } });
+    const campos = (forms[0].definicion as { campos: Record<string, unknown>[] }).campos;
+    const ids = campos.map((c) => String(c.id ?? ''));
+    assert.ok(!ids.includes('almuerzo'));
+    assert.ok(!ids.includes('desayuno'));
+  });
+
+  it('la fusión quita los campos de los días que el tour ya no tiene', async () => {
+    const ctx = await prepararCatalogo();
+    const doc = documento();
+    doc.tipo = 'multi_dia';
+    doc.duracion = { dias: 3, noches: 2 };
+    doc.incluye = [
+      'Día 1: desayuno, almuerzo y cena',
+      'Día 2: desayuno, almuerzo y cena',
+      'Día 3: desayuno y almuerzo',
+    ];
+    const { tourId } = await ds.transaction((em) => aplicarDocumentoTour(em, doc, ctx));
+
+    // El tour encoge a 2 días / 1 noche: los campos del día 3 se quitan.
+    doc.duracion = { dias: 2, noches: 1 };
+    doc.incluye = ['Día 1: desayuno, almuerzo y cena', 'Día 2: desayuno y almuerzo'];
+    const segunda = await ds.transaction((em) => aplicarDocumentoTour(em, doc, ctx));
+    assert.equal(segunda.formularioPublicado, true);
+
+    const publicado = await ds
+      .getRepository(TourFormVersion)
+      .findOneOrFail({ where: { tour_id: tourId, estado: 'publicada' } });
+    const ids = (publicado.definicion as { campos: Record<string, unknown>[] }).campos.map((c) =>
+      String(c.id ?? ''),
+    );
+    assert.ok(ids.includes('desayuno_dia_1'));
+    assert.ok(ids.includes('cena_dia_1'));
+    assert.ok(ids.includes('almuerzo_dia_2'));
+    assert.ok(!ids.some((id) => id.endsWith('_dia_3')));
+  });
+
   it('el documento se reconstruye desde la base con la misma forma', async () => {
     const ctx = await prepararCatalogo();
     const { tourId } = await ds.transaction((em) => aplicarDocumentoTour(em, documento(), ctx));
