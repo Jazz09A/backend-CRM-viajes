@@ -5,12 +5,7 @@ import { DataSource, Repository } from 'typeorm';
 import { Workbook, Worksheet } from 'exceljs';
 import { AppConfig } from '../../config/configuration';
 import {
-  Archivo,
-  Cliente,
   Exportacion,
-  Pasajero,
-  Pago,
-  Reserva,
   TipoExportacion,
 } from '../../database/entities';
 import { ApiError } from '../../common/errors';
@@ -26,7 +21,7 @@ import {
   type CampoDef,
   type MomentoComida,
 } from '../reservas/domain';
-import { CATEGORIA_A_FE } from '../publico/serializers';
+import { CATEGORIA_A_FE } from '../serializacion/serializers';
 
 const PERMISOS_POR_TIPO: Record<TipoExportacion, Rol[]> = {
   reservas: ['superadmin', 'administrador', 'operador', 'validador'],
@@ -642,7 +637,7 @@ export class ExportacionesService {
         typeof version.definicion === 'string' ? JSON.parse(version.definicion) : version.definicion;
       comidaPorVersion.set(String(version.id), this.camposComida(definicion?.campos));
     }
-    const versionesUsadas = new Set(rows.map((r) => String(r.form_version_id ?? '')));
+    const versionesUsadas = new Set(rows.map((r: { form_version_id?: string | null }) => String(r.form_version_id ?? '')));
     const camposUsados: CampoComidaExport[] = [];
     for (const versionId of versionesUsadas) {
       camposUsados.push(...(comidaPorVersion.get(String(versionId)) ?? []));
@@ -724,7 +719,7 @@ export class ExportacionesService {
     ]);
     for (let c = 1; c <= TOTAL_COLUMNAS; c++) filaEncabezado.getCell(c).style = estiloEncabezado;
 
-    rows.forEach((row, indice) => {
+    rows.forEach((row: any, indice: number) => {
       const fila = ws.addRow([
         row.orden,
         String(row.nombre ?? ''),
@@ -967,7 +962,7 @@ export class ExportacionesService {
 
     // Campos de las versiones que usan las reservas de la salida (el
     // detalle muestra columna sólo si existen).
-    const versionesUsadas = new Set(rows.map((r) => String(r.form_version_id ?? '')));
+    const versionesUsadas = new Set(rows.map((r: { form_version_id?: string | null }) => String(r.form_version_id ?? '')));
     const camposUsados: CampoComidaExport[] = [];
     for (const versionId of versionesUsadas) {
       camposUsados.push(...(comidaPorVersion.get(versionId) ?? []));

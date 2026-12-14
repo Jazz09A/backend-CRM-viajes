@@ -3,7 +3,6 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Pago, Reembolso, Reserva } from '../../database/entities';
 import { ApiError } from '../../common/errors';
-import { ReembolsoDto } from './pagos.dto';
 import { EstadoPago } from '../../database/entities/operacion.entities';
 
 /**

@@ -28,16 +28,16 @@ function nuevoSocket(): SocketFake {
     enviados: [],
     cerradoCon: null,
     manejadores,
-    disparar(evento) {
+    disparar(this: SocketFake, evento: string) {
       for (const cb of manejadores[evento] ?? []) cb();
     },
-    on(evento, cb) {
+    on(this: SocketFake, evento: string, cb: () => void) {
       (manejadores[evento] ??= []).push(cb);
     },
-    send(dato) {
+    send(this: SocketFake, dato: unknown) {
       this.enviados.push(String(dato));
     },
-    close(codigo, motivo) {
+    close(this: SocketFake, codigo: number, motivo: string) {
       this.cerradoCon = { codigo, motivo };
     },
   } as unknown as SocketFake;

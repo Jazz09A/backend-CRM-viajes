@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
-import { randomBytes, randomUUID } from 'crypto';
+import { randomBytes } from 'crypto';
 import { hashToken, nuevoTokenEnlace } from '../../common/crypto.util';
 import { ph } from '../../common/sql.util';
 import {
@@ -478,7 +478,7 @@ export class ReservaStateMachine {
     return { enlace, reserva };
   }
 
-  private async asignarCodigo(em: EntityManager, reserva: Reserva): Promise<string> {
+  private async asignarCodigo(em: EntityManager, _reserva: Reserva): Promise<string> {
     const anio = new Date().getFullYear();
     const d = this.ds.options.type as string;
     // Contador por año bloqueado dentro de la transacción (D-01).

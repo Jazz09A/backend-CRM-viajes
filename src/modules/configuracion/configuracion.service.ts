@@ -15,7 +15,7 @@ import {
 } from '../../database/entities';
 import { ApiError } from '../../common/errors';
 import { sha256Hex } from '../../common/crypto.util';
-import { CONFIG_POR_DEFECTO } from '../../database/seed';
+import { CONFIG_POR_DEFECTO } from './constantes';
 
 export interface PuntoSalidaDto {
   clave?: string;

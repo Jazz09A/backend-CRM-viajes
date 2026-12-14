@@ -7,7 +7,6 @@ import {
   Exportacion,
   FechaTour,
   Pasajero,
-  PuntoSalida,
   Reserva,
   Tour,
   TourFormVersion,

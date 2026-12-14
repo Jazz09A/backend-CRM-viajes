@@ -1,0 +1,2475 @@
+{
+  "descripcion": "Línea base del grafo de dependencias internas (CA-008). Tests excluidos. aristasArchivo: desde -> hacia (archivos sin extensión, relativos a src/). aristasModulo: módulo -> módulo con nº de archivos origen que importan.",
+  "archivos": 145,
+  "aristasInternas": 457,
+  "aristasModulo": [
+    {
+      "desde": "(raiz)",
+      "hacia": "adminfx",
+      "archivos": 1
+    },
+    {
+      "desde": "(raiz)",
+      "hacia": "archivos",
+      "archivos": 1
+    },
+    {
+      "desde": "(raiz)",
+      "hacia": "auditoria",
+      "archivos": 2
+    },
+    {
+      "desde": "(raiz)",
+      "hacia": "auth",
+      "archivos": 1
+    },
+    {
+      "desde": "(raiz)",
+      "hacia": "catalogo",
+      "archivos": 1
+    },
+    {
+      "desde": "(raiz)",
+      "hacia": "common",
+      "archivos": 4
+    },
+    {
+      "desde": "(raiz)",
+      "hacia": "config",
+      "archivos": 3
+    },
+    {
+      "desde": "(raiz)",
+      "hacia": "configuracion",
+      "archivos": 1
+    },
+    {
+      "desde": "(raiz)",
+      "hacia": "database",
+      "archivos": 2
+    },
+    {
+      "desde": "(raiz)",
+      "hacia": "exportaciones",
+      "archivos": 1
+    },
+    {
+      "desde": "(raiz)",
+      "hacia": "fechas",
+      "archivos": 1
+    },
+    {
+      "desde": "(raiz)",
+      "hacia": "health",
+      "archivos": 1
+    },
+    {
+      "desde": "(raiz)",
+      "hacia": "jobs",
+      "archivos": 1
+    },
+    {
+      "desde": "(raiz)",
+      "hacia": "metrics",
+      "archivos": 2
+    },
+    {
+      "desde": "(raiz)",
+      "hacia": "notificaciones",
+      "archivos": 1
+    },
+    {
+      "desde": "(raiz)",
+      "hacia": "pagos",
+      "archivos": 1
+    },
+    {
+      "desde": "(raiz)",
+      "hacia": "publico",
+      "archivos": 1
+    },
+    {
+      "desde": "(raiz)",
+      "hacia": "reportes",
+      "archivos": 1
+    },
+    {
+      "desde": "(raiz)",
+      "hacia": "reservas",
+      "archivos": 1
+    },
+    {
+      "desde": "(raiz)",
+      "hacia": "setup",
+      "archivos": 1
+    },
+    {
+      "desde": "(raiz)",
+      "hacia": "tours",
+      "archivos": 2
+    },
+    {
+      "desde": "(raiz)",
+      "hacia": "usuarios",
+      "archivos": 1
+    },
+    {
+      "desde": "(raiz)",
+      "hacia": "vouchers",
+      "archivos": 1
+    },
+    {
+      "desde": "adminfx",
+      "hacia": "archivos",
+      "archivos": 2
+    },
+    {
+      "desde": "adminfx",
+      "hacia": "catalogo",
+      "archivos": 2
+    },
+    {
+      "desde": "adminfx",
+      "hacia": "common",
+      "archivos": 2
+    },
+    {
+      "desde": "adminfx",
+      "hacia": "configuracion",
+      "archivos": 2
+    },
+    {
+      "desde": "adminfx",
+      "hacia": "cupos",
+      "archivos": 2
+    },
+    {
+      "desde": "adminfx",
+      "hacia": "database",
+      "archivos": 1
+    },
+    {
+      "desde": "adminfx",
+      "hacia": "fechas",
+      "archivos": 2
+    },
+    {
+      "desde": "adminfx",
+      "hacia": "pagos",
+      "archivos": 2
+    },
+    {
+      "desde": "adminfx",
+      "hacia": "reservas",
+      "archivos": 2
+    },
+    {
+      "desde": "adminfx",
+      "hacia": "serializacion",
+      "archivos": 1
+    },
+    {
+      "desde": "adminfx",
+      "hacia": "tours",
+      "archivos": 2
+    },
+    {
+      "desde": "adminfx",
+      "hacia": "usuarios",
+      "archivos": 2
+    },
+    {
+      "desde": "adminfx",
+      "hacia": "vouchers",
+      "archivos": 2
+    },
+    {
+      "desde": "archivos",
+      "hacia": "auditoria",
+      "archivos": 1
+    },
+    {
+      "desde": "archivos",
+      "hacia": "common",
+      "archivos": 1
+    },
+    {
+      "desde": "archivos",
+      "hacia": "config",
+      "archivos": 2
+    },
+    {
+      "desde": "archivos",
+      "hacia": "database",
+      "archivos": 2
+    },
+    {
+      "desde": "auditoria",
+      "hacia": "common",
+      "archivos": 3
+    },
+    {
+      "desde": "auditoria",
+      "hacia": "database",
+      "archivos": 3
+    },
+    {
+      "desde": "auth",
+      "hacia": "common",
+      "archivos": 2
+    },
+    {
+      "desde": "auth",
+      "hacia": "config",
+      "archivos": 2
+    },
+    {
+      "desde": "auth",
+      "hacia": "database",
+      "archivos": 2
+    },
+    {
+      "desde": "catalogo",
+      "hacia": "common",
+      "archivos": 2
+    },
+    {
+      "desde": "catalogo",
+      "hacia": "database",
+      "archivos": 3
+    },
+    {
+      "desde": "catalogo",
+      "hacia": "reservas",
+      "archivos": 1
+    },
+    {
+      "desde": "common",
+      "hacia": "auditoria",
+      "archivos": 1
+    },
+    {
+      "desde": "common",
+      "hacia": "config",
+      "archivos": 1
+    },
+    {
+      "desde": "configuracion",
+      "hacia": "common",
+      "archivos": 3
+    },
+    {
+      "desde": "configuracion",
+      "hacia": "database",
+      "archivos": 2
+    },
+    {
+      "desde": "correo",
+      "hacia": "common",
+      "archivos": 1
+    },
+    {
+      "desde": "correo",
+      "hacia": "config",
+      "archivos": 1
+    },
+    {
+      "desde": "correo",
+      "hacia": "database",
+      "archivos": 2
+    },
+    {
+      "desde": "correo",
+      "hacia": "metrics",
+      "archivos": 1
+    },
+    {
+      "desde": "cupos",
+      "hacia": "common",
+      "archivos": 1
+    },
+    {
+      "desde": "cupos",
+      "hacia": "database",
+      "archivos": 2
+    },
+    {
+      "desde": "database",
+      "hacia": "catalogo",
+      "archivos": 1
+    },
+    {
+      "desde": "database",
+      "hacia": "common",
+      "archivos": 5
+    },
+    {
+      "desde": "database",
+      "hacia": "config",
+      "archivos": 6
+    },
+    {
+      "desde": "database",
+      "hacia": "configuracion",
+      "archivos": 1
+    },
+    {
+      "desde": "exportaciones",
+      "hacia": "archivos",
+      "archivos": 2
+    },
+    {
+      "desde": "exportaciones",
+      "hacia": "common",
+      "archivos": 2
+    },
+    {
+      "desde": "exportaciones",
+      "hacia": "config",
+      "archivos": 1
+    },
+    {
+      "desde": "exportaciones",
+      "hacia": "database",
+      "archivos": 3
+    },
+    {
+      "desde": "exportaciones",
+      "hacia": "reservas",
+      "archivos": 1
+    },
+    {
+      "desde": "exportaciones",
+      "hacia": "serializacion",
+      "archivos": 1
+    },
+    {
+      "desde": "fechas",
+      "hacia": "common",
+      "archivos": 2
+    },
+    {
+      "desde": "fechas",
+      "hacia": "database",
+      "archivos": 3
+    },
+    {
+      "desde": "health",
+      "hacia": "common",
+      "archivos": 1
+    },
+    {
+      "desde": "jobs",
+      "hacia": "auditoria",
+      "archivos": 1
+    },
+    {
+      "desde": "jobs",
+      "hacia": "common",
+      "archivos": 1
+    },
+    {
+      "desde": "jobs",
+      "hacia": "exportaciones",
+      "archivos": 2
+    },
+    {
+      "desde": "jobs",
+      "hacia": "notificaciones",
+      "archivos": 2
+    },
+    {
+      "desde": "jobs",
+      "hacia": "vouchers",
+      "archivos": 2
+    },
+    {
+      "desde": "metrics",
+      "hacia": "common",
+      "archivos": 1
+    },
+    {
+      "desde": "notificaciones",
+      "hacia": "common",
+      "archivos": 3
+    },
+    {
+      "desde": "notificaciones",
+      "hacia": "database",
+      "archivos": 2
+    },
+    {
+      "desde": "notificaciones",
+      "hacia": "serializacion",
+      "archivos": 1
+    },
+    {
+      "desde": "pagos",
+      "hacia": "archivos",
+      "archivos": 2
+    },
+    {
+      "desde": "pagos",
+      "hacia": "common",
+      "archivos": 3
+    },
+    {
+      "desde": "pagos",
+      "hacia": "configuracion",
+      "archivos": 2
+    },
+    {
+      "desde": "pagos",
+      "hacia": "database",
+      "archivos": 3
+    },
+    {
+      "desde": "pagos",
+      "hacia": "reservas",
+      "archivos": 2
+    },
+    {
+      "desde": "pagos",
+      "hacia": "vouchers",
+      "archivos": 2
+    },
+    {
+      "desde": "publico",
+      "hacia": "archivos",
+      "archivos": 2
+    },
+    {
+      "desde": "publico",
+      "hacia": "common",
+      "archivos": 4
+    },
+    {
+      "desde": "publico",
+      "hacia": "config",
+      "archivos": 1
+    },
+    {
+      "desde": "publico",
+      "hacia": "configuracion",
+      "archivos": 2
+    },
+    {
+      "desde": "publico",
+      "hacia": "correo",
+      "archivos": 2
+    },
+    {
+      "desde": "publico",
+      "hacia": "cupos",
+      "archivos": 2
+    },
+    {
+      "desde": "publico",
+      "hacia": "database",
+      "archivos": 3
+    },
+    {
+      "desde": "publico",
+      "hacia": "pagos",
+      "archivos": 2
+    },
+    {
+      "desde": "publico",
+      "hacia": "reservas",
+      "archivos": 3
+    },
+    {
+      "desde": "publico",
+      "hacia": "serializacion",
+      "archivos": 1
+    },
+    {
+      "desde": "publico",
+      "hacia": "vouchers",
+      "archivos": 2
+    },
+    {
+      "desde": "reportes",
+      "hacia": "common",
+      "archivos": 1
+    },
+    {
+      "desde": "reservas",
+      "hacia": "common",
+      "archivos": 4
+    },
+    {
+      "desde": "reservas",
+      "hacia": "configuracion",
+      "archivos": 2
+    },
+    {
+      "desde": "reservas",
+      "hacia": "cupos",
+      "archivos": 3
+    },
+    {
+      "desde": "reservas",
+      "hacia": "database",
+      "archivos": 4
+    },
+    {
+      "desde": "serializacion",
+      "hacia": "common",
+      "archivos": 1
+    },
+    {
+      "desde": "serializacion",
+      "hacia": "database",
+      "archivos": 1
+    },
+    {
+      "desde": "setup",
+      "hacia": "auditoria",
+      "archivos": 1
+    },
+    {
+      "desde": "setup",
+      "hacia": "auth",
+      "archivos": 2
+    },
+    {
+      "desde": "setup",
+      "hacia": "common",
+      "archivos": 3
+    },
+    {
+      "desde": "setup",
+      "hacia": "config",
+      "archivos": 1
+    },
+    {
+      "desde": "setup",
+      "hacia": "database",
+      "archivos": 2
+    },
+    {
+      "desde": "tours",
+      "hacia": "common",
+      "archivos": 2
+    },
+    {
+      "desde": "tours",
+      "hacia": "cupos",
+      "archivos": 1
+    },
+    {
+      "desde": "tours",
+      "hacia": "database",
+      "archivos": 2
+    },
+    {
+      "desde": "usuarios",
+      "hacia": "common",
+      "archivos": 3
+    },
+    {
+      "desde": "usuarios",
+      "hacia": "config",
+      "archivos": 1
+    },
+    {
+      "desde": "usuarios",
+      "hacia": "database",
+      "archivos": 2
+    },
+    {
+      "desde": "vouchers",
+      "hacia": "archivos",
+      "archivos": 2
+    },
+    {
+      "desde": "vouchers",
+      "hacia": "common",
+      "archivos": 3
+    },
+    {
+      "desde": "vouchers",
+      "hacia": "correo",
+      "archivos": 2
+    },
+    {
+      "desde": "vouchers",
+      "hacia": "database",
+      "archivos": 2
+    },
+    {
+      "desde": "vouchers",
+      "hacia": "reservas",
+      "archivos": 3
+    }
+  ],
+  "ciclosModulo": [
+    [
+      "common",
+      "auditoria",
+      "common"
+    ],
+    [
+      "database",
+      "catalogo",
+      "database"
+    ],
+    [
+      "database",
+      "catalogo",
+      "reservas",
+      "configuracion",
+      "database"
+    ],
+    [
+      "database",
+      "catalogo",
+      "reservas",
+      "cupos",
+      "database"
+    ],
+    [
+      "database",
+      "catalogo",
+      "reservas",
+      "database"
+    ],
+    [
+      "database",
+      "common",
+      "auditoria",
+      "database"
+    ]
+  ],
+  "aristasArchivo": [
+    {
+      "desde": "app.module",
+      "hacia": "common/guards/auth.guard"
+    },
+    {
+      "desde": "app.module",
+      "hacia": "config/configuration"
+    },
+    {
+      "desde": "app.module",
+      "hacia": "database/database.module"
+    },
+    {
+      "desde": "app.module",
+      "hacia": "modules/adminfx/adminfx.module"
+    },
+    {
+      "desde": "app.module",
+      "hacia": "modules/archivos/archivos.module"
+    },
+    {
+      "desde": "app.module",
+      "hacia": "modules/auditoria/auditoria.module"
+    },
+    {
+      "desde": "app.module",
+      "hacia": "modules/auth/auth.module"
+    },
+    {
+      "desde": "app.module",
+      "hacia": "modules/configuracion/configuracion.module"
+    },
+    {
+      "desde": "app.module",
+      "hacia": "modules/exportaciones/exportaciones.module"
+    },
+    {
+      "desde": "app.module",
+      "hacia": "modules/fechas/fechas.module"
+    },
+    {
+      "desde": "app.module",
+      "hacia": "modules/health/health.module"
+    },
+    {
+      "desde": "app.module",
+      "hacia": "modules/jobs/jobs.module"
+    },
+    {
+      "desde": "app.module",
+      "hacia": "modules/metrics/metrics.module"
+    },
+    {
+      "desde": "app.module",
+      "hacia": "modules/notificaciones/notificaciones.module"
+    },
+    {
+      "desde": "app.module",
+      "hacia": "modules/pagos/pagos.module"
+    },
+    {
+      "desde": "app.module",
+      "hacia": "modules/publico/publico.module"
+    },
+    {
+      "desde": "app.module",
+      "hacia": "modules/reportes/reportes.module"
+    },
+    {
+      "desde": "app.module",
+      "hacia": "modules/reservas/reservas.module"
+    },
+    {
+      "desde": "app.module",
+      "hacia": "modules/setup/setup.module"
+    },
+    {
+      "desde": "app.module",
+      "hacia": "modules/tours/tours.module"
+    },
+    {
+      "desde": "app.module",
+      "hacia": "modules/usuarios/usuarios.module"
+    },
+    {
+      "desde": "app.module",
+      "hacia": "modules/vouchers/vouchers.module"
+    },
+    {
+      "desde": "common/datos-sensibles",
+      "hacia": "common/crypto.util"
+    },
+    {
+      "desde": "common/decorators/current-user.decorator",
+      "hacia": "common/decorators/roles.decorator"
+    },
+    {
+      "desde": "common/filters/problem-details.filter",
+      "hacia": "common/errors"
+    },
+    {
+      "desde": "common/filters/problem-details.filter",
+      "hacia": "modules/auditoria/logs.service"
+    },
+    {
+      "desde": "common/guards/auth.guard",
+      "hacia": "common/decorators/current-user.decorator"
+    },
+    {
+      "desde": "common/guards/auth.guard",
+      "hacia": "common/decorators/roles.decorator"
+    },
+    {
+      "desde": "common/guards/auth.guard",
+      "hacia": "common/errors"
+    },
+    {
+      "desde": "common/guards/limite-intentos.guard",
+      "hacia": "common/errors"
+    },
+    {
+      "desde": "common/refresh-cookie",
+      "hacia": "config/configuration"
+    },
+    {
+      "desde": "database/data-source",
+      "hacia": "config/configuration"
+    },
+    {
+      "desde": "database/data-source",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "database/data-source",
+      "hacia": "database/migrations/index"
+    },
+    {
+      "desde": "database/data-source.cli",
+      "hacia": "config/configuration"
+    },
+    {
+      "desde": "database/data-source.cli",
+      "hacia": "database/data-source"
+    },
+    {
+      "desde": "database/database.module",
+      "hacia": "config/configuration"
+    },
+    {
+      "desde": "database/database.module",
+      "hacia": "database/data-source"
+    },
+    {
+      "desde": "database/database.module",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "database/entities/auth.entities",
+      "hacia": "common/decorators/roles.decorator"
+    },
+    {
+      "desde": "database/entities/auth.entities",
+      "hacia": "database/columns"
+    },
+    {
+      "desde": "database/entities/auth.entities",
+      "hacia": "database/entities/base.entity"
+    },
+    {
+      "desde": "database/entities/base.entity",
+      "hacia": "database/columns"
+    },
+    {
+      "desde": "database/entities/catalogo.entities",
+      "hacia": "database/columns"
+    },
+    {
+      "desde": "database/entities/catalogo.entities",
+      "hacia": "database/entities/base.entity"
+    },
+    {
+      "desde": "database/entities/config.entities",
+      "hacia": "database/columns"
+    },
+    {
+      "desde": "database/entities/config.entities",
+      "hacia": "database/entities/base.entity"
+    },
+    {
+      "desde": "database/entities/correo.entities",
+      "hacia": "database/columns"
+    },
+    {
+      "desde": "database/entities/correo.entities",
+      "hacia": "database/entities/base.entity"
+    },
+    {
+      "desde": "database/entities/index",
+      "hacia": "common/decorators/roles.decorator"
+    },
+    {
+      "desde": "database/entities/index",
+      "hacia": "database/entities/auth.entities"
+    },
+    {
+      "desde": "database/entities/index",
+      "hacia": "database/entities/catalogo.entities"
+    },
+    {
+      "desde": "database/entities/index",
+      "hacia": "database/entities/catalogo.entities"
+    },
+    {
+      "desde": "database/entities/index",
+      "hacia": "database/entities/config.entities"
+    },
+    {
+      "desde": "database/entities/index",
+      "hacia": "database/entities/correo.entities"
+    },
+    {
+      "desde": "database/entities/index",
+      "hacia": "database/entities/operacion.entities"
+    },
+    {
+      "desde": "database/entities/index",
+      "hacia": "database/entities/operacion.entities"
+    },
+    {
+      "desde": "database/entities/index",
+      "hacia": "database/entities/reserva.entities"
+    },
+    {
+      "desde": "database/entities/index",
+      "hacia": "database/entities/reserva.entities"
+    },
+    {
+      "desde": "database/entities/index",
+      "hacia": "database/entities/soporte.entities"
+    },
+    {
+      "desde": "database/entities/index",
+      "hacia": "database/entities/soporte.entities"
+    },
+    {
+      "desde": "database/entities/operacion.entities",
+      "hacia": "database/columns"
+    },
+    {
+      "desde": "database/entities/operacion.entities",
+      "hacia": "database/entities/base.entity"
+    },
+    {
+      "desde": "database/entities/reserva.entities",
+      "hacia": "database/columns"
+    },
+    {
+      "desde": "database/entities/reserva.entities",
+      "hacia": "database/entities/base.entity"
+    },
+    {
+      "desde": "database/entities/reserva.entities",
+      "hacia": "database/entities/catalogo.entities"
+    },
+    {
+      "desde": "database/entities/soporte.entities",
+      "hacia": "database/columns"
+    },
+    {
+      "desde": "database/entities/soporte.entities",
+      "hacia": "database/entities/base.entity"
+    },
+    {
+      "desde": "database/importar-escapate",
+      "hacia": "config/configuration"
+    },
+    {
+      "desde": "database/importar-escapate",
+      "hacia": "database/data-source"
+    },
+    {
+      "desde": "database/importar-escapate",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "database/importar-escapate",
+      "hacia": "modules/catalogo/documento"
+    },
+    {
+      "desde": "database/importar-escapate",
+      "hacia": "modules/catalogo/documento"
+    },
+    {
+      "desde": "database/migrate",
+      "hacia": "config/configuration"
+    },
+    {
+      "desde": "database/migrate",
+      "hacia": "database/data-source"
+    },
+    {
+      "desde": "database/migrations/1794026342824-PagoNaceAprobado",
+      "hacia": "common/sql.util"
+    },
+    {
+      "desde": "database/migrations/index",
+      "hacia": "database/migrations/1794026342820-InitialSchema"
+    },
+    {
+      "desde": "database/migrations/index",
+      "hacia": "database/migrations/1794026342821-PuntoSalida"
+    },
+    {
+      "desde": "database/migrations/index",
+      "hacia": "database/migrations/1794026342822-PuntoSalidaSeleccionable"
+    },
+    {
+      "desde": "database/migrations/index",
+      "hacia": "database/migrations/1794026342823-PasajeroDocumentoImagen"
+    },
+    {
+      "desde": "database/migrations/index",
+      "hacia": "database/migrations/1794026342824-PagoNaceAprobado"
+    },
+    {
+      "desde": "database/migrations/index",
+      "hacia": "database/migrations/1794026342825-EdadesInfanteGratis"
+    },
+    {
+      "desde": "database/migrations/index",
+      "hacia": "database/migrations/1794026342826-TourDocumento"
+    },
+    {
+      "desde": "database/migrations/index",
+      "hacia": "database/migrations/1794026342827-PagoRecibo"
+    },
+    {
+      "desde": "database/migrations/index",
+      "hacia": "database/migrations/1794026342828-OtpCorreoVerificado"
+    },
+    {
+      "desde": "database/migrations/index",
+      "hacia": "database/migrations/1796753478711-AppLog"
+    },
+    {
+      "desde": "database/migrations/index",
+      "hacia": "database/migrations/1796790000000-UsuarioDebeCambiarPassword"
+    },
+    {
+      "desde": "database/migrations/index",
+      "hacia": "database/migrations/1797012687319-TourCenas"
+    },
+    {
+      "desde": "database/migrations/index",
+      "hacia": "database/migrations/1797213297690-UnidadPrecioTour"
+    },
+    {
+      "desde": "database/migrations/index",
+      "hacia": "database/migrations/1797251367315-PasajeroRolCobro"
+    },
+    {
+      "desde": "database/seed",
+      "hacia": "common/crypto.util"
+    },
+    {
+      "desde": "database/seed",
+      "hacia": "config/configuration"
+    },
+    {
+      "desde": "database/seed",
+      "hacia": "database/data-source"
+    },
+    {
+      "desde": "database/seed",
+      "hacia": "database/entities/auth.entities"
+    },
+    {
+      "desde": "database/seed",
+      "hacia": "database/entities/config.entities"
+    },
+    {
+      "desde": "database/seed",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "database/seed",
+      "hacia": "database/seed-demo"
+    },
+    {
+      "desde": "database/seed",
+      "hacia": "modules/configuracion/constantes"
+    },
+    {
+      "desde": "database/seed-demo",
+      "hacia": "common/crypto.util"
+    },
+    {
+      "desde": "database/seed-demo",
+      "hacia": "database/entities/auth.entities"
+    },
+    {
+      "desde": "database/seed-demo",
+      "hacia": "database/entities/config.entities"
+    },
+    {
+      "desde": "database/seed-demo",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "main",
+      "hacia": "app.module"
+    },
+    {
+      "desde": "main",
+      "hacia": "common/filters/problem-details.filter"
+    },
+    {
+      "desde": "main",
+      "hacia": "common/interceptors/request-id.interceptor"
+    },
+    {
+      "desde": "main",
+      "hacia": "config/configuration"
+    },
+    {
+      "desde": "main",
+      "hacia": "modules/auditoria/logs.service"
+    },
+    {
+      "desde": "main",
+      "hacia": "modules/metrics/metrics.interceptor"
+    },
+    {
+      "desde": "main",
+      "hacia": "modules/metrics/metrics.service"
+    },
+    {
+      "desde": "modules/adminfx/adminfx.controller",
+      "hacia": "common/decorators/current-user.decorator"
+    },
+    {
+      "desde": "modules/adminfx/adminfx.controller",
+      "hacia": "common/decorators/roles.decorator"
+    },
+    {
+      "desde": "modules/adminfx/adminfx.controller",
+      "hacia": "modules/adminfx/adminfx.service"
+    },
+    {
+      "desde": "modules/adminfx/adminfx.module",
+      "hacia": "modules/adminfx/adminfx.controller"
+    },
+    {
+      "desde": "modules/adminfx/adminfx.module",
+      "hacia": "modules/adminfx/adminfx.service"
+    },
+    {
+      "desde": "modules/adminfx/adminfx.module",
+      "hacia": "modules/archivos/archivos.module"
+    },
+    {
+      "desde": "modules/adminfx/adminfx.module",
+      "hacia": "modules/catalogo/catalogo.module"
+    },
+    {
+      "desde": "modules/adminfx/adminfx.module",
+      "hacia": "modules/configuracion/configuracion.module"
+    },
+    {
+      "desde": "modules/adminfx/adminfx.module",
+      "hacia": "modules/cupos/cupos.module"
+    },
+    {
+      "desde": "modules/adminfx/adminfx.module",
+      "hacia": "modules/fechas/fechas.module"
+    },
+    {
+      "desde": "modules/adminfx/adminfx.module",
+      "hacia": "modules/pagos/pagos.module"
+    },
+    {
+      "desde": "modules/adminfx/adminfx.module",
+      "hacia": "modules/reservas/reservas.module"
+    },
+    {
+      "desde": "modules/adminfx/adminfx.module",
+      "hacia": "modules/tours/tours.module"
+    },
+    {
+      "desde": "modules/adminfx/adminfx.module",
+      "hacia": "modules/usuarios/usuarios.module"
+    },
+    {
+      "desde": "modules/adminfx/adminfx.module",
+      "hacia": "modules/vouchers/vouchers.module"
+    },
+    {
+      "desde": "modules/adminfx/adminfx.service",
+      "hacia": "common/cache-ttl"
+    },
+    {
+      "desde": "modules/adminfx/adminfx.service",
+      "hacia": "common/crypto.util"
+    },
+    {
+      "desde": "modules/adminfx/adminfx.service",
+      "hacia": "common/datos-sensibles"
+    },
+    {
+      "desde": "modules/adminfx/adminfx.service",
+      "hacia": "common/decorators/current-user.decorator"
+    },
+    {
+      "desde": "modules/adminfx/adminfx.service",
+      "hacia": "common/decorators/roles.decorator"
+    },
+    {
+      "desde": "modules/adminfx/adminfx.service",
+      "hacia": "common/errors"
+    },
+    {
+      "desde": "modules/adminfx/adminfx.service",
+      "hacia": "common/pagination"
+    },
+    {
+      "desde": "modules/adminfx/adminfx.service",
+      "hacia": "common/sql.util"
+    },
+    {
+      "desde": "modules/adminfx/adminfx.service",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/adminfx/adminfx.service",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/adminfx/adminfx.service",
+      "hacia": "modules/archivos/archivos.service"
+    },
+    {
+      "desde": "modules/adminfx/adminfx.service",
+      "hacia": "modules/catalogo/catalogo.service"
+    },
+    {
+      "desde": "modules/adminfx/adminfx.service",
+      "hacia": "modules/catalogo/documento"
+    },
+    {
+      "desde": "modules/adminfx/adminfx.service",
+      "hacia": "modules/catalogo/documento"
+    },
+    {
+      "desde": "modules/adminfx/adminfx.service",
+      "hacia": "modules/configuracion/configuracion.service"
+    },
+    {
+      "desde": "modules/adminfx/adminfx.service",
+      "hacia": "modules/configuracion/tiempos-reserva"
+    },
+    {
+      "desde": "modules/adminfx/adminfx.service",
+      "hacia": "modules/cupos/cupos.service"
+    },
+    {
+      "desde": "modules/adminfx/adminfx.service",
+      "hacia": "modules/fechas/fechas.service"
+    },
+    {
+      "desde": "modules/adminfx/adminfx.service",
+      "hacia": "modules/pagos/comprobante.service"
+    },
+    {
+      "desde": "modules/adminfx/adminfx.service",
+      "hacia": "modules/pagos/pagos.service"
+    },
+    {
+      "desde": "modules/adminfx/adminfx.service",
+      "hacia": "modules/reservas/domain"
+    },
+    {
+      "desde": "modules/adminfx/adminfx.service",
+      "hacia": "modules/reservas/reserva-state-machine"
+    },
+    {
+      "desde": "modules/adminfx/adminfx.service",
+      "hacia": "modules/reservas/reservas.service"
+    },
+    {
+      "desde": "modules/adminfx/adminfx.service",
+      "hacia": "modules/serializacion/serializers"
+    },
+    {
+      "desde": "modules/adminfx/adminfx.service",
+      "hacia": "modules/tours/tours.service"
+    },
+    {
+      "desde": "modules/adminfx/adminfx.service",
+      "hacia": "modules/usuarios/usuarios.service"
+    },
+    {
+      "desde": "modules/adminfx/adminfx.service",
+      "hacia": "modules/vouchers/vouchers.service"
+    },
+    {
+      "desde": "modules/archivos/archivos.controller",
+      "hacia": "common/decorators/current-user.decorator"
+    },
+    {
+      "desde": "modules/archivos/archivos.controller",
+      "hacia": "common/decorators/roles.decorator"
+    },
+    {
+      "desde": "modules/archivos/archivos.controller",
+      "hacia": "common/errors"
+    },
+    {
+      "desde": "modules/archivos/archivos.controller",
+      "hacia": "modules/archivos/archivos.service"
+    },
+    {
+      "desde": "modules/archivos/archivos.controller",
+      "hacia": "modules/auditoria/auditoria.service"
+    },
+    {
+      "desde": "modules/archivos/archivos.module",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/archivos/archivos.module",
+      "hacia": "modules/archivos/archivos.controller"
+    },
+    {
+      "desde": "modules/archivos/archivos.module",
+      "hacia": "modules/archivos/archivos.service"
+    },
+    {
+      "desde": "modules/archivos/archivos.service",
+      "hacia": "config/configuration"
+    },
+    {
+      "desde": "modules/archivos/archivos.service",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/archivos/archivos.service",
+      "hacia": "modules/archivos/storage/local-storage.adapter"
+    },
+    {
+      "desde": "modules/archivos/archivos.service",
+      "hacia": "modules/archivos/storage/storage.factory"
+    },
+    {
+      "desde": "modules/archivos/archivos.service",
+      "hacia": "modules/archivos/storage/storage.types"
+    },
+    {
+      "desde": "modules/archivos/storage/local-storage.adapter",
+      "hacia": "modules/archivos/storage/storage.types"
+    },
+    {
+      "desde": "modules/archivos/storage/s3-storage.adapter",
+      "hacia": "modules/archivos/storage/storage.types"
+    },
+    {
+      "desde": "modules/archivos/storage/storage.factory",
+      "hacia": "config/configuration"
+    },
+    {
+      "desde": "modules/archivos/storage/storage.factory",
+      "hacia": "modules/archivos/storage/local-storage.adapter"
+    },
+    {
+      "desde": "modules/archivos/storage/storage.factory",
+      "hacia": "modules/archivos/storage/s3-storage.adapter"
+    },
+    {
+      "desde": "modules/archivos/storage/storage.factory",
+      "hacia": "modules/archivos/storage/storage.types"
+    },
+    {
+      "desde": "modules/auditoria/auditoria.controller",
+      "hacia": "common/decorators/roles.decorator"
+    },
+    {
+      "desde": "modules/auditoria/auditoria.controller",
+      "hacia": "modules/auditoria/auditoria.service"
+    },
+    {
+      "desde": "modules/auditoria/auditoria.controller",
+      "hacia": "modules/auditoria/logs.service"
+    },
+    {
+      "desde": "modules/auditoria/auditoria.module",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/auditoria/auditoria.module",
+      "hacia": "modules/auditoria/auditoria.controller"
+    },
+    {
+      "desde": "modules/auditoria/auditoria.module",
+      "hacia": "modules/auditoria/auditoria.service"
+    },
+    {
+      "desde": "modules/auditoria/auditoria.module",
+      "hacia": "modules/auditoria/logs.service"
+    },
+    {
+      "desde": "modules/auditoria/auditoria.service",
+      "hacia": "common/crypto.util"
+    },
+    {
+      "desde": "modules/auditoria/auditoria.service",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/auditoria/logs.service",
+      "hacia": "common/sql.util"
+    },
+    {
+      "desde": "modules/auditoria/logs.service",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/auth/auth.controller",
+      "hacia": "common/decorators/current-user.decorator"
+    },
+    {
+      "desde": "modules/auth/auth.controller",
+      "hacia": "common/decorators/roles.decorator"
+    },
+    {
+      "desde": "modules/auth/auth.controller",
+      "hacia": "common/refresh-cookie"
+    },
+    {
+      "desde": "modules/auth/auth.controller",
+      "hacia": "config/configuration"
+    },
+    {
+      "desde": "modules/auth/auth.controller",
+      "hacia": "modules/auth/auth.dto"
+    },
+    {
+      "desde": "modules/auth/auth.controller",
+      "hacia": "modules/auth/auth.service"
+    },
+    {
+      "desde": "modules/auth/auth.module",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/auth/auth.module",
+      "hacia": "modules/auth/auth.controller"
+    },
+    {
+      "desde": "modules/auth/auth.module",
+      "hacia": "modules/auth/auth.service"
+    },
+    {
+      "desde": "modules/auth/auth.service",
+      "hacia": "common/crypto.util"
+    },
+    {
+      "desde": "modules/auth/auth.service",
+      "hacia": "common/errors"
+    },
+    {
+      "desde": "modules/auth/auth.service",
+      "hacia": "config/configuration"
+    },
+    {
+      "desde": "modules/auth/auth.service",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/auth/auth.service",
+      "hacia": "modules/auth/auth.dto"
+    },
+    {
+      "desde": "modules/catalogo/catalogo.module",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/catalogo/catalogo.module",
+      "hacia": "modules/catalogo/catalogo.service"
+    },
+    {
+      "desde": "modules/catalogo/catalogo.service",
+      "hacia": "common/errors"
+    },
+    {
+      "desde": "modules/catalogo/catalogo.service",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/catalogo/catalogo.service",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/catalogo/catalogo.service",
+      "hacia": "modules/catalogo/documento"
+    },
+    {
+      "desde": "modules/catalogo/catalogo.service",
+      "hacia": "modules/catalogo/documento"
+    },
+    {
+      "desde": "modules/catalogo/documento",
+      "hacia": "common/errors"
+    },
+    {
+      "desde": "modules/catalogo/documento",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/catalogo/documento",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/catalogo/documento",
+      "hacia": "modules/reservas/domain"
+    },
+    {
+      "desde": "modules/configuracion/configuracion.controller",
+      "hacia": "common/decorators/current-user.decorator"
+    },
+    {
+      "desde": "modules/configuracion/configuracion.controller",
+      "hacia": "common/decorators/roles.decorator"
+    },
+    {
+      "desde": "modules/configuracion/configuracion.controller",
+      "hacia": "modules/configuracion/configuracion.service"
+    },
+    {
+      "desde": "modules/configuracion/configuracion.module",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/configuracion/configuracion.module",
+      "hacia": "modules/configuracion/configuracion.controller"
+    },
+    {
+      "desde": "modules/configuracion/configuracion.module",
+      "hacia": "modules/configuracion/configuracion.service"
+    },
+    {
+      "desde": "modules/configuracion/configuracion.service",
+      "hacia": "common/crypto.util"
+    },
+    {
+      "desde": "modules/configuracion/configuracion.service",
+      "hacia": "common/errors"
+    },
+    {
+      "desde": "modules/configuracion/configuracion.service",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/configuracion/configuracion.service",
+      "hacia": "modules/configuracion/constantes"
+    },
+    {
+      "desde": "modules/configuracion/tiempos-reserva",
+      "hacia": "common/errors"
+    },
+    {
+      "desde": "modules/correo/correo.module",
+      "hacia": "database/entities/correo.entities"
+    },
+    {
+      "desde": "modules/correo/correo.module",
+      "hacia": "database/entities/correo.entities"
+    },
+    {
+      "desde": "modules/correo/correo.module",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/correo/correo.module",
+      "hacia": "modules/correo/otp.service"
+    },
+    {
+      "desde": "modules/correo/correo.module",
+      "hacia": "modules/correo/otp.store"
+    },
+    {
+      "desde": "modules/correo/otp.service",
+      "hacia": "common/errors"
+    },
+    {
+      "desde": "modules/correo/otp.service",
+      "hacia": "config/configuration"
+    },
+    {
+      "desde": "modules/correo/otp.service",
+      "hacia": "modules/correo/otp.store"
+    },
+    {
+      "desde": "modules/correo/otp.service",
+      "hacia": "modules/metrics/metrics.service"
+    },
+    {
+      "desde": "modules/correo/otp.store",
+      "hacia": "database/entities/correo.entities"
+    },
+    {
+      "desde": "modules/correo/otp.store",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/cupos/cupos.module",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/cupos/cupos.module",
+      "hacia": "modules/cupos/cupos.service"
+    },
+    {
+      "desde": "modules/cupos/cupos.service",
+      "hacia": "common/errors"
+    },
+    {
+      "desde": "modules/cupos/cupos.service",
+      "hacia": "common/sql.util"
+    },
+    {
+      "desde": "modules/cupos/cupos.service",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/exportaciones/exportaciones.controller",
+      "hacia": "common/decorators/current-user.decorator"
+    },
+    {
+      "desde": "modules/exportaciones/exportaciones.controller",
+      "hacia": "common/decorators/roles.decorator"
+    },
+    {
+      "desde": "modules/exportaciones/exportaciones.controller",
+      "hacia": "common/errors"
+    },
+    {
+      "desde": "modules/exportaciones/exportaciones.controller",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/exportaciones/exportaciones.controller",
+      "hacia": "modules/exportaciones/exportaciones.service"
+    },
+    {
+      "desde": "modules/exportaciones/exportaciones.module",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/exportaciones/exportaciones.module",
+      "hacia": "modules/archivos/archivos.module"
+    },
+    {
+      "desde": "modules/exportaciones/exportaciones.module",
+      "hacia": "modules/exportaciones/exportaciones.controller"
+    },
+    {
+      "desde": "modules/exportaciones/exportaciones.module",
+      "hacia": "modules/exportaciones/exportaciones.service"
+    },
+    {
+      "desde": "modules/exportaciones/exportaciones.service",
+      "hacia": "common/datos-sensibles"
+    },
+    {
+      "desde": "modules/exportaciones/exportaciones.service",
+      "hacia": "common/decorators/current-user.decorator"
+    },
+    {
+      "desde": "modules/exportaciones/exportaciones.service",
+      "hacia": "common/decorators/roles.decorator"
+    },
+    {
+      "desde": "modules/exportaciones/exportaciones.service",
+      "hacia": "common/errors"
+    },
+    {
+      "desde": "modules/exportaciones/exportaciones.service",
+      "hacia": "common/sql.util"
+    },
+    {
+      "desde": "modules/exportaciones/exportaciones.service",
+      "hacia": "config/configuration"
+    },
+    {
+      "desde": "modules/exportaciones/exportaciones.service",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/exportaciones/exportaciones.service",
+      "hacia": "modules/archivos/archivos.service"
+    },
+    {
+      "desde": "modules/exportaciones/exportaciones.service",
+      "hacia": "modules/reservas/domain"
+    },
+    {
+      "desde": "modules/exportaciones/exportaciones.service",
+      "hacia": "modules/serializacion/serializers"
+    },
+    {
+      "desde": "modules/fechas/fechas.controller",
+      "hacia": "common/decorators/current-user.decorator"
+    },
+    {
+      "desde": "modules/fechas/fechas.controller",
+      "hacia": "common/decorators/roles.decorator"
+    },
+    {
+      "desde": "modules/fechas/fechas.controller",
+      "hacia": "modules/fechas/fechas.dto"
+    },
+    {
+      "desde": "modules/fechas/fechas.controller",
+      "hacia": "modules/fechas/fechas.service"
+    },
+    {
+      "desde": "modules/fechas/fechas.dto",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/fechas/fechas.module",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/fechas/fechas.module",
+      "hacia": "modules/fechas/fechas.controller"
+    },
+    {
+      "desde": "modules/fechas/fechas.module",
+      "hacia": "modules/fechas/fechas.service"
+    },
+    {
+      "desde": "modules/fechas/fechas.service",
+      "hacia": "common/errors"
+    },
+    {
+      "desde": "modules/fechas/fechas.service",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/fechas/fechas.service",
+      "hacia": "modules/fechas/fechas.dto"
+    },
+    {
+      "desde": "modules/health/health.controller",
+      "hacia": "common/decorators/roles.decorator"
+    },
+    {
+      "desde": "modules/health/health.controller",
+      "hacia": "common/errors"
+    },
+    {
+      "desde": "modules/health/health.module",
+      "hacia": "modules/health/health.controller"
+    },
+    {
+      "desde": "modules/jobs/jobs.module",
+      "hacia": "modules/exportaciones/exportaciones.module"
+    },
+    {
+      "desde": "modules/jobs/jobs.module",
+      "hacia": "modules/jobs/jobs.service"
+    },
+    {
+      "desde": "modules/jobs/jobs.module",
+      "hacia": "modules/notificaciones/notificaciones.module"
+    },
+    {
+      "desde": "modules/jobs/jobs.module",
+      "hacia": "modules/vouchers/vouchers.module"
+    },
+    {
+      "desde": "modules/jobs/jobs.service",
+      "hacia": "common/sql.util"
+    },
+    {
+      "desde": "modules/jobs/jobs.service",
+      "hacia": "modules/auditoria/logs.service"
+    },
+    {
+      "desde": "modules/jobs/jobs.service",
+      "hacia": "modules/exportaciones/exportaciones.service"
+    },
+    {
+      "desde": "modules/jobs/jobs.service",
+      "hacia": "modules/notificaciones/notificaciones.service"
+    },
+    {
+      "desde": "modules/jobs/jobs.service",
+      "hacia": "modules/vouchers/vouchers.service"
+    },
+    {
+      "desde": "modules/metrics/metrics.controller",
+      "hacia": "common/decorators/roles.decorator"
+    },
+    {
+      "desde": "modules/metrics/metrics.controller",
+      "hacia": "modules/metrics/metrics.service"
+    },
+    {
+      "desde": "modules/metrics/metrics.interceptor",
+      "hacia": "modules/metrics/metrics.service"
+    },
+    {
+      "desde": "modules/metrics/metrics.module",
+      "hacia": "modules/metrics/metrics.controller"
+    },
+    {
+      "desde": "modules/metrics/metrics.module",
+      "hacia": "modules/metrics/metrics.service"
+    },
+    {
+      "desde": "modules/notificaciones/notificaciones.controller",
+      "hacia": "common/decorators/current-user.decorator"
+    },
+    {
+      "desde": "modules/notificaciones/notificaciones.controller",
+      "hacia": "modules/notificaciones/notificaciones.service"
+    },
+    {
+      "desde": "modules/notificaciones/notificaciones.gateway",
+      "hacia": "common/ws.util"
+    },
+    {
+      "desde": "modules/notificaciones/notificaciones.module",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/notificaciones/notificaciones.module",
+      "hacia": "modules/notificaciones/notificaciones.controller"
+    },
+    {
+      "desde": "modules/notificaciones/notificaciones.module",
+      "hacia": "modules/notificaciones/notificaciones.gateway"
+    },
+    {
+      "desde": "modules/notificaciones/notificaciones.module",
+      "hacia": "modules/notificaciones/notificaciones.service"
+    },
+    {
+      "desde": "modules/notificaciones/notificaciones.service",
+      "hacia": "common/decorators/roles.decorator"
+    },
+    {
+      "desde": "modules/notificaciones/notificaciones.service",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/notificaciones/notificaciones.service",
+      "hacia": "modules/notificaciones/notificaciones.gateway"
+    },
+    {
+      "desde": "modules/notificaciones/notificaciones.service",
+      "hacia": "modules/serializacion/serializers"
+    },
+    {
+      "desde": "modules/pagos/comprobante.service",
+      "hacia": "common/errors"
+    },
+    {
+      "desde": "modules/pagos/comprobante.service",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/pagos/comprobante.service",
+      "hacia": "modules/archivos/archivos.service"
+    },
+    {
+      "desde": "modules/pagos/comprobante.service",
+      "hacia": "modules/configuracion/configuracion.service"
+    },
+    {
+      "desde": "modules/pagos/comprobante.service",
+      "hacia": "modules/pagos/comprobante-template"
+    },
+    {
+      "desde": "modules/pagos/comprobante.service",
+      "hacia": "modules/reservas/domain"
+    },
+    {
+      "desde": "modules/pagos/comprobante.service",
+      "hacia": "modules/vouchers/logo-escapate"
+    },
+    {
+      "desde": "modules/pagos/comprobante.service",
+      "hacia": "modules/vouchers/voucher-pdf.service"
+    },
+    {
+      "desde": "modules/pagos/pagos.controller",
+      "hacia": "common/decorators/current-user.decorator"
+    },
+    {
+      "desde": "modules/pagos/pagos.controller",
+      "hacia": "common/decorators/roles.decorator"
+    },
+    {
+      "desde": "modules/pagos/pagos.controller",
+      "hacia": "modules/pagos/pagos.dto"
+    },
+    {
+      "desde": "modules/pagos/pagos.controller",
+      "hacia": "modules/pagos/pagos.service"
+    },
+    {
+      "desde": "modules/pagos/pagos.module",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/pagos/pagos.module",
+      "hacia": "modules/archivos/archivos.module"
+    },
+    {
+      "desde": "modules/pagos/pagos.module",
+      "hacia": "modules/configuracion/configuracion.module"
+    },
+    {
+      "desde": "modules/pagos/pagos.module",
+      "hacia": "modules/pagos/comprobante.service"
+    },
+    {
+      "desde": "modules/pagos/pagos.module",
+      "hacia": "modules/pagos/pagos.controller"
+    },
+    {
+      "desde": "modules/pagos/pagos.module",
+      "hacia": "modules/pagos/pagos.service"
+    },
+    {
+      "desde": "modules/pagos/pagos.module",
+      "hacia": "modules/reservas/reservas.module"
+    },
+    {
+      "desde": "modules/pagos/pagos.module",
+      "hacia": "modules/vouchers/vouchers.module"
+    },
+    {
+      "desde": "modules/pagos/pagos.service",
+      "hacia": "common/errors"
+    },
+    {
+      "desde": "modules/pagos/pagos.service",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/pagos/pagos.service",
+      "hacia": "database/entities/operacion.entities"
+    },
+    {
+      "desde": "modules/publico/enlace-auth.guard",
+      "hacia": "common/errors"
+    },
+    {
+      "desde": "modules/publico/enlace-auth.guard",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/publico/enlace-auth.guard",
+      "hacia": "modules/reservas/reserva-state-machine"
+    },
+    {
+      "desde": "modules/publico/otp-limite.guard",
+      "hacia": "common/guards/limite-intentos.guard"
+    },
+    {
+      "desde": "modules/publico/publico.controller",
+      "hacia": "common/decorators/roles.decorator"
+    },
+    {
+      "desde": "modules/publico/publico.controller",
+      "hacia": "modules/publico/enlace-auth.guard"
+    },
+    {
+      "desde": "modules/publico/publico.controller",
+      "hacia": "modules/publico/otp-limite.guard"
+    },
+    {
+      "desde": "modules/publico/publico.controller",
+      "hacia": "modules/publico/publico.service"
+    },
+    {
+      "desde": "modules/publico/publico.module",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/publico/publico.module",
+      "hacia": "modules/archivos/archivos.module"
+    },
+    {
+      "desde": "modules/publico/publico.module",
+      "hacia": "modules/configuracion/configuracion.module"
+    },
+    {
+      "desde": "modules/publico/publico.module",
+      "hacia": "modules/correo/correo.module"
+    },
+    {
+      "desde": "modules/publico/publico.module",
+      "hacia": "modules/cupos/cupos.module"
+    },
+    {
+      "desde": "modules/publico/publico.module",
+      "hacia": "modules/pagos/pagos.module"
+    },
+    {
+      "desde": "modules/publico/publico.module",
+      "hacia": "modules/publico/enlace-auth.guard"
+    },
+    {
+      "desde": "modules/publico/publico.module",
+      "hacia": "modules/publico/otp-limite.guard"
+    },
+    {
+      "desde": "modules/publico/publico.module",
+      "hacia": "modules/publico/publico.controller"
+    },
+    {
+      "desde": "modules/publico/publico.module",
+      "hacia": "modules/publico/publico.service"
+    },
+    {
+      "desde": "modules/publico/publico.module",
+      "hacia": "modules/reservas/reservas.module"
+    },
+    {
+      "desde": "modules/publico/publico.module",
+      "hacia": "modules/vouchers/vouchers.module"
+    },
+    {
+      "desde": "modules/publico/publico.service",
+      "hacia": "common/cache-ttl"
+    },
+    {
+      "desde": "modules/publico/publico.service",
+      "hacia": "common/crypto.util"
+    },
+    {
+      "desde": "modules/publico/publico.service",
+      "hacia": "common/datos-sensibles"
+    },
+    {
+      "desde": "modules/publico/publico.service",
+      "hacia": "common/errors"
+    },
+    {
+      "desde": "modules/publico/publico.service",
+      "hacia": "config/configuration"
+    },
+    {
+      "desde": "modules/publico/publico.service",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/publico/publico.service",
+      "hacia": "modules/archivos/archivos.service"
+    },
+    {
+      "desde": "modules/publico/publico.service",
+      "hacia": "modules/configuracion/configuracion.service"
+    },
+    {
+      "desde": "modules/publico/publico.service",
+      "hacia": "modules/correo/otp.service"
+    },
+    {
+      "desde": "modules/publico/publico.service",
+      "hacia": "modules/cupos/cupos.service"
+    },
+    {
+      "desde": "modules/publico/publico.service",
+      "hacia": "modules/pagos/comprobante.service"
+    },
+    {
+      "desde": "modules/publico/publico.service",
+      "hacia": "modules/pagos/pagos.service"
+    },
+    {
+      "desde": "modules/publico/publico.service",
+      "hacia": "modules/reservas/domain"
+    },
+    {
+      "desde": "modules/publico/publico.service",
+      "hacia": "modules/reservas/reserva-state-machine"
+    },
+    {
+      "desde": "modules/publico/publico.service",
+      "hacia": "modules/serializacion/serializers"
+    },
+    {
+      "desde": "modules/publico/publico.service",
+      "hacia": "modules/vouchers/vouchers.service"
+    },
+    {
+      "desde": "modules/reportes/reportes.controller",
+      "hacia": "common/decorators/roles.decorator"
+    },
+    {
+      "desde": "modules/reportes/reportes.controller",
+      "hacia": "common/errors"
+    },
+    {
+      "desde": "modules/reportes/reportes.controller",
+      "hacia": "common/sql.util"
+    },
+    {
+      "desde": "modules/reportes/reportes.module",
+      "hacia": "modules/reportes/reportes.controller"
+    },
+    {
+      "desde": "modules/reservas/domain",
+      "hacia": "common/errors"
+    },
+    {
+      "desde": "modules/reservas/progreso",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/reservas/reserva-state-machine",
+      "hacia": "common/crypto.util"
+    },
+    {
+      "desde": "modules/reservas/reserva-state-machine",
+      "hacia": "common/errors"
+    },
+    {
+      "desde": "modules/reservas/reserva-state-machine",
+      "hacia": "common/sql.util"
+    },
+    {
+      "desde": "modules/reservas/reserva-state-machine",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/reservas/reserva-state-machine",
+      "hacia": "database/entities/reserva.entities"
+    },
+    {
+      "desde": "modules/reservas/reserva-state-machine",
+      "hacia": "database/entities/soporte.entities"
+    },
+    {
+      "desde": "modules/reservas/reserva-state-machine",
+      "hacia": "modules/configuracion/configuracion.service"
+    },
+    {
+      "desde": "modules/reservas/reserva-state-machine",
+      "hacia": "modules/cupos/cupos.service"
+    },
+    {
+      "desde": "modules/reservas/reservas.controller",
+      "hacia": "common/decorators/current-user.decorator"
+    },
+    {
+      "desde": "modules/reservas/reservas.controller",
+      "hacia": "common/decorators/roles.decorator"
+    },
+    {
+      "desde": "modules/reservas/reservas.controller",
+      "hacia": "modules/reservas/reservas.dto"
+    },
+    {
+      "desde": "modules/reservas/reservas.controller",
+      "hacia": "modules/reservas/reservas.service"
+    },
+    {
+      "desde": "modules/reservas/reservas.module",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/reservas/reservas.module",
+      "hacia": "modules/configuracion/configuracion.module"
+    },
+    {
+      "desde": "modules/reservas/reservas.module",
+      "hacia": "modules/cupos/cupos.module"
+    },
+    {
+      "desde": "modules/reservas/reservas.module",
+      "hacia": "modules/reservas/reserva-state-machine"
+    },
+    {
+      "desde": "modules/reservas/reservas.module",
+      "hacia": "modules/reservas/reservas.controller"
+    },
+    {
+      "desde": "modules/reservas/reservas.module",
+      "hacia": "modules/reservas/reservas.service"
+    },
+    {
+      "desde": "modules/reservas/reservas.service",
+      "hacia": "common/errors"
+    },
+    {
+      "desde": "modules/reservas/reservas.service",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/reservas/reservas.service",
+      "hacia": "modules/cupos/cupos.service"
+    },
+    {
+      "desde": "modules/reservas/reservas.service",
+      "hacia": "modules/reservas/progreso"
+    },
+    {
+      "desde": "modules/reservas/reservas.service",
+      "hacia": "modules/reservas/reserva-state-machine"
+    },
+    {
+      "desde": "modules/reservas/reservas.service",
+      "hacia": "modules/reservas/reservas.dto"
+    },
+    {
+      "desde": "modules/serializacion/serializers",
+      "hacia": "common/datos-sensibles"
+    },
+    {
+      "desde": "modules/serializacion/serializers",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/setup/setup-limite.guard",
+      "hacia": "common/guards/limite-intentos.guard"
+    },
+    {
+      "desde": "modules/setup/setup.controller",
+      "hacia": "common/decorators/roles.decorator"
+    },
+    {
+      "desde": "modules/setup/setup.controller",
+      "hacia": "common/refresh-cookie"
+    },
+    {
+      "desde": "modules/setup/setup.controller",
+      "hacia": "config/configuration"
+    },
+    {
+      "desde": "modules/setup/setup.controller",
+      "hacia": "modules/setup/setup-limite.guard"
+    },
+    {
+      "desde": "modules/setup/setup.controller",
+      "hacia": "modules/setup/setup.dto"
+    },
+    {
+      "desde": "modules/setup/setup.controller",
+      "hacia": "modules/setup/setup.service"
+    },
+    {
+      "desde": "modules/setup/setup.module",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/setup/setup.module",
+      "hacia": "modules/auth/auth.module"
+    },
+    {
+      "desde": "modules/setup/setup.module",
+      "hacia": "modules/setup/setup-limite.guard"
+    },
+    {
+      "desde": "modules/setup/setup.module",
+      "hacia": "modules/setup/setup.controller"
+    },
+    {
+      "desde": "modules/setup/setup.module",
+      "hacia": "modules/setup/setup.service"
+    },
+    {
+      "desde": "modules/setup/setup.service",
+      "hacia": "common/crypto.util"
+    },
+    {
+      "desde": "modules/setup/setup.service",
+      "hacia": "common/errors"
+    },
+    {
+      "desde": "modules/setup/setup.service",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/setup/setup.service",
+      "hacia": "modules/auditoria/auditoria.service"
+    },
+    {
+      "desde": "modules/setup/setup.service",
+      "hacia": "modules/auth/auth.service"
+    },
+    {
+      "desde": "modules/setup/setup.service",
+      "hacia": "modules/setup/setup.dto"
+    },
+    {
+      "desde": "modules/tours/tours.controller",
+      "hacia": "common/decorators/current-user.decorator"
+    },
+    {
+      "desde": "modules/tours/tours.controller",
+      "hacia": "common/decorators/roles.decorator"
+    },
+    {
+      "desde": "modules/tours/tours.controller",
+      "hacia": "modules/tours/tours.dto"
+    },
+    {
+      "desde": "modules/tours/tours.controller",
+      "hacia": "modules/tours/tours.service"
+    },
+    {
+      "desde": "modules/tours/tours.dto",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/tours/tours.module",
+      "hacia": "modules/cupos/cupos.module"
+    },
+    {
+      "desde": "modules/tours/tours.module",
+      "hacia": "modules/tours/tours.controller"
+    },
+    {
+      "desde": "modules/tours/tours.module",
+      "hacia": "modules/tours/tours.service"
+    },
+    {
+      "desde": "modules/tours/tours.service",
+      "hacia": "common/crypto.util"
+    },
+    {
+      "desde": "modules/tours/tours.service",
+      "hacia": "common/errors"
+    },
+    {
+      "desde": "modules/tours/tours.service",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/tours/tours.service",
+      "hacia": "modules/tours/tours.dto"
+    },
+    {
+      "desde": "modules/usuarios/usuarios.controller",
+      "hacia": "common/decorators/current-user.decorator"
+    },
+    {
+      "desde": "modules/usuarios/usuarios.controller",
+      "hacia": "common/decorators/roles.decorator"
+    },
+    {
+      "desde": "modules/usuarios/usuarios.controller",
+      "hacia": "modules/usuarios/usuarios.dto"
+    },
+    {
+      "desde": "modules/usuarios/usuarios.controller",
+      "hacia": "modules/usuarios/usuarios.service"
+    },
+    {
+      "desde": "modules/usuarios/usuarios.dto",
+      "hacia": "common/decorators/roles.decorator"
+    },
+    {
+      "desde": "modules/usuarios/usuarios.module",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/usuarios/usuarios.module",
+      "hacia": "modules/usuarios/usuarios.controller"
+    },
+    {
+      "desde": "modules/usuarios/usuarios.module",
+      "hacia": "modules/usuarios/usuarios.service"
+    },
+    {
+      "desde": "modules/usuarios/usuarios.service",
+      "hacia": "common/crypto.util"
+    },
+    {
+      "desde": "modules/usuarios/usuarios.service",
+      "hacia": "common/decorators/roles.decorator"
+    },
+    {
+      "desde": "modules/usuarios/usuarios.service",
+      "hacia": "common/errors"
+    },
+    {
+      "desde": "modules/usuarios/usuarios.service",
+      "hacia": "config/configuration"
+    },
+    {
+      "desde": "modules/usuarios/usuarios.service",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/usuarios/usuarios.service",
+      "hacia": "modules/usuarios/usuarios.dto"
+    },
+    {
+      "desde": "modules/vouchers/voucher-template",
+      "hacia": "modules/vouchers/logo-escapate"
+    },
+    {
+      "desde": "modules/vouchers/vouchers.controller",
+      "hacia": "common/decorators/roles.decorator"
+    },
+    {
+      "desde": "modules/vouchers/vouchers.controller",
+      "hacia": "modules/vouchers/vouchers.service"
+    },
+    {
+      "desde": "modules/vouchers/vouchers.gateway",
+      "hacia": "common/ws.util"
+    },
+    {
+      "desde": "modules/vouchers/vouchers.gateway",
+      "hacia": "modules/reservas/reserva-state-machine"
+    },
+    {
+      "desde": "modules/vouchers/vouchers.module",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/vouchers/vouchers.module",
+      "hacia": "modules/archivos/archivos.module"
+    },
+    {
+      "desde": "modules/vouchers/vouchers.module",
+      "hacia": "modules/correo/correo.module"
+    },
+    {
+      "desde": "modules/vouchers/vouchers.module",
+      "hacia": "modules/reservas/reservas.module"
+    },
+    {
+      "desde": "modules/vouchers/vouchers.module",
+      "hacia": "modules/vouchers/voucher-pdf.service"
+    },
+    {
+      "desde": "modules/vouchers/vouchers.module",
+      "hacia": "modules/vouchers/vouchers.controller"
+    },
+    {
+      "desde": "modules/vouchers/vouchers.module",
+      "hacia": "modules/vouchers/vouchers.gateway"
+    },
+    {
+      "desde": "modules/vouchers/vouchers.module",
+      "hacia": "modules/vouchers/vouchers.service"
+    },
+    {
+      "desde": "modules/vouchers/vouchers.service",
+      "hacia": "common/crypto.util"
+    },
+    {
+      "desde": "modules/vouchers/vouchers.service",
+      "hacia": "common/errors"
+    },
+    {
+      "desde": "modules/vouchers/vouchers.service",
+      "hacia": "common/sql.util"
+    },
+    {
+      "desde": "modules/vouchers/vouchers.service",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/vouchers/vouchers.service",
+      "hacia": "modules/archivos/archivos.service"
+    },
+    {
+      "desde": "modules/vouchers/vouchers.service",
+      "hacia": "modules/correo/otp.service"
+    },
+    {
+      "desde": "modules/vouchers/vouchers.service",
+      "hacia": "modules/reservas/domain"
+    },
+    {
+      "desde": "modules/vouchers/vouchers.service",
+      "hacia": "modules/vouchers/voucher-pdf.service"
+    },
+    {
+      "desde": "modules/vouchers/vouchers.service",
+      "hacia": "modules/vouchers/voucher-template"
+    },
+    {
+      "desde": "modules/vouchers/vouchers.service",
+      "hacia": "modules/vouchers/vouchers.gateway"
+    },
+    {
+      "desde": "scripts/cambiar-password",
+      "hacia": "common/crypto.util"
+    },
+    {
+      "desde": "scripts/duplicar-tour",
+      "hacia": "config/configuration"
+    },
+    {
+      "desde": "scripts/duplicar-tour",
+      "hacia": "database/data-source"
+    },
+    {
+      "desde": "scripts/duplicar-tour",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "scripts/duplicar-tour",
+      "hacia": "modules/catalogo/documento"
+    },
+    {
+      "desde": "scripts/duplicar-tour",
+      "hacia": "modules/catalogo/documento"
+    },
+    {
+      "desde": "scripts/duplicar-tour",
+      "hacia": "modules/tours/tours.service"
+    },
+    {
+      "desde": "scripts/reset-password-prod",
+      "hacia": "common/crypto.util"
+    }
+  ]
+}

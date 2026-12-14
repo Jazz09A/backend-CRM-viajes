@@ -73,6 +73,10 @@ export class ArchivosService {
     return guardado.id;
   }
 
+  async obtener(archivoId: string): Promise<Archivo | null> {
+    return this.archivos.findOne({ where: { id: archivoId } });
+  }
+
   /**
    * Genera una URL firmada temporal para descarga.
    */

@@ -83,11 +83,10 @@ import {
   politicaPublica,
   promoPublica,
   tarifaPublica,
-  tasaPublica,
   terminosPublico,
   tourPublico,
   voucherPublico,
-} from '../publico/serializers';
+} from '../serializacion/serializers';
 
 const iso = (d?: Date | string | null) => (d ? new Date(d).toISOString() : null);
 const num = (v: unknown) => Number(v ?? 0);
@@ -2169,7 +2168,7 @@ export class AdminFxService {
     };
   }
 
-  async guardarFormulario(tourId: string, body: { definicion: { campos: Record<string, unknown>[] } }, usuarioId: string) {
+  async guardarFormulario(tourId: string, body: { definicion: { campos: Record<string, unknown>[] } }, _usuarioId: string) {
     const campos = body.definicion?.campos ?? [];
     // Validación básica de estructura (la validación de dominio completa corre en el flujo público).
     const ids = new Set<string>();

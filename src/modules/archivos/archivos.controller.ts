@@ -1,13 +1,10 @@
 import { Controller, Get, Param, Post, Req, Res } from '@nestjs/common';
 import { FastifyReply, FastifyRequest } from 'fastify';
-import { Archivo } from '../../database/entities';
 import { ApiError } from '../../common/errors';
 import { Roles, Public } from '../../common/decorators/roles.decorator';
 import { CurrentUser, UsuarioActual } from '../../common/decorators/current-user.decorator';
 import { ArchivosService } from './archivos.service';
 import { AuditoriaService } from '../auditoria/auditoria.service';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
 
 const MAX_BYTES = 10 * 1024 * 1024; // 10 MB (spec 7)
 const MIMES_OK = new Set(['image/jpeg', 'image/png', 'image/webp', 'application/pdf']);
@@ -21,7 +18,6 @@ export class ArchivosController {
   constructor(
     private readonly archivosService: ArchivosService,
     private readonly auditoria: AuditoriaService,
-    @InjectRepository(Archivo) private readonly archivos: Repository<Archivo>,
   ) {}
 
   @Post()
@@ -80,7 +76,7 @@ export class ArchivosController {
     const url = await this.archivosService.obtenerUrlFirmada(id);
     // La foto del documento de identidad es un dato sensible: cada consulta
     // de su URL firmada queda registrada en la auditoría (SPEC/SEG).
-    const archivo = await this.archivos.findOne({ where: { id } });
+    const archivo = await this.archivosService.obtener(id);
     if (archivo?.proposito === 'documento_identidad') {
       await this.auditoria.registrar({
         actorTipo: 'usuario',
@@ -96,6 +92,6 @@ export class ArchivosController {
   @Get(':id')
   obtener(@Param('id') id: string) {
     // Endpoint temporal para compatibilidad; preferir :id/url en lo adelante
-    return this.archivos.findOne({ where: { id } });
+    return this.archivosService.obtener(id);
   }
 }

@@ -8,7 +8,6 @@ import {
   CodigoPromocional,
   CupoOpcion,
   EnlaceReserva,
-  FechaSobrecupo,
   FechaTour,
   Firma,
   MetodoPago,

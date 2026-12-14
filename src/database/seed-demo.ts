@@ -19,7 +19,6 @@ import {
 import { Usuario } from './entities/auth.entities';
 import { Configuracion } from './entities/config.entities';
 import { hashPassword } from '../common/crypto.util';
-import { cifrarTexto } from '../common/datos-sensibles';
 
 /**
  * Datos demo equivalentes al seed del frontend (`src/lib/mock/seed.ts`).
@@ -741,7 +740,6 @@ export async function ejecutarSeedDemo(ds: DataSource): Promise<void> {
     }
   }
 
-  // eslint-disable-next-line no-console
   console.log('Seed demo completado (usuarios, catálogo, fechas, tarifas, métodos, tasa, promos)');
 }
 

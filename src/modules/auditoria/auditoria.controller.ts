@@ -1,4 +1,4 @@
-import { Controller, Get, Param, Query } from '@nestjs/common';
+import { Controller, Get, Query } from '@nestjs/common';
 import { AuditoriaService } from './auditoria.service';
 import { LogsService } from './logs.service';
 import { Roles } from '../../common/decorators/roles.decorator';

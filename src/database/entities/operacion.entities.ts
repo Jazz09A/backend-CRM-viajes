@@ -1,7 +1,6 @@
 import { IsoDateTransformer } from '../columns';
 import { Column, Entity, Index } from 'typeorm';
 import { ConTimestamps } from './base.entity';
-import { Reserva } from './reserva.entities';
 
 export type PropositoArchivo =
   | 'comprobante'

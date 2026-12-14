@@ -35,11 +35,30 @@ jobs:
           --to ${{ github.event.pull_request.head.sha }}
           --verbose
 
+      - name: Lint
+        run: pnpm lint
+
       - name: Typecheck
         run: pnpm typecheck
 
       - name: Tests
         run: pnpm test
+
+      - name: Tests de contrato
+        run: pnpm test:contrato
+
+      # Línea base medida en CA-007: 80.4% líneas. Gate = piso, no meta.
+      # El ratchet que sube el umbral queda para CA-602.
+      - name: Coverage (mínimo 80% líneas)
+        env:
+          COV_MIN: "80"
+        run: |
+          set -o pipefail
+          pnpm test:coverage 2>&1 | tee coverage.out
+          LINE=$(awk '/all files/ { for(i=1;i<=NF;i++) if($i ~ /^[0-9]+([.][0-9]+)?$/) { print $i; exit } }' coverage.out)
+          echo "Cobertura de líneas: ${LINE}% (mínimo: ${COV_MIN}%)"
+          test -n "$LINE"
+          awk -v cov="$LINE" -v min="$COV_MIN" 'BEGIN { exit (cov+0 < min+0) ? 1 : 0 }'
 
       - name: Build
         run: pnpm build
