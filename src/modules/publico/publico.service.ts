@@ -79,7 +79,7 @@ import {
   tasaPublica,
   terminosPublico,
   tourPublico,
-} from './serializers';
+} from '../serializacion/serializers';
 
 /** Contexto cargado una vez por request del flujo público. */
 interface Contexto {

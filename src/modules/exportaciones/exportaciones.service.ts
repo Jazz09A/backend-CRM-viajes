@@ -21,7 +21,7 @@ import {
   type CampoDef,
   type MomentoComida,
 } from '../reservas/domain';
-import { CATEGORIA_A_FE } from '../publico/serializers';
+import { CATEGORIA_A_FE } from '../serializacion/serializers';
 
 const PERMISOS_POR_TIPO: Record<TipoExportacion, Rol[]> = {
   reservas: ['superadmin', 'administrador', 'operador', 'validador'],
