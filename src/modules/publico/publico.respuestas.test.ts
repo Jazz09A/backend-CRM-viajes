@@ -31,6 +31,7 @@ import {
 import { ApiError } from '../../common/errors';
 import type { ReservaStateMachine } from '../reservas/reserva-state-machine';
 import type { ConfiguracionService } from '../configuracion/configuracion.service';
+import { RelojFijo } from '../../common/reloj';
 import { PublicoService } from './publico.service';
 
 /**
@@ -162,6 +163,7 @@ describe('PublicoService — respuestas del formulario', () => {
       {} as never,
       { habilitado: false } as never,
       {} as never,
+      new RelojFijo(new Date()),
     );
   });
 

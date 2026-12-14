@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { randomBytes } from 'crypto';
@@ -6,6 +6,7 @@ import { EnlaceReserva, FechaTour, Pasajero, Reserva, Tour, TourFormVersion } fr
 import { ApiError } from '../../common/errors';
 import { CuposService } from '../cupos/cupos.service';
 import { ReservaStateMachine } from './reserva-state-machine';
+import { RELOJ, Reloj } from '../../common/reloj';
 import { construirProgreso } from './progreso';
 import { CrearReservaDto } from './reservas.dto';
 
@@ -20,6 +21,7 @@ export class ReservasService {
     @InjectRepository(TourFormVersion) private readonly formVersions: Repository<TourFormVersion>,
     private readonly cupos: CuposService,
     private readonly stateMachine: ReservaStateMachine,
+    @Inject(RELOJ) private readonly reloj: Reloj,
   ) {}
 
   /** POST /admin/reservas — crea reserva en enlace_creado + enlace (spec 6.5). */
@@ -34,7 +36,7 @@ export class ReservasService {
     // Corte de venta (RF-2.7).
     const salida = new Date(`${fecha.fecha_salida}T${fecha.hora_salida}:00`);
     const corte = new Date(salida.getTime() - fecha.corte_venta_horas * 3600 * 1000);
-    if (new Date() > corte) {
+    if (this.reloj.ahora() > corte) {
       throw ApiError.validacion('La venta de esta fecha ya cerró', [
         { campo: 'fecha_tour_id', codigo: 'FECHA_CERRADA', mensaje: 'Corte de venta superado' },
       ]);
@@ -63,7 +65,7 @@ export class ReservasService {
         estado: 'enlace_creado',
         estado_pago: 'sin_pago',
         creada_por: usuarioId,
-        ultima_actividad_en: new Date(),
+        ultima_actividad_en: this.reloj.ahora(),
       }),
     );
 
@@ -146,7 +148,7 @@ export class ReservasService {
     if (!reserva) throw ApiError.noEncontrado('Reserva');
     await this.enlaces.update(
       { reserva_id: id, estado: 'vigente' },
-      { estado: 'revocado', revocado_en: new Date(), revocado_por: usuarioId },
+      { estado: 'revocado', revocado_en: this.reloj.ahora(), revocado_por: usuarioId },
     );
     const { token } = await this.stateMachine.crearEnlace(id, usuarioId);
     return { enlace: { token, url: `/r/${token}` }, whatsapp_url: this.whatsappUrl(token, id) };
@@ -159,7 +161,7 @@ export class ReservasService {
       throw ApiError.transicionInvalida('La reserva no tiene un hold activo');
     }
     const maxHoras = Math.min(horas, 72);
-    reserva.expira_en = new Date(Date.now() + maxHoras * 3600 * 1000);
+    reserva.expira_en = new Date(this.reloj.ahora().getTime() + maxHoras * 3600 * 1000);
     reserva.version += 1;
     await this.reservas.save(reserva);
     return this.detalle(id);

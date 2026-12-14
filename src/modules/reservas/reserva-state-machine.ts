@@ -1,9 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
 import { randomBytes } from 'crypto';
 import { hashToken, nuevoTokenEnlace } from '../../common/crypto.util';
 import { ph } from '../../common/sql.util';
+import { RELOJ, Reloj } from '../../common/reloj';
 import {
   EnlaceReserva,
   OutboxEvento,
@@ -62,6 +63,7 @@ export class ReservaStateMachine {
     @InjectRepository(ReservaEstadoHistorial) private readonly historial: Repository<ReservaEstadoHistorial>,
     private readonly cupos: CuposService,
     private readonly config: ConfiguracionService,
+    @Inject(RELOJ) private readonly reloj: Reloj,
   ) {}
 
   private reglas: Record<EventoReserva, Regla> = {
@@ -88,7 +90,7 @@ export class ReservaStateMachine {
       hacia: 'en_registro',
       efectos: async (em, r) => {
         // La actividad del cliente refresca la ventana de inactividad.
-        r.ultima_actividad_en = new Date();
+        r.ultima_actividad_en = this.reloj.ahora();
         r.expira_en = await this.ventanaInactividad();
         await em.save(Reserva, r);
       },
@@ -151,8 +153,8 @@ export class ReservaStateMachine {
         const holdHoras = await this.numeroConfig('hold_horas', 24);
         r.cupo_pasajeros = n;
         r.cupo_opciones = opciones;
-        r.resumen_confirmado_en = new Date();
-        r.expira_en = new Date(Date.now() + holdHoras * 3600 * 1000);
+        r.resumen_confirmado_en = this.reloj.ahora();
+        r.expira_en = new Date(this.reloj.ahora().getTime() + holdHoras * 3600 * 1000);
         r.paso_registro = null;
         await em.save(Reserva, r);
         await this.outbox(em, 'reserva.resumen_confirmado', { reserva_id: r.id });
@@ -168,7 +170,7 @@ export class ReservaStateMachine {
         const bitF = (v: boolean) => (d === 'postgres' ? v : v ? 1 : 0);
         await em.query(
           `UPDATE firma SET vigente = ${ph(d, 0)}, invalidada_en = ${ph(d, 1)}, invalidada_motivo = ${ph(d, 2)} WHERE reserva_id = ${ph(d, 3)} AND vigente = ${ph(d, 4)}`,
-          [bitF(false), new Date().toISOString(), 'edicion_material', r.id, bitF(true)],
+          [bitF(false), this.reloj.ahora().toISOString(), 'edicion_material', r.id, bitF(true)],
         );
         r.paso_registro = 'titular';
         r.resumen_confirmado_en = null;
@@ -249,7 +251,7 @@ export class ReservaStateMachine {
           );
           r.cupo_estado = 'liberado';
         }
-        r.cancelada_en = new Date();
+        r.cancelada_en = this.reloj.ahora();
         r.cancelacion_origen = (ctx.datos?.origen as never) ?? 'agencia';
         r.cancelacion_motivo = ctx.motivo ?? null;
         r.expira_en = null;
@@ -257,7 +259,7 @@ export class ReservaStateMachine {
         const d = this.ds.options.type as string;
         await em.query(
           `UPDATE enlace_reserva SET estado = ${ph(d, 0)}, revocado_en = ${ph(d, 1)} WHERE reserva_id = ${ph(d, 2)} AND estado IN (${ph(d, 3)}, ${ph(d, 4)})`,
-          ['revocado', new Date().toISOString(), r.id, 'vigente', 'usado'],
+          ['revocado', this.reloj.ahora().toISOString(), r.id, 'vigente', 'usado'],
         );
         await em.save(Reserva, r);
         // Invalidar vouchers vigentes: el QR debe reportar la cancelación.
@@ -338,8 +340,8 @@ export class ReservaStateMachine {
       const hacia = regla.hacia;
       reserva.estado = hacia;
       reserva.version += 1;
-      reserva.actualizado_en = new Date();
-      reserva.ultima_actividad_en = new Date();
+      reserva.actualizado_en = this.reloj.ahora();
+      reserva.ultima_actividad_en = this.reloj.ahora();
 
       if (regla.efectos) await regla.efectos(em, reserva, ctx);
       else await em.save(Reserva, reserva);
@@ -353,7 +355,7 @@ export class ReservaStateMachine {
         actor_id: actor.id ?? null,
         motivo: ctx.motivo ?? null,
         request_id: ctx.requestId ?? null,
-        creado_en: new Date(),
+        creado_en: this.reloj.ahora(),
       } as ReservaEstadoHistorial);
 
       return reserva;
@@ -367,7 +369,7 @@ export class ReservaStateMachine {
    */
   async ventanaInactividad(): Promise<Date> {
     const minutos = await this.numeroConfig('minutos_inactividad', 30);
-    return new Date(Date.now() + minutos * 60_000);
+    return new Date(this.reloj.ahora().getTime() + minutos * 60_000);
   }
 
   /** Lee una clave numérica de configuración y cae al valor seguro si es inválida. */
@@ -443,7 +445,7 @@ export class ReservaStateMachine {
         reserva_id: reservaId,
         token_hash: hash,
         estado: 'vigente',
-        expira_en: new Date(Date.now() + horas * 3600 * 1000),
+        expira_en: new Date(this.reloj.ahora().getTime() + horas * 3600 * 1000),
         creado_por: usuarioId,
       }),
     );
@@ -468,7 +470,7 @@ export class ReservaStateMachine {
     if (!enlace || enlace.estado === 'revocado') {
       throw ApiError.enlaceInvalido(await this.whatsappAgencia());
     }
-    if (enlace.estado === 'vencido' || enlace.expira_en < new Date()) {
+    if (enlace.estado === 'vencido' || enlace.expira_en < this.reloj.ahora()) {
       enlace.estado = 'vencido';
       await this.enlaces.save(enlace);
       throw ApiError.enlaceVencido(await this.whatsappAgencia());
@@ -479,7 +481,7 @@ export class ReservaStateMachine {
   }
 
   private async asignarCodigo(em: EntityManager, _reserva: Reserva): Promise<string> {
-    const anio = new Date().getFullYear();
+    const anio = this.reloj.ahora().getFullYear();
     const d = this.ds.options.type as string;
     // Contador por año bloqueado dentro de la transacción (D-01).
     await em.query(
@@ -503,8 +505,8 @@ export class ReservaStateMachine {
       payload,
       estado: 'pendiente',
       intentos: 0,
-      proximo_intento: new Date(),
-      creado_en: new Date(),
+      proximo_intento: this.reloj.ahora(),
+      creado_en: this.reloj.ahora(),
     } as OutboxEvento);
   }
 }

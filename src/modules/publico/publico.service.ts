@@ -1,4 +1,4 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, In, Repository } from 'typeorm';
@@ -30,6 +30,7 @@ import {
 } from '../../database/entities';
 import { ApiError } from '../../common/errors';
 import { CacheTtl } from '../../common/cache-ttl';
+import { RELOJ, Reloj } from '../../common/reloj';
 import { sha256Hex, verificarEnlaceVoucher } from '../../common/crypto.util';
 import { cifrarTexto, descifrarONull, indiceDocumento, ultimos4 } from '../../common/datos-sensibles';
 import { ReservaStateMachine } from '../reservas/reserva-state-machine';
@@ -142,6 +143,7 @@ export class PublicoService {
     private readonly vouchersService: VouchersService,
     private readonly correo: EmailOtpService,
     private readonly comprobanteService: ComprobanteService,
+    @Inject(RELOJ) private readonly reloj: Reloj,
   ) {}
 
   private readonly cacheEstatico = new CacheTtl();
@@ -257,7 +259,7 @@ export class PublicoService {
   private tasaVigente(): Promise<TasaCambio | null> {
     return this.cacheEstatico.obtener('tasa:vigente', 60_000, async () => {
       const todas = await this.tasas.find({ order: { vigente_desde: 'DESC' } });
-      const ahora = new Date();
+      const ahora = this.reloj.ahora();
       return todas.find((t) => new Date(t.vigente_desde) <= ahora) ?? null;
     });
   }
@@ -297,7 +299,7 @@ export class PublicoService {
     const r = ctx.reserva;
     if (!r.expira_en) return;
     if (r.estado_pago === 'reportado' || r.estado === 'pago_en_verificacion') return;
-    if (new Date(r.expira_en).getTime() < Date.now() && r.estado !== 'confirmada') {
+    if (new Date(r.expira_en).getTime() < this.reloj.ahora().getTime() && r.estado !== 'confirmada') {
       // Expira la reserva y libera el hold (el cliente ve P-12).
       try {
         await this.stateMachine.transicionar(r.id, 'expirar', { tipo: 'sistema' });
@@ -626,10 +628,10 @@ export class PublicoService {
         { campo: 'acepta_aviso_privacidad', codigo: 'VALIDACION', mensaje: 'Marca la casilla para continuar.' },
       ]);
     }
-    reserva.aviso_privacidad_en = new Date();
+    reserva.aviso_privacidad_en = this.reloj.ahora();
     reserva.aviso_privacidad_version = 'v1';
     await this.reservas.save(reserva);
-    enlace.usado_en = new Date();
+    enlace.usado_en = this.reloj.ahora();
     if (enlace.estado === 'vigente') enlace.estado = 'usado';
     await this.enlaces.save(enlace);
     await this.stateMachine.transicionar(reserva.id, 'iniciar_registro', { tipo: 'cliente' });
@@ -683,7 +685,7 @@ export class PublicoService {
     if (!datos.fecha_nacimiento) {
       detalles.push({ campo: 'fecha_nacimiento', mensaje: 'Escribe la fecha de nacimiento.' });
     } else {
-      const fn = validarFechaNacimiento(datos.fecha_nacimiento);
+      const fn = validarFechaNacimiento(datos.fecha_nacimiento, this.reloj.ahora());
       if (!fn.ok) detalles.push({ campo: 'fecha_nacimiento', mensaje: fn.mensaje! });
     }
 
@@ -766,13 +768,13 @@ export class PublicoService {
           (await this.correoYaVerificadoConDocumento(titular.documento_idx, correoTitular, reserva.id))
         ) {
           ctx.reserva.correo_verificado = correoTitular;
-          ctx.reserva.correo_verificado_en = new Date();
+          ctx.reserva.correo_verificado_en = this.reloj.ahora();
         }
       }
     }
 
     ctx.reserva.version += 1;
-    ctx.reserva.ultima_actividad_en = new Date();
+    ctx.reserva.ultima_actividad_en = this.reloj.ahora();
     await this.tocarInactividad(ctx.reserva);
     await this.reservas.save(ctx.reserva);
     await this.sincronizarClientes(reserva.id);
@@ -852,10 +854,10 @@ export class PublicoService {
     await this.correo.marcarVerificado(email, verificationToken);
 
     reserva.correo_verificado = email.trim().toLowerCase();
-    reserva.correo_verificado_en = new Date();
+    reserva.correo_verificado_en = this.reloj.ahora();
     // No se incrementa `version`: es un control de concurrencia de los datos
     // editables del formulario y aquí sólo se marca una verificación interna.
-    reserva.ultima_actividad_en = new Date();
+    reserva.ultima_actividad_en = this.reloj.ahora();
     await this.tocarInactividad(reserva);
     await this.reservas.save(reserva);
 
@@ -1093,7 +1095,7 @@ export class PublicoService {
     }
 
     ctx.reserva.version += 1;
-    ctx.reserva.ultima_actividad_en = new Date();
+    ctx.reserva.ultima_actividad_en = this.reloj.ahora();
     await this.reservas.save(ctx.reserva);
     await this.sincronizarClientes(reserva.id);
     const pasajerosFinales = [titular, ...nuevos];
@@ -1136,7 +1138,7 @@ export class PublicoService {
       await this.pasajeros.save(ctx.pasajeros);
     }
     reserva.version += 1;
-    reserva.ultima_actividad_en = new Date();
+    reserva.ultima_actividad_en = this.reloj.ahora();
     await this.tocarInactividad(reserva);
     await this.reservas.save(reserva);
     return { version: reserva.version };
@@ -1238,17 +1240,17 @@ export class PublicoService {
         ctx.reserva = await this.reservas.findOneByOrFail({ id: reserva.id });
       }
       ctx.reserva.paso_registro = siguiente[paso] as Reserva['paso_registro'];
-      ctx.reserva.pasos_completados = { ...(ctx.reserva.pasos_completados ?? {}), [paso]: new Date().toISOString() };
+      ctx.reserva.pasos_completados = { ...(ctx.reserva.pasos_completados ?? {}), [paso]: this.reloj.ahora().toISOString() };
       ctx.reserva.version += 1;
-      ctx.reserva.ultima_actividad_en = new Date();
+      ctx.reserva.ultima_actividad_en = this.reloj.ahora();
       await this.tocarInactividad(ctx.reserva);
       await this.reservas.save(ctx.reserva);
     }
 
     if (paso === 'resumen') {
-      ctx.reserva.pasos_completados = { ...(ctx.reserva.pasos_completados ?? {}), resumen: new Date().toISOString() };
+      ctx.reserva.pasos_completados = { ...(ctx.reserva.pasos_completados ?? {}), resumen: this.reloj.ahora().toISOString() };
       ctx.reserva.version += 1;
-      ctx.reserva.ultima_actividad_en = new Date();
+      ctx.reserva.ultima_actividad_en = this.reloj.ahora();
       await this.tocarInactividad(ctx.reserva);
       await this.reservas.save(ctx.reserva);
     }
@@ -1256,7 +1258,7 @@ export class PublicoService {
     if (paso === 'terminos') {
       ctx.reserva.terminos_version_id = String(payload['versionTerminosId']);
       ctx.reserva.version += 1;
-      ctx.reserva.ultima_actividad_en = new Date();
+      ctx.reserva.ultima_actividad_en = this.reloj.ahora();
       await this.tocarInactividad(ctx.reserva);
       await this.reservas.save(ctx.reserva);
     }
@@ -1583,7 +1585,7 @@ export class PublicoService {
         longitud_px: longitudPx,
         duracion_ms: duracionMs,
       },
-      firmada_en: new Date(),
+      firmada_en: this.reloj.ahora(),
     });
     await this.firmas.save(firma);
     await this.stateMachine.transicionar(reserva.id, 'firmar', { tipo: 'cliente' });
@@ -1629,7 +1631,7 @@ export class PublicoService {
           reserva_id: reservaId,
           endpoint,
           respuesta,
-          creado_en: new Date(),
+          creado_en: this.reloj.ahora(),
         }),
       );
     } catch {
@@ -1644,7 +1646,7 @@ export class PublicoService {
   private async guardarArchivo(reservaId: string, proposito: Archivo['proposito'], dataUrlOBase64: string, mime: string): Promise<Archivo> {
     const base64 = dataUrlOBase64.includes(',') ? dataUrlOBase64.split(',')[1] : dataUrlOBase64;
     const buffer = Buffer.from(base64, 'base64');
-    const nombreOriginal = `${proposito}-${reservaId}-${Date.now()}.bin`;
+    const nombreOriginal = `${proposito}-${reservaId}-${this.reloj.ahora().getTime()}.bin`;
     const archivoId = await this.archivosService.subir(buffer, nombreOriginal, mime, proposito, undefined, reservaId);
     const archivo = await this.archivos.findOne({ where: { id: archivoId } });
     if (!archivo) throw ApiError.noEncontrado('Archivo');
@@ -1801,7 +1803,7 @@ export class PublicoService {
       tasa: tasa ? tasa.toFixed(4) : '1',
       monto_usd_equivalente: montoUsd.toFixed(2),
       esperado_usd: String(esperado),
-      fecha_pago: String(body.fecha_pago ?? new Date().toISOString().slice(0, 10)),
+      fecha_pago: String(body.fecha_pago ?? this.reloj.ahora().toISOString().slice(0, 10)),
       referencia,
       referencia_norm: referenciaNorm,
       comprobante_archivo_id: comprobanteArchivoId,
