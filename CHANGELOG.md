@@ -4,6 +4,47 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.5.0](https://github.com/Jazz09A/backend-CRM-viajes/compare/v1.4.0...v1.5.0) (2026-12-14)
+
+
+### Features
+
+* **catalogo:** duplicación profunda de tours vía documento con overrides ([8dea949](https://github.com/Jazz09A/backend-CRM-viajes/commit/8dea949559420baebbaab8acf0d13d71f51cb118))
+* **catalogo:** duplicación profunda de tours vía documento con overrides ([321c7e7](https://github.com/Jazz09A/backend-CRM-viajes/commit/321c7e78987df4f1c66bebc9e4bf56d36245a32b))
+* **catalogo:** régimen de comidas explícito y limpieza genérica de campos ([5d1bd67](https://github.com/Jazz09A/backend-CRM-viajes/commit/5d1bd67232c4280f5cc52b1cc66655f0c03322b0))
+* **catalogo:** régimen de comidas explícito y limpieza genérica de campos ([3c075f0](https://github.com/Jazz09A/backend-CRM-viajes/commit/3c075f0b8d54738056fe3ac6cb8307d5f6ad52fb))
+* **tours:** cenas de viaje sólo para tours full day ([1ae6911](https://github.com/Jazz09A/backend-CRM-viajes/commit/1ae6911e8e8abcae5fa00cec4c624f5090c647ab))
+* **tours:** cenas de viaje sólo para tours full day ([a47a402](https://github.com/Jazz09A/backend-CRM-viajes/commit/a47a402a4c6d45069d75c2056a86ddede536fdb9))
+* **tours:** comidas por día en multi día y fin de semana ([cb6c01b](https://github.com/Jazz09A/backend-CRM-viajes/commit/cb6c01b29239f2b942ab7d5933c564a4ee618cc8))
+* **tours:** comidas por día en multi día y fin de semana ([779bdf8](https://github.com/Jazz09A/backend-CRM-viajes/commit/779bdf8807a973944619030d180329c284d2d9fe))
+* **tours:** desayuno del full day como campo de comida ([e6a0903](https://github.com/Jazz09A/backend-CRM-viajes/commit/e6a09039addde6e079a0c917e611efd714597762))
+* **tours:** desayuno del full day como campo de comida y fusión del legado ([2f207a3](https://github.com/Jazz09A/backend-CRM-viajes/commit/2f207a3af6f9a31ae41dffa1cc9ef50d027d568e))
+* **vouchers:** envía el voucher al confirmar la reserva ([3967b14](https://github.com/Jazz09A/backend-CRM-viajes/commit/3967b1485f080905984a90a4d822d78cc4bc0c2a))
+* **vouchers:** envía el voucher al confirmar la reserva ([7ef5cc2](https://github.com/Jazz09A/backend-CRM-viajes/commit/7ef5cc24314c17099ae449c3be003ebd12634b29))
+* **vouchers:** promueve envío inmediato del voucher a producción ([0bf7d9c](https://github.com/Jazz09A/backend-CRM-viajes/commit/0bf7d9cc4f09db0de388a663382be64f84c2a211))
+* **vouchers:** selecciones del pasajero agrupadas por día ([1aa4e92](https://github.com/Jazz09A/backend-CRM-viajes/commit/1aa4e92536953671a054a88e321bc3a8facbc42c))
+* **vouchers:** selecciones del pasajero agrupadas por día en el voucher ([bf58a39](https://github.com/Jazz09A/backend-CRM-viajes/commit/bf58a39c9df3abf44026f057aa477a0bd44e8346))
+
+
+### Bug Fixes
+
+* **adminfx:** aplica el estado y la matriz de tarifas al guardar salidas ([e70ab37](https://github.com/Jazz09A/backend-CRM-viajes/commit/e70ab3730ddeb75e13f98c7df950f5fc2851da08))
+* **adminfx:** aplica el estado y la matriz de tarifas al guardar salidas ([7421d28](https://github.com/Jazz09A/backend-CRM-viajes/commit/7421d28c91fcd61de4433acab7d0be1bc7d40b15))
+* **importador:** el --dry-run ya no escribe en la base ([d2279ef](https://github.com/Jazz09A/backend-CRM-viajes/commit/d2279ef8cc233ad7b17614d754ee143d30ee3863))
+* **publico:** detalles de error con pasajero_ref separado y rechazo de refs ajenas ([c20c323](https://github.com/Jazz09A/backend-CRM-viajes/commit/c20c3233f4c6491b8f594584f83248f3010ccbc9))
+* **publico:** errores de paso con pasajero_ref y rechazo de respuestas ajenas ([204762a](https://github.com/Jazz09A/backend-CRM-viajes/commit/204762af8a2ac73ecfd13e2267cbbe98089c1974))
+* **publico:** no pisar respuestas del formulario al guardar acompañantes ([a7957b2](https://github.com/Jazz09A/backend-CRM-viajes/commit/a7957b2ef0efced6a253acf57fa5b44a51e34c49))
+* **publico:** no pisar respuestas del formulario al guardar acompañantes ([5e6c983](https://github.com/Jazz09A/backend-CRM-viajes/commit/5e6c9838999d0877d41bc098c5dbd807c9d747bf))
+* **tours:** cenas de viaje para fin de semana y multi día ([1bf17bd](https://github.com/Jazz09A/backend-CRM-viajes/commit/1bf17bd5a0aea608aedf6eecb7d657a5238c876c))
+* **tours:** cenas de viaje para fin de semana y multi día ([25b0df5](https://github.com/Jazz09A/backend-CRM-viajes/commit/25b0df5e4fbd112bec700480c1ea0bcadc242190))
+* **tours:** quita almuerzo y sabor de empanada cuando hay comidas por día ([48055dc](https://github.com/Jazz09A/backend-CRM-viajes/commit/48055dc690f68807b0046cb5cc8eb294a594e500))
+
+
+### Performance Improvements
+
+* **adminfx:** elimina N+1 con precargas batch y caché TTL ([9c4db75](https://github.com/Jazz09A/backend-CRM-viajes/commit/9c4db754a73c9a6ffae2d9c5961c43ceace1b7fd))
+* **adminfx:** elimina N+1 con precargas batch y caché TTL ([11ea8c2](https://github.com/Jazz09A/backend-CRM-viajes/commit/11ea8c25021daf1bad0fca2af3103e501183300e))
+
 ## [1.4.0](https://github.com/Jazz09A/backend-CRM-viajes/compare/v1.3.0...v1.4.0) (2026-12-10)
 
 
