@@ -4,6 +4,7 @@ import { JwtModule } from '@nestjs/jwt';
 import { APP_GUARD } from '@nestjs/core';
 import { AppConfig, loadConfig } from './config/configuration';
 import { DatabaseModule } from './database/database.module';
+import { RelojModule } from './common/reloj.module';
 import { JwtAuthGuard, RolesGuard } from './common/guards/auth.guard';
 import { HealthModule } from './modules/health/health.module';
 import { AuthModule } from './modules/auth/auth.module';
@@ -40,6 +41,7 @@ import { MetricsModule } from './modules/metrics/metrics.module';
       }),
     }),
     DatabaseModule,
+    RelojModule,
     HealthModule,
     AuthModule,
     SetupModule,

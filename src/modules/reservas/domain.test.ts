@@ -155,14 +155,15 @@ describe('domain — validadores de titular', () => {
   });
 
   it('validarFechaNacimiento: formato, fecha real, futuro y edad máxima', () => {
-    assert.equal(validarFechaNacimiento('').ok, false);
-    assert.equal(validarFechaNacimiento('14/05/1990').ok, false);
-    assert.equal(validarFechaNacimiento('1990-5-4').ok, false); // sin padding
-    assert.equal(validarFechaNacimiento('2023-02-29').ok, false); // no bisiesto
-    assert.equal(validarFechaNacimiento('2024-02-29').ok, true); // bisiesto real
-    assert.equal(validarFechaNacimiento('2999-01-01').ok, false); // futuro
-    assert.equal(validarFechaNacimiento('1900-01-01').ok, false); // >120 años siempre
-    assert.equal(validarFechaNacimiento('2000-06-15').ok, true);
+    const ahora = new Date('2026-06-15T12:00:00');
+    assert.equal(validarFechaNacimiento('', ahora).ok, false);
+    assert.equal(validarFechaNacimiento('14/05/1990', ahora).ok, false);
+    assert.equal(validarFechaNacimiento('1990-5-4', ahora).ok, false); // sin padding
+    assert.equal(validarFechaNacimiento('2023-02-29', ahora).ok, false); // no bisiesto
+    assert.equal(validarFechaNacimiento('2024-02-29', ahora).ok, true); // bisiesto real
+    assert.equal(validarFechaNacimiento('2999-01-01', ahora).ok, false); // futuro
+    assert.equal(validarFechaNacimiento('1900-01-01', ahora).ok, false); // >120 años siempre
+    assert.equal(validarFechaNacimiento('2000-06-15', ahora).ok, true);
   });
 
   it('edadEn: cumpleaños exacto, strings con hora y fechas inválidas', () => {

@@ -188,12 +188,11 @@ export function diasHastaCumpleanos(
   );
 }
 
-/** Fecha local de hoy YYYY-MM-DD. */
-export function hoyIso(): string {
-  const h = new Date();
-  const m = String(h.getMonth() + 1).padStart(2, '0');
-  const d = String(h.getDate()).padStart(2, '0');
-  return `${h.getFullYear()}-${m}-${d}`;
+/** Fecha local YYYY-MM-DD de `ahora` (inyectada: el dominio no lee el reloj del sistema). */
+export function hoyIso(ahora: Date): string {
+  const m = String(ahora.getMonth() + 1).padStart(2, '0');
+  const d = String(ahora.getDate()).padStart(2, '0');
+  return `${ahora.getFullYear()}-${m}-${d}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -245,7 +244,7 @@ export function validarDocumento(tipo: string, documento: string): ResultadoVali
   return { ok: true };
 }
 
-export function validarFechaNacimiento(fecha: string): ResultadoValidacion {
+export function validarFechaNacimiento(fecha: string, ahora: Date): ResultadoValidacion {
   const limpio = fecha.trim();
   if (limpio.length === 0) {
     return { ok: false, mensaje: 'Escribe la fecha de nacimiento, por ejemplo 1990-05-14' };
@@ -258,10 +257,10 @@ export function validarFechaNacimiento(fecha: string): ResultadoValidacion {
   if (fechaUtc.getUTCFullYear() !== anio || fechaUtc.getUTCMonth() !== mes - 1 || fechaUtc.getUTCDate() !== dia) {
     return { ok: false, mensaje: 'Esa fecha no existe. Revisa el día y el mes, por ejemplo 1990-05-14' };
   }
-  if (limpio > hoyIso()) {
+  if (limpio > hoyIso(ahora)) {
     return { ok: false, mensaje: 'La fecha de nacimiento no puede ser una fecha futura' };
   }
-  const edad = edadEn(limpio, hoyIso());
+  const edad = edadEn(limpio, hoyIso(ahora));
   if (edad === null || edad > 120) {
     return { ok: false, mensaje: 'Revisa la fecha de nacimiento: no parece correcta' };
   }
