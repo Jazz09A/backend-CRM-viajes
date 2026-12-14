@@ -44,6 +44,9 @@ jobs:
       - name: Tests
         run: pnpm test
 
+      - name: Tests de contrato
+        run: pnpm test:contrato
+
       # Línea base medida en CA-007: 80.4% líneas. Gate = piso, no meta.
       # El ratchet que sube el umbral queda para CA-602.
       - name: Coverage (mínimo 80% líneas)
