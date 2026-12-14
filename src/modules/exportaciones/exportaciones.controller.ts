@@ -2,7 +2,7 @@ import { Body, Controller, Get, Param, Post } from '@nestjs/common';
 import { ExportacionesService } from './exportaciones.service';
 import { CurrentUser, UsuarioActual } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
-import { ApiError } from '../../common/errors-http';
+import { ApiHttpException } from '../../common/errors-http';
 import { TipoExportacion } from '../../database/entities';
 
 const TIPOS_VALIDOS: TipoExportacion[] = [
@@ -30,7 +30,7 @@ export class ExportacionesController {
     @CurrentUser() usuario: UsuarioActual,
   ) {
     if (!TIPOS_VALIDOS.includes(body.tipo as TipoExportacion)) {
-      throw ApiError.validacion(`Tipo de exportación inválido: ${body.tipo}`);
+      throw ApiHttpException.validacion(`Tipo de exportación inválido: ${body.tipo}`);
     }
     return this.exportaciones.solicitar(
       body.tipo as TipoExportacion,

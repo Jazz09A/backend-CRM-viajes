@@ -13,7 +13,7 @@ import {
   Reserva,
   Pasajero,
 } from '../../database/entities';
-import { ApiError } from '../../common/errors-http';
+import { DomainError } from '../../common/errors';
 import { sha256Hex } from '../../common/crypto.util';
 import { CONFIG_POR_DEFECTO } from './constantes';
 
@@ -50,7 +50,7 @@ export class ConfiguracionService {
     const fila = await this.config.findOne({ where: { clave } });
     if (fila) return fila.valor;
     if (clave in CONFIG_POR_DEFECTO) return CONFIG_POR_DEFECTO[clave];
-    throw ApiError.noEncontrado('Clave de configuración');
+    throw DomainError.noEncontrado('Clave de configuración');
   }
 
   /**
@@ -111,7 +111,7 @@ export class ConfiguracionService {
 
   async publicarTerminos(plantillaId: string, versionId: string, usuarioId: string) {
     const version = await this.versiones.findOne({ where: { id: versionId, plantilla_id: plantillaId } });
-    if (!version) throw ApiError.noEncontrado('Versión de términos');
+    if (!version) throw DomainError.noEncontrado('Versión de términos');
     version.hash_sha256 = sha256Hex(version.contenido);
     version.estado = 'publicada';
     version.publicada_en = new Date();
@@ -162,14 +162,14 @@ export class ConfiguracionService {
   async crearPunto(dto: PuntoSalidaDto) {
     const nombre = String(dto.nombre ?? '').trim();
     const hora = String(dto.hora ?? '').trim();
-    if (!nombre) throw ApiError.validacion('El punto necesita un nombre');
+    if (!nombre) throw DomainError.validacion('El punto necesita un nombre');
     if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(hora)) {
-      throw ApiError.validacion('La hora debe tener formato HH:MM, por ejemplo 06:30');
+      throw DomainError.validacion('La hora debe tener formato HH:MM, por ejemplo 06:30');
     }
 
     const clave = this.slugPunto(dto.clave || nombre);
     const duplicada = await this.puntos.findOne({ where: { clave } });
-    if (duplicada) throw ApiError.validacion(`Ya existe un punto con la clave «${clave}»`);
+    if (duplicada) throw DomainError.validacion(`Ya existe un punto con la clave «${clave}»`);
 
     const max = await this.puntos.maximum('orden', {});
     return this.puntos.save(
@@ -188,17 +188,17 @@ export class ConfiguracionService {
 
   async actualizarPunto(id: string, dto: PuntoSalidaDto) {
     const punto = await this.puntos.findOne({ where: { id } });
-    if (!punto) throw ApiError.noEncontrado('Punto de salida');
+    if (!punto) throw DomainError.noEncontrado('Punto de salida');
 
     if (dto.nombre !== undefined) {
       const nombre = String(dto.nombre).trim();
-      if (!nombre) throw ApiError.validacion('El punto necesita un nombre');
+      if (!nombre) throw DomainError.validacion('El punto necesita un nombre');
       punto.nombre = nombre;
     }
     if (dto.hora !== undefined) {
       const hora = String(dto.hora).trim();
       if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(hora)) {
-        throw ApiError.validacion('La hora debe tener formato HH:MM, por ejemplo 06:30');
+        throw DomainError.validacion('La hora debe tener formato HH:MM, por ejemplo 06:30');
       }
       punto.hora = hora;
     }
@@ -206,10 +206,10 @@ export class ConfiguracionService {
       const clave = this.slugPunto(dto.clave);
       if (clave !== punto.clave) {
         if (await this.puntoEnUso(punto.clave)) {
-          throw ApiError.validacion('Este punto ya se usó en reservas: su clave no puede cambiar');
+          throw DomainError.validacion('Este punto ya se usó en reservas: su clave no puede cambiar');
         }
         const duplicada = await this.puntos.findOne({ where: { clave } });
-        if (duplicada) throw ApiError.validacion(`Ya existe un punto con la clave «${clave}»`);
+        if (duplicada) throw DomainError.validacion(`Ya existe un punto con la clave «${clave}»`);
         punto.clave = clave;
       }
     }
@@ -220,7 +220,7 @@ export class ConfiguracionService {
     if (dto.activo !== undefined) punto.activo = Boolean(dto.activo);
 
     if (punto.activo === false && (await this.puntoEnUso(punto.clave))) {
-      throw ApiError.validacion(
+      throw DomainError.validacion(
         'Este punto ya se usó en reservas: no se puede quitar. Puedes cambiarle el nombre u ocultarlo más tarde.',
       );
     }
@@ -234,7 +234,7 @@ export class ConfiguracionService {
    */
   async eliminarPunto(id: string) {
     const punto = await this.puntos.findOne({ where: { id } });
-    if (!punto) throw ApiError.noEncontrado('Punto de salida');
+    if (!punto) throw DomainError.noEncontrado('Punto de salida');
 
     if (punto.activo && (await this.puntoEnUso(punto.clave))) {
       punto.activo = false;
@@ -253,7 +253,7 @@ export class ConfiguracionService {
       .replace(/[^a-z0-9]+/g, '_')
       .replace(/^_+|_+$/g, '')
       .slice(0, 40);
-    if (!slug) throw ApiError.validacion('El punto necesita un nombre válido');
+    if (!slug) throw DomainError.validacion('El punto necesita un nombre válido');
     return slug;
   }
 

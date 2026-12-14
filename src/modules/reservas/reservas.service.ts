@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { randomBytes } from 'crypto';
 import { EnlaceReserva, FechaTour, Pasajero, Reserva, Tour, TourFormVersion } from '../../database/entities';
-import { ApiError } from '../../common/errors-http';
+import { DomainError } from '../../common/errors';
 import { CuposService } from '../cupos/cupos.service';
 import { ReservaStateMachine } from './reserva-state-machine';
 import { RELOJ, Reloj } from '../../common/reloj';
@@ -27,9 +27,9 @@ export class ReservasService {
   /** POST /admin/reservas — crea reserva en enlace_creado + enlace (spec 6.5). */
   async crear(dto: CrearReservaDto, usuarioId: string) {
     const fecha = await this.fechas.findOne({ where: { id: dto.fecha_tour_id } });
-    if (!fecha) throw ApiError.noEncontrado('Fecha');
+    if (!fecha) throw DomainError.noEncontrado('Fecha');
     if (fecha.estado !== 'publicada') {
-      throw ApiError.validacion('La fecha no está publicada', [
+      throw DomainError.validacion('La fecha no está publicada', [
         { campo: 'fecha_tour_id', codigo: 'FECHA_NO_PUBLICADA', mensaje: 'La fecha no está disponible' },
       ]);
     }
@@ -37,13 +37,13 @@ export class ReservasService {
     const salida = new Date(`${fecha.fecha_salida}T${fecha.hora_salida}:00`);
     const corte = new Date(salida.getTime() - fecha.corte_venta_horas * 3600 * 1000);
     if (this.reloj.ahora() > corte) {
-      throw ApiError.validacion('La venta de esta fecha ya cerró', [
+      throw DomainError.validacion('La venta de esta fecha ya cerró', [
         { campo: 'fecha_tour_id', codigo: 'FECHA_CERRADA', mensaje: 'Corte de venta superado' },
       ]);
     }
     const disponibilidad = await this.cupos.disponibilidad(fecha.id);
     if (disponibilidad.disponible <= 0) {
-      throw ApiError.validacion('Sin cupo disponible', [
+      throw DomainError.validacion('Sin cupo disponible', [
         { campo: 'fecha_tour_id', codigo: 'SIN_CUPO', mensaje: 'La fecha está agotada' },
       ]);
     }
@@ -113,7 +113,7 @@ export class ReservasService {
 
   async detalle(id: string) {
     const reserva = await this.reservas.findOne({ where: { id } });
-    if (!reserva) throw ApiError.noEncontrado('Reserva');
+    if (!reserva) throw DomainError.noEncontrado('Reserva');
     const [fecha, tour, pasajeros, enlaces] = await Promise.all([
       this.fechas.findOne({ where: { id: reserva.fecha_tour_id } }),
       this.tours.findOne({ where: { id: (await this.fechas.findOne({ where: { id: reserva.fecha_tour_id } }))?.tour_id ?? '' } }),
@@ -145,7 +145,7 @@ export class ReservasService {
 
   async regenerarEnlace(id: string, usuarioId: string) {
     const reserva = await this.reservas.findOne({ where: { id } });
-    if (!reserva) throw ApiError.noEncontrado('Reserva');
+    if (!reserva) throw DomainError.noEncontrado('Reserva');
     await this.enlaces.update(
       { reserva_id: id, estado: 'vigente' },
       { estado: 'revocado', revocado_en: this.reloj.ahora(), revocado_por: usuarioId },
@@ -156,9 +156,9 @@ export class ReservasService {
 
   async extenderHold(id: string, horas: number, _motivo: string, _usuarioId: string) {
     const reserva = await this.reservas.findOne({ where: { id } });
-    if (!reserva) throw ApiError.noEncontrado('Reserva');
+    if (!reserva) throw DomainError.noEncontrado('Reserva');
     if (reserva.cupo_estado !== 'retenido' || !reserva.expira_en) {
-      throw ApiError.transicionInvalida('La reserva no tiene un hold activo');
+      throw DomainError.transicionInvalida('La reserva no tiene un hold activo');
     }
     const maxHoras = Math.min(horas, 72);
     reserva.expira_en = new Date(this.reloj.ahora().getTime() + maxHoras * 3600 * 1000);

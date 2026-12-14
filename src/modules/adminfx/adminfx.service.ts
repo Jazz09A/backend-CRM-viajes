@@ -33,7 +33,7 @@ import {
   Voucher,
 } from '../../database/entities';
 import type { EstadoFecha } from '../../database/entities';
-import { ApiError } from '../../common/errors-http';
+import { DomainError } from '../../common/errors';
 import { sha256Hex } from '../../common/crypto.util';
 import { Rol } from '../../common/decorators/roles.decorator';
 import { UsuarioActual } from '../../common/decorators/current-user.decorator';
@@ -781,7 +781,7 @@ export class AdminFxService {
 
   async reservaDetalle(id: string) {
     const r = await this.reservaRepo.findOne({ where: { id } });
-    if (!r) throw ApiError.noEncontrado('Reserva');
+    if (!r) throw DomainError.noEncontrado('Reserva');
     return this.reservaFe(r, { conDetalle: true });
   }
 
@@ -833,7 +833,7 @@ export class AdminFxService {
     // Se valida ANTES de crear: si algo está mal no queda una reserva a medias.
     if (lineas.length || ajustes.length) this.validarPrecio({ lineas, ajustes }, motivoAlta);
     if (!body.pago) {
-      throw ApiError.validacion('El pago es obligatorio para generar el enlace', [
+      throw DomainError.validacion('El pago es obligatorio para generar el enlace', [
         { campo: 'pago', codigo: 'VALIDACION', mensaje: 'Registra el pago de la reserva.' },
       ]);
     }
@@ -889,7 +889,7 @@ export class AdminFxService {
 
   async revocarEnlace(id: string, _motivo: string, usuarioId: string) {
     const r = await this.reservaRepo.findOne({ where: { id } });
-    if (!r) throw ApiError.noEncontrado('Reserva');
+    if (!r) throw DomainError.noEncontrado('Reserva');
     await this.enlaces.update(
       { reserva_id: id, estado: In(['vigente', 'usado']) },
       { estado: 'revocado', revocado_en: new Date(), revocado_por: usuarioId },
@@ -905,7 +905,7 @@ export class AdminFxService {
 
   async editarReserva(id: string, body: { motivo: string; cambios: Record<string, unknown> }, usuarioId: string) {
     const r = await this.reservaRepo.findOne({ where: { id } });
-    if (!r) throw ApiError.noEncontrado('Reserva');
+    if (!r) throw DomainError.noEncontrado('Reserva');
     if (typeof body.cambios.referencia_interna === 'string') {
       r.referencia_interna = body.cambios.referencia_interna;
     }
@@ -944,40 +944,40 @@ export class AdminFxService {
     motivo: string,
   ) {
     if (!motivo) {
-      throw ApiError.validacion('El motivo del cambio de precio es obligatorio', [
+      throw DomainError.validacion('El motivo del cambio de precio es obligatorio', [
         { campo: 'motivo', codigo: 'VALIDACION', mensaje: 'Escribe el motivo del ajuste.' },
       ]);
     }
     for (const [i, l] of (body.lineas ?? []).entries()) {
       if (!String(l.concepto ?? '').trim()) {
-        throw ApiError.validacion(`La línea ${i + 1} necesita un concepto`, [
+        throw DomainError.validacion(`La línea ${i + 1} necesita un concepto`, [
           { campo: `lineas.${i}.concepto`, codigo: 'VALIDACION', mensaje: 'Escribe el concepto.' },
         ]);
       }
       if (!Number.isFinite(Number(l.cantidad)) || Math.floor(Number(l.cantidad)) <= 0) {
-        throw ApiError.validacion(`La línea ${i + 1} necesita una cantidad válida`, [
+        throw DomainError.validacion(`La línea ${i + 1} necesita una cantidad válida`, [
           { campo: `lineas.${i}.cantidad`, codigo: 'VALIDACION', mensaje: 'Cantidad inválida.' },
         ]);
       }
       if (!Number.isFinite(Number(l.precio_unit_usd)) || Number(l.precio_unit_usd) < 0) {
-        throw ApiError.validacion(`La línea ${i + 1} necesita un precio válido`, [
+        throw DomainError.validacion(`La línea ${i + 1} necesita un precio válido`, [
           { campo: `lineas.${i}.precio_unit_usd`, codigo: 'VALIDACION', mensaje: 'Precio inválido.' },
         ]);
       }
     }
     for (const [i, a] of (body.ajustes ?? []).entries()) {
       if (a.tipo !== 'descuento' && a.tipo !== 'recargo') {
-        throw ApiError.validacion(`El ajuste ${i + 1} tiene un tipo inválido`, [
+        throw DomainError.validacion(`El ajuste ${i + 1} tiene un tipo inválido`, [
           { campo: `ajustes.${i}.tipo`, codigo: 'VALIDACION', mensaje: 'Tipo inválido.' },
         ]);
       }
       if (!Number.isFinite(Number(a.monto_usd)) || Number(a.monto_usd) <= 0) {
-        throw ApiError.validacion(`El ajuste ${i + 1} necesita un monto válido`, [
+        throw DomainError.validacion(`El ajuste ${i + 1} necesita un monto válido`, [
           { campo: `ajustes.${i}.monto_usd`, codigo: 'VALIDACION', mensaje: 'Monto inválido.' },
         ]);
       }
       if (!String(a.motivo ?? '').trim()) {
-        throw ApiError.validacion(`El ajuste ${i + 1} necesita un motivo`, [
+        throw DomainError.validacion(`El ajuste ${i + 1} necesita un motivo`, [
           { campo: `ajustes.${i}.motivo`, codigo: 'VALIDACION', mensaje: 'Escribe el motivo.' },
         ]);
       }
@@ -987,13 +987,13 @@ export class AdminFxService {
   /** El pago al crear el enlace es obligatorio: método activo y monto válido. */
   private async validarPagoAlta(pago: { metodo_clave?: string; monto?: string }) {
     if (!String(pago.metodo_clave ?? '').trim()) {
-      throw ApiError.validacion('Elige el método de pago', [
+      throw DomainError.validacion('Elige el método de pago', [
         { campo: 'pago.metodo_clave', codigo: 'VALIDACION', mensaje: 'Elige un método de pago.' },
       ]);
     }
     const monto = Number(String(pago.monto ?? '').replace(',', '.'));
     if (!Number.isFinite(monto) || monto <= 0) {
-      throw ApiError.validacion('Escribe un monto válido', [
+      throw DomainError.validacion('Escribe un monto válido', [
         { campo: 'pago.monto', codigo: 'VALIDACION', mensaje: 'Monto inválido.' },
       ]);
     }
@@ -1001,7 +1001,7 @@ export class AdminFxService {
       where: { clave: String(pago.metodo_clave), activo: true },
     });
     if (!metodo) {
-      throw ApiError.validacion('Elige un método de pago activo', [
+      throw DomainError.validacion('Elige un método de pago activo', [
         { campo: 'pago.metodo_clave', codigo: 'VALIDACION', mensaje: 'Método de pago no disponible.' },
       ]);
     }
@@ -1019,9 +1019,9 @@ export class AdminFxService {
     usuarioId: string,
   ) {
     const r = await this.reservaRepo.findOne({ where: { id } });
-    if (!r) throw ApiError.noEncontrado('Reserva');
+    if (!r) throw DomainError.noEncontrado('Reserva');
     if (['cancelada', 'expirada', 'completada'].includes(r.estado)) {
-      throw ApiError.transicionInvalida('No se puede editar el precio de una reserva cerrada');
+      throw DomainError.transicionInvalida('No se puede editar el precio de una reserva cerrada');
     }
 
     // Con pagos registrados el total queda congelado salvo justificación
@@ -1067,7 +1067,7 @@ export class AdminFxService {
       const justificacion = String(body.justificacion ?? '').trim();
       if (cambiaTotal && justificacion.length < 10) {
         const completo = num(r.total_usd) - (num(r.aprobado_usd) - num(r.reembolsado_usd)) <= 0.005;
-        throw ApiError.validacion(
+        throw DomainError.validacion(
           completo
             ? 'La reserva tiene el pago completo: para modificar el precio hay que escribir una justificación.'
             : 'La reserva tiene pagos registrados: para modificar el precio hay que escribir una justificación.',
@@ -1245,13 +1245,13 @@ export class AdminFxService {
 
   async revelar(id: string, body: { campo: string; pasajero_ref?: string; motivo: string }) {
     const r = await this.reservaRepo.findOne({ where: { id } });
-    if (!r) throw ApiError.noEncontrado('Reserva');
+    if (!r) throw DomainError.noEncontrado('Reserva');
     const campo = body.campo === 'fecha_nacimiento' ? 'fecha_nacimiento' : 'documento';
     const qb = this.pasajeros.createQueryBuilder('p').where('p.reserva_id = :id', { id });
     if (body.pasajero_ref) qb.andWhere('p.ref_cliente = :ref', { ref: body.pasajero_ref });
     else qb.andWhere('p.es_titular = 1');
     const p = await qb.getOne();
-    if (!p) throw ApiError.noEncontrado('Pasajero');
+    if (!p) throw DomainError.noEncontrado('Pasajero');
     const valor = campo === 'documento' ? descifrarONull(p.documento_enc) : descifrarONull(p.fecha_nacimiento_enc);
     await this.auditoriaRepo.save(
       this.auditoriaRepo.create({
@@ -1269,7 +1269,7 @@ export class AdminFxService {
 
   async simularCancelacion(id: string) {
     const r = await this.reservaRepo.findOne({ where: { id } });
-    if (!r) throw ApiError.noEncontrado('Reserva');
+    if (!r) throw DomainError.noEncontrado('Reserva');
     const fecha = await this.fechaRepo.findOne({ where: { id: r.fecha_tour_id } });
     const salida = fecha ? new Date(`${fecha.fecha_salida}T${fecha.hora_salida}:00`) : new Date();
     const dias = Math.max(0, Math.ceil((salida.getTime() - Date.now()) / 86400000));
@@ -1305,14 +1305,14 @@ export class AdminFxService {
 
   async reprogramar(id: string, body: { fecha_tour_id: string; motivo: string; diferencia_usd?: string }, usuarioId: string) {
     const r = await this.reservaRepo.findOne({ where: { id } });
-    if (!r) throw ApiError.noEncontrado('Reserva');
+    if (!r) throw DomainError.noEncontrado('Reserva');
     const destino = await this.fechaRepo.findOne({ where: { id: body.fecha_tour_id } });
-    if (!destino) throw ApiError.noEncontrado('Fecha destino');
-    if (destino.estado !== 'publicada') throw ApiError.validacion('La fecha destino no está publicada');
+    if (!destino) throw DomainError.noEncontrado('Fecha destino');
+    if (destino.estado !== 'publicada') throw DomainError.validacion('La fecha destino no está publicada');
     const disponibilidad = await this.cupos.disponibilidad(destino.id);
     const necesarios = r.cupo_pasajeros || (await this.pasajeros.count({ where: { reserva_id: id } }));
     if (disponibilidad.disponible < necesarios) {
-      throw ApiError.validacion('La salida destino no tiene cupos suficientes', [
+      throw DomainError.validacion('La salida destino no tiene cupos suficientes', [
         { campo: 'fecha_tour_id', codigo: 'SIN_CUPO', mensaje: 'Sin cupo suficiente' },
       ]);
     }
@@ -1370,9 +1370,9 @@ export class AdminFxService {
    */
   async confirmarReserva(id: string, body: { motivo?: string }, usuarioId: string) {
     const r = await this.reservaRepo.findOne({ where: { id } });
-    if (!r) throw ApiError.noEncontrado('Reserva');
+    if (!r) throw DomainError.noEncontrado('Reserva');
     if (r.estado !== 'pendiente_pago') {
-      throw ApiError.transicionInvalida(
+      throw DomainError.transicionInvalida(
         `No se puede confirmar una reserva en estado ${r.estado}`,
       );
     }
@@ -1380,7 +1380,7 @@ export class AdminFxService {
     // Sin firma de términos no se confirma: el voucher la necesita.
     const firma = await this.firmas.findOne({ where: { reserva_id: id, vigente: true } });
     if (!firma) {
-      throw ApiError.validacion('La reserva todavía no tiene firma de términos vigente', [
+      throw DomainError.validacion('La reserva todavía no tiene firma de términos vigente', [
         { campo: 'firma', codigo: 'SIN_FIRMA', mensaje: 'Falta la firma de los términos.' },
       ]);
     }
@@ -1456,10 +1456,10 @@ export class AdminFxService {
 
   async pagoDetalle(id: string) {
     const p = await this.pagoRepo.findOne({ where: { id } });
-    if (!p) throw ApiError.noEncontrado('Pago');
+    if (!p) throw DomainError.noEncontrado('Pago');
     const fe = await this.pagoFe(p);
     const reserva = await this.reservaRepo.findOne({ where: { id: p.reserva_id } });
-    if (!reserva) throw ApiError.noEncontrado('Reserva del pago');
+    if (!reserva) throw DomainError.noEncontrado('Reserva del pago');
     fe.reserva = await this.reservaFe(reserva);
     return fe;
   }
@@ -1467,7 +1467,7 @@ export class AdminFxService {
   /** Comprobante de pago en PDF: lo genera si aún no existe. */
   async reciboPago(id: string) {
     const p = await this.pagoRepo.findOne({ where: { id } });
-    if (!p) throw ApiError.noEncontrado('Pago');
+    if (!p) throw DomainError.noEncontrado('Pago');
     return this.comprobanteService.urlRecibo(id);
   }
 
@@ -1477,7 +1477,7 @@ export class AdminFxService {
    */
   async validarPago(id: string, body: { accion: string; motivo?: string }, usuarioId: string) {
     if (body.accion !== 'anular') {
-      throw ApiError.validacion('Los pagos ya no se aprueban ni se rechazan: se registran aprobados. Sólo queda anularlos.');
+      throw DomainError.validacion('Los pagos ya no se aprueban ni se rechazan: se registran aprobados. Sólo queda anularlos.');
     }
     await this.pagosService.anular(id, body.motivo ?? 'Anulado por operador', usuarioId);
     const p = await this.pagoRepo.findOne({ where: { id } });
@@ -1509,14 +1509,14 @@ export class AdminFxService {
     const { total, saldo } = this.saldoDeReserva(reserva);
     if (total <= 0) return;
     if (saldo <= 0.005) {
-      throw new ApiError(
+      throw new DomainError(
         HttpStatus.UNPROCESSABLE_ENTITY,
         'RESERVA_LIQUIDADA',
         'La reserva ya está liquidada: no se pueden registrar más pagos.',
       );
     }
     if (montoUsd > saldo + 0.005) {
-      throw new ApiError(
+      throw new DomainError(
         HttpStatus.UNPROCESSABLE_ENTITY,
         'MONTO_EXCEDE_SALDO',
         `El monto supera el saldo pendiente (USD ${saldo.toFixed(2)}).`,
@@ -1533,11 +1533,11 @@ export class AdminFxService {
 
   async registrarPagoEfectivo(id: string, body: { monto: string; referencia?: string; nota?: string }, usuarioId: string) {
     const reserva = await this.reservaRepo.findOne({ where: { id } });
-    if (!reserva) throw ApiError.noEncontrado('Reserva');
+    if (!reserva) throw DomainError.noEncontrado('Reserva');
     const efectivo = await this.metodos.findOne({ where: { clave: 'efectivo' } });
-    if (!efectivo) throw ApiError.validacion('Método efectivo no configurado');
+    if (!efectivo) throw DomainError.validacion('Método efectivo no configurado');
     const monto = Number(body.monto);
-    if (!Number.isFinite(monto) || monto <= 0) throw ApiError.validacion('Monto inválido');
+    if (!Number.isFinite(monto) || monto <= 0) throw DomainError.validacion('Monto inválido');
     this.validarPagoContraSaldo(reserva, monto);
     const pago = await this.pagoRepo.save(
       this.pagoRepo.create({
@@ -1597,19 +1597,19 @@ export class AdminFxService {
     usuarioId: string,
   ) {
     const reserva = await this.reservaRepo.findOne({ where: { id } });
-    if (!reserva) throw ApiError.noEncontrado('Reserva');
+    if (!reserva) throw DomainError.noEncontrado('Reserva');
 
     const metodo = await this.metodos.findOne({
       where: { clave: String(body.metodo_clave ?? ''), activo: true },
     });
-    if (!metodo) throw ApiError.validacion('Elige un método de pago activo');
+    if (!metodo) throw DomainError.validacion('Elige un método de pago activo');
 
     const moneda = (['USD', 'VES', 'USDT'].includes(String(body.moneda))
       ? body.moneda
       : 'USD') as 'USD' | 'VES' | 'USDT';
     const montoNum = Number(String(body.monto ?? '').replace(',', '.'));
     if (!Number.isFinite(montoNum) || montoNum <= 0) {
-      throw ApiError.validacion('Escribe un monto válido');
+      throw DomainError.validacion('Escribe un monto válido');
     }
 
     let tasa = 1;
@@ -1617,7 +1617,7 @@ export class AdminFxService {
       const vigente = await this.configService.tasaVigente();
       tasa = Number(vigente?.tasa ?? 0);
       if (!Number.isFinite(tasa) || tasa <= 0) {
-        throw ApiError.validacion('No hay una tasa de cambio vigente para bolívares');
+        throw DomainError.validacion('No hay una tasa de cambio vigente para bolívares');
       }
     }
     const montoUsd = moneda === 'VES' ? montoNum / tasa : montoNum;
@@ -1688,7 +1688,7 @@ export class AdminFxService {
 
   async reembolsar(id: string, body: { monto: string; metodo: string; motivo: string }, usuarioId: string) {
     const p = await this.pagoRepo.findOne({ where: { id } });
-    if (!p) throw ApiError.noEncontrado('Pago');
+    if (!p) throw DomainError.noEncontrado('Pago');
     await this.pagosService.registrarReembolso(
       id,
       {
@@ -1761,7 +1761,7 @@ export class AdminFxService {
 
   async tourDetalle(id: string) {
     const tour = await this.tourRepo.findOne({ where: { id } });
-    if (!tour) throw ApiError.noEncontrado('Tour');
+    if (!tour) throw DomainError.noEncontrado('Tour');
     const fechas = await this.fechaRepo.find({ where: { tour_id: id }, order: { fecha_salida: 'ASC' } });
     const fechasIds = fechas.map((f) => f.id);
     const [fechasFe, preTour, tarifasRows, versiones] = await Promise.all([
@@ -1822,11 +1822,11 @@ export class AdminFxService {
     }
 
     if (datos.unidad_precio !== undefined && !['por_persona', 'por_pareja'].includes(String(datos.unidad_precio))) {
-      throw ApiError.validacion('La unidad de precio debe ser por_persona o por_pareja');
+      throw DomainError.validacion('La unidad de precio debe ser por_persona o por_pareja');
     }
 
     const tourActual = id ? await this.tourRepo.findOne({ where: { id } }) : null;
-    if (id && !tourActual) throw ApiError.noEncontrado('Tour');
+    if (id && !tourActual) throw DomainError.noEncontrado('Tour');
 
     const tipoEfectivo = (datos.tipo as Tour['tipo'] | undefined) ?? tourActual?.tipo ?? 'full_day';
     const cenasEfectivas = (datos.cenas as unknown[] | undefined) ?? tourActual?.cenas ?? [];
@@ -1838,9 +1838,9 @@ export class AdminFxService {
         datos.tipo === 'full_day' &&
         datos.cenas === undefined
       ) {
-        throw ApiError.validacion('Quita las cenas antes de cambiar el tipo de tour');
+        throw DomainError.validacion('Quita las cenas antes de cambiar el tipo de tour');
       }
-      throw ApiError.validacion('Las cenas sólo aplican a fines de semana y multi día');
+      throw DomainError.validacion('Las cenas sólo aplican a fines de semana y multi día');
     }
 
     if (id) {
@@ -1952,7 +1952,7 @@ export class AdminFxService {
   async guardarPuntos(tourId: string, body: { puntos: { clave: string; hora: string; confirmar_hora?: boolean }[] }) {
     await this.catalogoService.guardarPuntos(tourId, body.puntos ?? []);
     const tour = await this.tourRepo.findOne({ where: { id: tourId } });
-    if (!tour) throw ApiError.noEncontrado('Tour');
+    if (!tour) throw DomainError.noEncontrado('Tour');
     return this.tourFe(tour);
   }
 
@@ -1991,7 +1991,7 @@ export class AdminFxService {
     if (body.unidad_precio !== undefined && body.unidad_precio !== null) {
       const valor = String(body.unidad_precio);
       if (!['por_persona', 'por_pareja'].includes(valor)) {
-        throw ApiError.validacion('La unidad de precio debe ser por_persona o por_pareja');
+        throw DomainError.validacion('La unidad de precio debe ser por_persona o por_pareja');
       }
       unidadDeseada = valor as FechaTour['unidad_precio'];
     }
@@ -1999,14 +1999,14 @@ export class AdminFxService {
     let fecha: FechaTour;
     if (id) {
       const actual = await this.fechaRepo.findOne({ where: { id } });
-      if (!actual) throw ApiError.noEncontrado('Fecha');
+      if (!actual) throw DomainError.noEncontrado('Fecha');
       if (body.fecha_salida !== undefined) actual.fecha_salida = String(body.fecha_salida);
       if (body.hora_salida !== undefined) actual.hora_salida = String(body.hora_salida);
       if (body.cupos_total !== undefined) {
         const cupos = Number(body.cupos_total);
         const ocupado = actual.cupos_retenidos + actual.cupos_vendidos;
         if (cupos < ocupado) {
-          throw ApiError.validacion('cupos_total no puede ser menor que lo ocupado', [
+          throw DomainError.validacion('cupos_total no puede ser menor que lo ocupado', [
             { campo: 'cupos_total', codigo: 'CUPO_MENOR_A_OCUPADO', mensaje: `Mínimo ${ocupado}` },
           ]);
         }
@@ -2018,11 +2018,11 @@ export class AdminFxService {
       fecha = await this.fechaRepo.save(actual);
     } else {
       const tour = await this.tourRepo.findOne({ where: { id: tourId } });
-      if (!tour) throw ApiError.noEncontrado('Tour');
+      if (!tour) throw DomainError.noEncontrado('Tour');
       const fechaSalida = String(body.fecha_salida ?? '');
       const duplicada = await this.fechaRepo.findOne({ where: { tour_id: tourId, fecha_salida: fechaSalida } });
       if (duplicada) {
-        throw ApiError.validacion('Ya existe una salida para esa fecha', [
+        throw DomainError.validacion('Ya existe una salida para esa fecha', [
           { campo: 'fecha_salida', codigo: 'FECHA_DUPLICADA', mensaje: 'Edita la salida existente' },
         ]);
       }
@@ -2053,7 +2053,7 @@ export class AdminFxService {
 
   async publicarFecha(id: string, usuarioId: string) {
     const fecha = await this.fechaRepo.findOne({ where: { id } });
-    if (!fecha) throw ApiError.noEncontrado('Fecha');
+    if (!fecha) throw DomainError.noEncontrado('Fecha');
     const nTarifas = await this.tarifas.count({ where: { fecha_tour_id: id } });
     if (nTarifas === 0) await this.copiarMatrizTarifas(fecha.tour_id, id);
     await this.fechasService.cambiarEstado(id, 'publicar', usuarioId);
@@ -2070,7 +2070,7 @@ export class AdminFxService {
       } as Partial<Record<EstadoFecha, Partial<Record<EstadoFecha, 'publicar' | 'cerrar' | 'reabrir'>>>>
     )[actual]?.[deseada];
     if (!accion) {
-      throw ApiError.transicionInvalida(`No se puede pasar una salida de ${actual} a ${deseada}`);
+      throw DomainError.transicionInvalida(`No se puede pasar una salida de ${actual} a ${deseada}`);
     }
     return accion;
   }
@@ -2100,7 +2100,7 @@ export class AdminFxService {
 
   async cancelarFecha(id: string, body: { motivo: string; confirmacion: string }, usuarioId: string) {
     if (body.confirmacion !== 'CANCELAR') {
-      throw ApiError.validacion('La confirmación no coincide', [{ campo: 'confirmacion', codigo: 'CONFIRMACION', mensaje: 'Escribe CANCELAR para confirmar' }]);
+      throw DomainError.validacion('La confirmación no coincide', [{ campo: 'confirmacion', codigo: 'CONFIRMACION', mensaje: 'Escribe CANCELAR para confirmar' }]);
     }
     await this.fechasService.cambiarEstado(id, 'cancelar', usuarioId, body.motivo);
     return { tarea_id: `cancelacion_${id}_${Date.now()}` };
@@ -2131,7 +2131,7 @@ export class AdminFxService {
     };
     if (id) {
       const t = await this.tarifas.findOne({ where: { id } });
-      if (!t) throw ApiError.noEncontrado('Tarifa');
+      if (!t) throw DomainError.noEncontrado('Tarifa');
       Object.assign(t, datos);
       await this.tarifas.save(t);
       return tarifaPublica(t);
@@ -2270,9 +2270,9 @@ export class AdminFxService {
 
   async salida(id: string) {
     const fecha = await this.fechaRepo.findOne({ where: { id } });
-    if (!fecha) throw ApiError.noEncontrado('Salida');
+    if (!fecha) throw DomainError.noEncontrado('Salida');
     const tour = await this.tourRepo.findOne({ where: { id: fecha.tour_id } });
-    if (!tour) throw ApiError.noEncontrado('Tour');
+    if (!tour) throw DomainError.noEncontrado('Tour');
     const [tarifasRows, reservasRows, cuposRows] = await Promise.all([
       this.tarifas.find({ where: { fecha_tour_id: id } }),
       this.reservaRepo.find({ where: { fecha_tour_id: id } }),
@@ -2440,7 +2440,7 @@ export class AdminFxService {
 
   async cliente(id: string) {
     const { cliente, docIdx, pasajeros } = await this.resolverCliente(id);
-    if (!docIdx || !pasajeros.length) throw ApiError.noEncontrado('Cliente');
+    if (!docIdx || !pasajeros.length) throw DomainError.noEncontrado('Cliente');
     const principal =
       pasajeros.find((p) => p.es_titular) ??
       [...pasajeros].sort((a, b) => String(b.creado_en).localeCompare(String(a.creado_en)))[0];
@@ -2502,7 +2502,7 @@ export class AdminFxService {
     let destino = cliente;
     if (!destino) {
       // Cliente legado sin fila en `cliente`: se crea para persistir la nota.
-      if (!docIdx) throw ApiError.noEncontrado('Cliente');
+      if (!docIdx) throw DomainError.noEncontrado('Cliente');
       destino = this.clienteRepo.create({ doc_idx: docIdx, nombre_ultimo: 'Cliente' });
     }
     destino.notas = body.notas;
@@ -2684,7 +2684,7 @@ export class AdminFxService {
     if (enlaceBruto !== undefined) {
       const horas = leerEnteroConfig(enlaceBruto);
       if (horas === null) {
-        throw ApiError.validacion('La vigencia del enlace debe ser un número entero de horas.', [
+        throw DomainError.validacion('La vigencia del enlace debe ser un número entero de horas.', [
           {
             campo: 'enlace_vigencia_horas',
             codigo: 'VALIDACION',
@@ -2700,7 +2700,7 @@ export class AdminFxService {
       if (!entradas.has(clave)) continue;
       const valor = leerEnteroConfig(entradas.get(clave));
       if (valor === null) {
-        throw ApiError.validacion('El tiempo de reserva debe ser un número entero.', [
+        throw DomainError.validacion('El tiempo de reserva debe ser un número entero.', [
           {
             campo: clave,
             codigo: 'VALIDACION',
@@ -2965,7 +2965,7 @@ export class AdminFxService {
       const base64 = separador >= 0 ? dataUrl.slice(separador + 1) : dataUrl;
       const buffer = Buffer.from(base64, 'base64');
       if (buffer.length === 0) {
-        throw new ApiError(HttpStatus.UNPROCESSABLE_ENTITY, 'FIRMA_INVALIDA', 'La imagen de la firma está vacía.');
+        throw new DomainError(HttpStatus.UNPROCESSABLE_ENTITY, 'FIRMA_INVALIDA', 'La imagen de la firma está vacía.');
       }
       const nombre = String(body.nombre ?? 'firma-empresa.png');
       archivoId = await this.archivosService.subir(buffer, nombre, mime, 'firma_empresa', usuarioId);

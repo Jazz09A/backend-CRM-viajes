@@ -6,7 +6,7 @@ import { IsNull, Repository } from 'typeorm';
 import { createHash, randomBytes, randomUUID } from 'crypto';
 import { AppConfig } from '../../config/configuration';
 import { Usuario, Sesion, UsuarioRecoveryCode } from '../../database/entities';
-import { ApiError } from '../../common/errors-http';
+import { DomainError } from '../../common/errors';
 import { hashPassword, sha256Hex, verificarPassword } from '../../common/crypto.util';
 import { LoginDto, PasswordCambiarDto } from './auth.dto';
 
@@ -41,14 +41,14 @@ export class AuthService {
     // Respuesta uniforme para no revelar si el correo existe (10.4).
     if (!usuario || !usuario.activo) {
       await this.registrarIntentoFallido(ip, correo);
-      throw ApiError.noAutenticado('Credenciales inválidas');
+      throw DomainError.noAutenticado('Credenciales inválidas');
     }
     if (usuario.bloqueado_hasta && usuario.bloqueado_hasta > new Date()) {
-      throw ApiError.noAutenticado('Cuenta bloqueada temporalmente. Intenta más tarde.');
+      throw DomainError.noAutenticado('Cuenta bloqueada temporalmente. Intenta más tarde.');
     }
     if (!verificarPassword(dto.password, usuario.password_hash)) {
       await this.registrarIntentoFallido(ip, correo, usuario);
-      throw ApiError.noAutenticado('Credenciales inválidas');
+      throw DomainError.noAutenticado('Credenciales inválidas');
     }
 
     usuario.intentos_fallidos = 0;
@@ -60,11 +60,11 @@ export class AuthService {
   }
 
   async refresh(refreshToken: string | undefined, ip?: string, userAgent?: string) {
-    if (!refreshToken) throw ApiError.noAutenticado();
+    if (!refreshToken) throw DomainError.noAutenticado();
     const hash = sha256Hex(refreshToken);
     const sesion = await this.sesiones.findOne({ where: { refresh_hash: hash } });
 
-    if (!sesion) throw ApiError.noAutenticado('Sesión inválida');
+    if (!sesion) throw DomainError.noAutenticado('Sesión inválida');
 
     if (sesion.revocada_en) {
       // El token ya fue usado y rotado. Fuera de la ventana de gracia es
@@ -79,16 +79,16 @@ export class AuthService {
         }
       }
       await this.revocarFamilia(sesion.familia_id);
-      throw ApiError.noAutenticado('Sesión inválida');
+      throw DomainError.noAutenticado('Sesión inválida');
     }
     if (sesion.expira_en < new Date()) {
       sesion.revocada_en = new Date();
       await this.sesiones.save(sesion);
-      throw ApiError.noAutenticado('Sesión expirada');
+      throw DomainError.noAutenticado('Sesión expirada');
     }
 
     const usuario = await this.usuarios.findOne({ where: { id: sesion.usuario_id } });
-    if (!usuario?.activo) throw ApiError.noAutenticado();
+    if (!usuario?.activo) throw DomainError.noAutenticado();
 
     // Rotación: el refresh viejo queda revocado y se emite uno nuevo en la familia.
     const nueva = await this.crearSesion(usuario.id, sesion.familia_id, ip, userAgent);
@@ -114,16 +114,16 @@ export class AuthService {
 
   async yo(usuarioId: string) {
     const usuario = await this.usuarios.findOne({ where: { id: usuarioId } });
-    if (!usuario) throw ApiError.noAutenticado();
+    if (!usuario) throw DomainError.noAutenticado();
     const { password_hash, totp_secret_enc, ...resto } = usuario;
     return resto;
   }
 
   async cambiarPassword(usuarioId: string, dto: PasswordCambiarDto) {
     const usuario = await this.usuarios.findOne({ where: { id: usuarioId } });
-    if (!usuario) throw ApiError.noAutenticado();
+    if (!usuario) throw DomainError.noAutenticado();
     if (!verificarPassword(dto.actual, usuario.password_hash)) {
-      throw ApiError.validacion('La contraseña actual no es correcta', [
+      throw DomainError.validacion('La contraseña actual no es correcta', [
         { campo: 'actual', codigo: 'INCORRECTA', mensaje: 'Contraseña actual inválida' },
       ]);
     }

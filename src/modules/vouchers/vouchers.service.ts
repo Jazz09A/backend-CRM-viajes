@@ -4,7 +4,7 @@ import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import QRCode from 'qrcode';
 import { Archivo, Configuracion, Firma, PlantillaTerminosVersion, Reserva, Voucher, Pasajero, FechaTour, Tour, PuntoSalida, TourFormVersion, TourPuntoAbordaje } from '../../database/entities';
-import { ApiError } from '../../common/errors-http';
+import { DomainError } from '../../common/errors';
 import { ArchivosService } from '../archivos/archivos.service';
 import { VoucherPdfService } from './voucher-pdf.service';
 import { VouchersGateway } from './vouchers.gateway';
@@ -156,9 +156,9 @@ export class VouchersService {
 
   async urlDescarga(voucherId: string) {
     const voucher = await this.vouchers.findOne({ where: { id: voucherId } });
-    if (!voucher) throw ApiError.noEncontrado('Voucher');
+    if (!voucher) throw DomainError.noEncontrado('Voucher');
     if (voucher.estado !== 'listo' || !voucher.archivo_id) {
-      throw ApiError.transicionInvalida('El voucher aún no está listo');
+      throw DomainError.transicionInvalida('El voucher aún no está listo');
     }
     return { url: await this.archivosService.obtenerUrlFirmada(voucher.archivo_id), expira_en: new Date(Date.now() + 5 * 60 * 1000) };
   }
@@ -343,7 +343,7 @@ export class VouchersService {
 
   private async cargarDatosVoucher(reservaId: string) {
     const reserva = await this.reservas.findOne({ where: { id: reservaId } });
-    if (!reserva) throw ApiError.noEncontrado('Reserva');
+    if (!reserva) throw DomainError.noEncontrado('Reserva');
 
     const [pasajeros, fecha, firmaVigente] = await Promise.all([
       this.pasajeros.find({ where: { reserva_id: reservaId }, order: { orden: 'ASC' } }),
@@ -351,9 +351,9 @@ export class VouchersService {
       this.firmas.findOne({ where: { reserva_id: reservaId, vigente: true }, order: { creado_en: 'DESC' } }),
     ]);
 
-    if (!fecha) throw ApiError.noEncontrado('Fecha de tour');
+    if (!fecha) throw DomainError.noEncontrado('Fecha de tour');
     const tour = await this.tours.findOne({ where: { id: fecha.tour_id } });
-    if (!tour) throw ApiError.noEncontrado('Tour');
+    if (!tour) throw DomainError.noEncontrado('Tour');
 
     const titular = pasajeros.find((p) => p.es_titular) ?? pasajeros[0];
     const verifToken = reserva.verif_token ?? '';

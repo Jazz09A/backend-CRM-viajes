@@ -1,6 +1,6 @@
 import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 import { FastifyRequest } from 'fastify';
-import { ApiError } from '../errors-http';
+import { ApiHttpException } from '../errors-http';
 
 /**
  * Limitador de intentos en memoria, por IP.
@@ -32,7 +32,7 @@ export class LimiteIntentosGuard implements CanActivate {
 
     if (previo.contador >= this.max) {
       const segundos = Math.max(1, Math.ceil((previo.reiniciaEn - ahora) / 1000));
-      throw ApiError.demasiadasSolicitudes(
+      throw ApiHttpException.demasiadasSolicitudes(
         'Demasiados intentos. Espera un momento antes de volver a intentarlo.',
         segundos,
       );
