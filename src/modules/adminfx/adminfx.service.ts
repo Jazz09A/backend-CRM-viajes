@@ -1988,6 +1988,14 @@ export class AdminFxService {
     const tourId = String(body.tour_id ?? '');
     const id = body.id ? String(body.id) : null;
     const estadoDeseado = (body.estado ? String(body.estado) : null) as EstadoFecha | null;
+    let unidadDeseada: FechaTour['unidad_precio'] | null = null;
+    if (body.unidad_precio !== undefined && body.unidad_precio !== null) {
+      const valor = String(body.unidad_precio);
+      if (!['por_persona', 'por_pareja'].includes(valor)) {
+        throw ApiError.validacion('La unidad de precio debe ser por_persona o por_pareja');
+      }
+      unidadDeseada = valor as FechaTour['unidad_precio'];
+    }
 
     let fecha: FechaTour;
     if (id) {
@@ -2006,6 +2014,7 @@ export class AdminFxService {
         actual.cupos_total = cupos;
       }
       if (body.corte_venta_horas !== undefined) actual.corte_venta_horas = Number(body.corte_venta_horas);
+      if (unidadDeseada) actual.unidad_precio = unidadDeseada;
       actual.version += 1;
       fecha = await this.fechaRepo.save(actual);
     } else {
@@ -2025,6 +2034,7 @@ export class AdminFxService {
           hora_salida: String(body.hora_salida ?? '08:00'),
           cupos_total: Number(body.cupos_total ?? 20),
           corte_venta_horas: Number(body.corte_venta_horas ?? 12),
+          unidad_precio: unidadDeseada ?? tour.unidad_precio,
           estado: 'borrador',
         }),
       );
