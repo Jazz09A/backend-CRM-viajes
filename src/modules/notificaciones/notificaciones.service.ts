@@ -4,7 +4,7 @@ import { Repository } from 'typeorm';
 import { NotificacionPanel } from '../../database/entities';
 import { Rol } from '../../common/decorators/roles.decorator';
 import { NotificacionesGateway } from './notificaciones.gateway';
-import { notificacionPublica } from '../publico/serializers';
+import { notificacionPublica } from '../serializacion/serializers';
 
 export interface NuevaNotificacion {
   /** Rol destinatario, o 'todos' para todo el panel. */

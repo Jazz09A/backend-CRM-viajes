@@ -86,7 +86,7 @@ import {
   terminosPublico,
   tourPublico,
   voucherPublico,
-} from '../publico/serializers';
+} from '../serializacion/serializers';
 
 const iso = (d?: Date | string | null) => (d ? new Date(d).toISOString() : null);
 const num = (v: unknown) => Number(v ?? 0);
