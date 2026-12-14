@@ -4,6 +4,22 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.6.0](https://github.com/Jazz09A/backend-CRM-viajes/compare/v1.5.0...v1.6.0) (2026-12-14)
+
+
+### Features
+
+* **precios:** cobro por pareja con desglose nominal ([a933dd0](https://github.com/Jazz09A/backend-CRM-viajes/commit/a933dd0f9adc0a72f1755de4a465f089e726cf62))
+* **precios:** cobro por pareja con desglose nominal y agrupación automática ([7e78e26](https://github.com/Jazz09A/backend-CRM-viajes/commit/7e78e26b0b378bdba3d152f107f83f0362f34670))
+
+
+### Bug Fixes
+
+* **fechas:** heredar unidad_precio del tour y permitir cambio por salida ([297c776](https://github.com/Jazz09A/backend-CRM-viajes/commit/297c7766a357d8a555aabe2017d715507e882a83))
+* **fechas:** unidad_precio por salida (herencia del tour + edición) ([df0360d](https://github.com/Jazz09A/backend-CRM-viajes/commit/df0360d9a78d618db4f1f357ec81785324e02ce4))
+* **reportes:** parametrizar filtros de fecha en ocupación ([ed85fd6](https://github.com/Jazz09A/backend-CRM-viajes/commit/ed85fd6b22ba14abfbcc13f1670c9d59fdfec97b))
+* **reportes:** parametrizar filtros de fecha en ocupación (CA-001) ([ea3fd0b](https://github.com/Jazz09A/backend-CRM-viajes/commit/ea3fd0b7bf5aaabeac2f7463240da8d426181b30))
+
 ## [1.5.0](https://github.com/Jazz09A/backend-CRM-viajes/compare/v1.4.0...v1.5.0) (2026-12-14)
 
 
