@@ -4,12 +4,14 @@ import {
   ExceptionFilter,
   HttpException,
   HttpStatus,
+  Inject,
   Logger,
+  Optional,
 } from '@nestjs/common';
 import { FastifyReply, FastifyRequest } from 'fastify';
 import { DomainError } from '../errors';
 import { ApiHttpException } from '../errors-http';
-import { LogsService } from '../../modules/auditoria/logs.service';
+import { APP_LOG, type AuditoriaPort } from '../auditoria.port';
 
 interface ProblemBody {
   tipo: string;
@@ -24,7 +26,7 @@ interface ProblemBody {
 export class ProblemDetailsFilter implements ExceptionFilter {
   private readonly logger = new Logger(ProblemDetailsFilter.name);
 
-  constructor(private readonly logs?: LogsService) {}
+  constructor(@Optional() @Inject(APP_LOG) private readonly logs?: AuditoriaPort) {}
 
   catch(exception: unknown, host: ArgumentsHost) {
     const ctx = host.switchToHttp();
