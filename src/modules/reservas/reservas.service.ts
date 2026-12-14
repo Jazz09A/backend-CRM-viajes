@@ -164,8 +164,6 @@ export class ReservasService {
     reserva.version += 1;
     await this.reservas.save(reserva);
     return this.detalle(id);
-    void motivo;
-    void usuarioId;
   }
 
   // ── helpers ───────────────────────────────────────────────────────────
@@ -191,9 +189,6 @@ export class ReservasService {
       documento_ultimos4: p.documento_ultimos4,
       documento_enmascarado: p.documento_ultimos4 ? `***${p.documento_ultimos4}` : null,
     };
-    void documento_enc;
-    void fecha_nacimiento_enc;
-    void documento_idx;
   }
 
   private generarRefCorta(): string {
@@ -203,7 +198,6 @@ export class ReservasService {
   }
 
   private whatsappUrl(token: string, _reservaId: string): string | null {
-    void _reservaId;
     return null; // TODO: armar wa.me con plantilla de PlantillaMensaje
   }
 
