@@ -6,7 +6,7 @@ import { IsNull, Repository } from 'typeorm';
 import { createHash, randomBytes, randomUUID } from 'crypto';
 import { AppConfig } from '../../config/configuration';
 import { Usuario, Sesion, UsuarioRecoveryCode } from '../../database/entities';
-import { ApiError } from '../../common/errors';
+import { ApiError } from '../../common/errors-http';
 import { hashPassword, sha256Hex, verificarPassword } from '../../common/crypto.util';
 import { LoginDto, PasswordCambiarDto } from './auth.dto';
 

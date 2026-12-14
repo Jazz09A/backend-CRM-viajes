@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { HttpStatus } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { describe, it } from 'node:test';
-import { ApiError } from '../../common/errors';
+import { ApiError } from '../../common/errors-http';
 import type { AppConfig } from '../../config/configuration';
 import { EmailOtpService } from './otp.service';
 import type { EmailOtpStore } from './otp.store';

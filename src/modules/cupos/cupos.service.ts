@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { CupoMovimiento, CupoOpcion, FechaTour } from '../../database/entities';
-import { ApiError } from '../../common/errors';
+import { ApiError } from '../../common/errors-http';
 import { filas, max2, ph } from '../../common/sql.util';
 
 export interface OpcionCupo {

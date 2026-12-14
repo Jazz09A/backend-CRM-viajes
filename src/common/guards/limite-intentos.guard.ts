@@ -1,6 +1,6 @@
 import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 import { FastifyRequest } from 'fastify';
-import { ApiError } from '../errors';
+import { ApiError } from '../errors-http';
 
 /**
  * Limitador de intentos en memoria, por IP.

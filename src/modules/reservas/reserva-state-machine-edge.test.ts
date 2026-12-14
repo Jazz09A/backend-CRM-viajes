@@ -151,9 +151,8 @@ describe('ReservaStateMachine · edge cases', () => {
       await assert.rejects(
         sm.transicionar(r.id, 'firmar', actor),
         (e: unknown) => {
-          const err = e as { codigo?: string; getResponse?: () => Record<string, unknown> };
-          const cuerpo = err.getResponse?.() ?? {};
-          return err.codigo === 'TRANSICION_INVALIDA' && String(cuerpo['mensaje']).includes('enlace_creado');
+          const err = e as { codigo?: string; message?: string };
+          return err.codigo === 'TRANSICION_INVALIDA' && String(err.message).includes('enlace_creado');
         },
       );
     });
@@ -316,9 +315,8 @@ describe('ReservaStateMachine · edge cases', () => {
       await enlace(r.id, 'tok-venc', { expira_en: new Date(reloj.ahora().getTime() + 3600_000) });
       reloj.avanzar(2 * 3600_000); // reloj fijo: el enlace vence de forma determinista
       await assert.rejects(sm.resolverPorToken('tok-venc'), (e: unknown) => {
-        const err = e as { codigo?: string; getResponse?: () => Record<string, unknown> };
-        const cuerpo = err.getResponse?.() ?? {};
-        return err.codigo === 'ENLACE_VENCIDO' && String(cuerpo['mensaje']).includes('+584121234567');
+        const err = e as { codigo?: string; message?: string };
+        return err.codigo === 'ENLACE_VENCIDO' && String(err.message).includes('+584121234567');
       });
       const e = await repo(EnlaceReserva).findOneByOrFail({ reserva_id: r.id });
       assert.equal(e.estado, 'vencido'); // quedó marcado

@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { v7 as uuidv7 } from 'uuid';
 import { Configuracion, Usuario } from '../../database/entities';
-import { ApiError } from '../../common/errors';
+import { ApiError } from '../../common/errors-http';
 import { hashPassword } from '../../common/crypto.util';
 import { AuthService } from '../auth/auth.service';
 import { AuditoriaService } from '../auditoria/auditoria.service';

@@ -13,7 +13,7 @@ import {
   Reserva,
   Pasajero,
 } from '../../database/entities';
-import { ApiError } from '../../common/errors';
+import { ApiError } from '../../common/errors-http';
 import { sha256Hex } from '../../common/crypto.util';
 import { CONFIG_POR_DEFECTO } from './constantes';
 

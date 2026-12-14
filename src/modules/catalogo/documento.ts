@@ -13,7 +13,7 @@
 import { createHash } from 'crypto';
 import { EntityManager } from 'typeorm';
 import { v7 as uuidv7 } from 'uuid';
-import { ApiError } from '../../common/errors';
+import { ApiError } from '../../common/errors-http';
 import {
   Configuracion,
   FechaTour,

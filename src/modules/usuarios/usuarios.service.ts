@@ -4,7 +4,7 @@ import { ConfigService } from '@nestjs/config';
 import { Repository } from 'typeorm';
 import { randomInt } from 'crypto';
 import { Usuario } from '../../database/entities';
-import { ApiError } from '../../common/errors';
+import { ApiError } from '../../common/errors-http';
 import { hashPassword } from '../../common/crypto.util';
 import { ActualizarUsuarioDto, CrearUsuarioDto } from './usuarios.dto';
 import { NIVEL_ROL, Rol, nivelMaximo } from '../../common/decorators/roles.decorator';

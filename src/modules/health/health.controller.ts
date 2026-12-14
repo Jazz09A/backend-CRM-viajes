@@ -2,7 +2,7 @@ import { Controller, Get } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { Public } from '../../common/decorators/roles.decorator';
-import { ApiError } from '../../common/errors';
+import { ApiError } from '../../common/errors-http';
 
 @Controller()
 export class HealthController {

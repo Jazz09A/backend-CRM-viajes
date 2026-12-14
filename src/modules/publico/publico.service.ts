@@ -28,7 +28,7 @@ import {
   PuntoSalida,
   Voucher,
 } from '../../database/entities';
-import { ApiError } from '../../common/errors';
+import { ApiError } from '../../common/errors-http';
 import { CacheTtl } from '../../common/cache-ttl';
 import { RELOJ, Reloj } from '../../common/reloj';
 import { sha256Hex, verificarEnlaceVoucher } from '../../common/crypto.util';

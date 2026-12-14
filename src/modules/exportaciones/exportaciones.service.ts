@@ -8,7 +8,7 @@ import {
   Exportacion,
   TipoExportacion,
 } from '../../database/entities';
-import { ApiError } from '../../common/errors';
+import { ApiError } from '../../common/errors-http';
 import { afectados, ph } from '../../common/sql.util';
 import { descifrarONull } from '../../common/datos-sensibles';
 import { ArchivosService } from '../archivos/archivos.service';

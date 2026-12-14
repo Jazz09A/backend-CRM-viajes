@@ -33,7 +33,7 @@ import {
   Voucher,
 } from '../../database/entities';
 import type { EstadoFecha } from '../../database/entities';
-import { ApiError } from '../../common/errors';
+import { ApiError } from '../../common/errors-http';
 import { sha256Hex } from '../../common/crypto.util';
 import { Rol } from '../../common/decorators/roles.decorator';
 import { UsuarioActual } from '../../common/decorators/current-user.decorator';
