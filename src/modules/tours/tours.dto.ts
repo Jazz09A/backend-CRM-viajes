@@ -11,7 +11,7 @@ import {
   Max,
   Min,
 } from 'class-validator';
-import { TipoTour } from '../../database/entities';
+import { TipoTour, UnidadPrecio } from '../../database/entities';
 
 export class CrearTourDto {
   @IsString()
@@ -61,6 +61,11 @@ export class CrearTourDto {
   @IsNumber()
   @Min(0)
   reserva_usd?: number;
+
+  /** Unidad de cobro de las tarifas (por persona o por pareja). */
+  @IsOptional()
+  @IsIn(['por_persona', 'por_pareja'])
+  unidad_precio?: UnidadPrecio;
 
   /** Avisos internos del catálogo (no se muestran al cliente). */
   @IsOptional()

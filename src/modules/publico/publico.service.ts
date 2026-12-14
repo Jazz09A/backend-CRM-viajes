@@ -42,6 +42,7 @@ import { VouchersService } from '../vouchers/vouchers.service';
 import { EmailOtpService } from '../correo/otp.service';
 import type { AppConfig } from '../../config/configuration';
 import {
+  asignarRolesCobro,
   calcularPrecioAdministrado,
   categoriaPorEdad,
   detectarOpcionesAgotadas,
@@ -1281,9 +1282,20 @@ export class PublicoService {
   private async construirResumen(ctx: Contexto): Promise<Record<string, unknown>> {
     const globales = this.globalesDe(ctx);
     const categorias = ctx.pasajeros.map((p) => CATEGORIA_A_FE(p.categoria) || this.categoriaDe(p, ctx));
+    const unidad = ctx.fecha.unidad_precio ?? 'por_persona';
+    const roles = asignarRolesCobro(
+      ctx.pasajeros.map((p, i) => ({ categoria: categorias[i] })),
+      unidad,
+    );
+    await this.persistirRolesCobro(ctx.pasajeros, roles);
     const entrada = {
-      pasajeros: ctx.pasajeros.map((p, i) => ({ categoria: categorias[i] })),
-      tarifas: ctx.tarifas.map((t) => ({ categoria: CATEGORIA_A_FE(t.categoria), precio_usd: String(t.precio_usd) })),
+      pasajeros: ctx.pasajeros.map((p, i) => ({ categoria: categorias[i], ref: p.ref_cliente ?? p.id, etiqueta: p.nombre })),
+      tarifas: ctx.tarifas.map((t) => ({
+        categoria: CATEGORIA_A_FE(t.categoria),
+        precio_usd: String(t.precio_usd),
+        ...(t.precio_individual_usd ? { precio_individual_usd: String(t.precio_individual_usd) } : {}),
+      })),
+      unidad_precio: unidad,
       lineas: ctx.lineas.map((l) => ({
         concepto: l.concepto,
         cantidad: l.cantidad,
@@ -1315,6 +1327,7 @@ export class PublicoService {
       total_bs_estimado: totalBs,
       tasa_vigente: tasaVigente,
       saldo_usd: calculo.saldo_usd,
+      unidad_precio: unidad,
       estado_pago: ctx.reserva.estado_pago,
       ...(ctx.reserva.requiere_accion_motivo ? { requiere_accion: ctx.reserva.requiere_accion_motivo } : {}),
       cupos_restantes: cuposRestantes,
@@ -1322,16 +1335,45 @@ export class PublicoService {
     };
   }
 
-  /** Resumen público: solo el total a pagar, sin desglose ni precios unitarios. */
+  /** Resumen público: solo el total a pagar; en `por_pareja` se expone el desglose nominal. */
   async resumen(token: string) {
     const { reserva } = await this.stateMachine.resolverPorToken(token);
     const ctx = await this.cargarContexto(reserva.id);
     const r = await this.construirResumen(ctx);
     delete r._calculo;
-    for (const clave of ['lineas', 'subtotal_usd', 'adicionales_usd', 'descuento_usd']) {
-      delete r[clave];
+    const porPareja = r.unidad_precio === 'por_pareja';
+    if (porPareja) {
+      const lineas = (r.lineas as { pasajeros?: unknown[] }[]).filter((l) => l.pasajeros?.length);
+      r.lineas = lineas;
+      delete r.subtotal_usd;
+      delete r.adicionales_usd;
+      delete r.descuento_usd;
+    } else {
+      for (const clave of ['lineas', 'subtotal_usd', 'adicionales_usd', 'descuento_usd']) {
+        delete r[clave];
+      }
     }
     return r;
+  }
+
+  /** Roles de cobro persistidos: null limpia valores obsoletos. */
+  private async persistirRolesCobro(
+    pasajeros: Pasajero[],
+    roles: ({ rol_cobro: 'pareja' | 'individual'; pareja_grupo: number | null } | null)[],
+  ) {
+    const cambios: Pasajero[] = [];
+    for (let i = 0; i < pasajeros.length; i++) {
+      const rol = roles[i];
+      const p = pasajeros[i];
+      const rolNuevo = rol?.rol_cobro ?? null;
+      const grupoNuevo = rol?.pareja_grupo ?? null;
+      if ((p.rol_cobro ?? null) !== rolNuevo || (p.pareja_grupo ?? null) !== grupoNuevo) {
+        p.rol_cobro = rolNuevo;
+        p.pareja_grupo = grupoNuevo;
+        cambios.push(p);
+      }
+    }
+    if (cambios.length) await this.pasajeros.save(cambios);
   }
 
   async confirmarResumen(token: string, body: { version?: number; total_visto_usd?: string; acepta_politica?: boolean }, idem?: string) {

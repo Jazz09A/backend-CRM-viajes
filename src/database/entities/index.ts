@@ -6,13 +6,13 @@ import { CampoBiblioteca, CupoOpcion, FechaSobrecupo, FechaTour, PuntoSalida, Ta
 import { CodigoPromocional, Configuracion, MetodoPago, PlantillaMensaje, PlantillaTerminos, PlantillaTerminosVersion, PoliticaCancelacion, TasaCambio } from './config.entities';
 import { Sesion, Usuario, UsuarioRecoveryCode } from './auth.entities';
 import type { ActorTipo, NivelAppLog } from './soporte.entities';
-import type { TipoTour, CategoriaPasajero, EstadoTour, EstadoFecha, EstadoFormVersion } from './catalogo.entities';
+import type { TipoTour, CategoriaPasajero, UnidadPrecio, EstadoTour, EstadoFecha, EstadoFormVersion } from './catalogo.entities';
 import type { EstadoReserva, EstadoPagoReserva, PasoRegistro, CupoEstado } from './reserva.entities';
 import type { EstadoPago, PropositoArchivo, TipoExportacion, EstadoExportacion } from './operacion.entities';
 import type { Rol } from '../../common/decorators/roles.decorator';
 
 export type {
-  ActorTipo, NivelAppLog, TipoTour, CategoriaPasajero, EstadoTour, EstadoFecha, EstadoFormVersion,
+  ActorTipo, NivelAppLog, TipoTour, CategoriaPasajero, UnidadPrecio, EstadoTour, EstadoFecha, EstadoFormVersion,
   EstadoReserva, EstadoPagoReserva, PasoRegistro, CupoEstado, EstadoPago, PropositoArchivo, Rol,
   TipoExportacion, EstadoExportacion,
 };

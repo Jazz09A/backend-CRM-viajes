@@ -63,6 +63,7 @@ export class FechasService {
         sobrecupo_autorizado: dto.sobrecupo_autorizado ?? 0,
         corte_venta_horas: dto.corte_venta_horas ?? 12,
         estado: 'borrador',
+        unidad_precio: tour.unidad_precio,
       }),
     );
     await this.tarifas.save(
@@ -73,6 +74,7 @@ export class FechasService {
           edad_min: t.edad_min,
           edad_max: t.edad_max,
           precio_usd: t.precio_usd.toFixed(2),
+          precio_individual_usd: t.precio_individual_usd?.toFixed(2) ?? null,
         }),
       ),
     );

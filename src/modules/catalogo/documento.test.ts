@@ -344,6 +344,56 @@ describe('Documento de tour (el catálogo como contrato)', () => {
     assert.equal(Number(tarifas.find((t) => t.categoria === 'infante')?.precio_usd), 0);
   });
 
+  it('por_pareja: guarda la unidad, el precio por pareja y la tarifa individual', async () => {
+    const ctx = await prepararCatalogo();
+    const doc = documento();
+    doc.tipo = 'fin_de_semana';
+    doc.unidad_precio = 'por_pareja';
+    doc.precios = { adulto: 350, nino: 175, tercera_edad: 175, infante: 0 };
+    doc.precios_individuales = { adulto: 220 };
+    const { tourId } = await ds.transaction((em) => aplicarDocumentoTour(em, doc, ctx));
+
+    const tour = await ds.getRepository(Tour).findOneOrFail({ where: { id: tourId } });
+    assert.equal(tour.unidad_precio, 'por_pareja');
+
+    // Matriz del tour: el adulto vale por pareja y guarda su tarifa individual.
+    const precios = await ds.getRepository(TourPrecio).find({ where: { tour_id: tourId } });
+    const adulto = precios.find((p) => p.categoria === 'adulto');
+    assert.equal(Number(adulto?.precio_usd), 350);
+    assert.equal(Number(adulto?.precio_individual_usd), 220);
+    // Las demás categorías no llevan tarifa individual.
+    assert.equal(precios.find((p) => p.categoria === 'nino')?.precio_individual_usd, null);
+
+    // La salida congela la unidad y las tarifas copian el precio individual.
+    const fechas = await ds.getRepository(FechaTour).find({ where: { tour_id: tourId } });
+    assert.equal(fechas[0].unidad_precio, 'por_pareja');
+    const tarifas = await ds.getRepository(Tarifa).find({ where: { fecha_tour_id: fechas[0].id } });
+    assert.equal(Number(tarifas.find((t) => t.categoria === 'adulto')?.precio_usd), 350);
+    assert.equal(Number(tarifas.find((t) => t.categoria === 'adulto')?.precio_individual_usd), 220);
+    assert.equal(Number(tarifas.find((t) => t.categoria === 'nino')?.precio_usd), 175);
+
+    // Round-trip: el documento leído vuelve con unidad y precios individuales.
+    const leido = await ds.transaction((em) => documentoDesdeTour(em, tourId));
+    assert.equal(leido?.unidad_precio, 'por_pareja');
+    assert.equal(leido?.precios.adulto, 350);
+    assert.deepEqual(leido?.precios_individuales, { adulto: 220 });
+  });
+
+  it('por_pareja con precio único: niño y tercera edad heredan el precio individual', async () => {
+    const ctx = await prepararCatalogo();
+    const doc = documento();
+    doc.unidad_precio = 'por_pareja';
+    doc.precios = { adulto: 350 };
+    doc.precios_individuales = { adulto: 220 };
+    const { tourId } = await ds.transaction((em) => aplicarDocumentoTour(em, doc, ctx));
+
+    // Niño y tercera edad van por persona: heredan 220, no los 350 de la pareja.
+    const precios = await ds.getRepository(TourPrecio).find({ where: { tour_id: tourId } });
+    assert.equal(Number(precios.find((p) => p.categoria === 'nino')?.precio_usd), 220);
+    assert.equal(Number(precios.find((p) => p.categoria === 'tercera_edad')?.precio_usd), 220);
+    assert.equal(Number(precios.find((p) => p.categoria === 'infante')?.precio_usd), 0);
+  });
+
   it('es idempotente: aplicarlo dos veces no duplica nada', async () => {
     const ctx = await prepararCatalogo();
     await ds.transaction((em) => aplicarDocumentoTour(em, documento(), ctx));
