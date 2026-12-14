@@ -63,6 +63,7 @@ import { FechasService } from '../fechas/fechas.service';
 import { ToursService } from '../tours/tours.service';
 import { CatalogoService } from '../catalogo/catalogo.service';
 import { CATEGORIAS, normalizarItinerario, RANGOS_EDAD } from '../catalogo/documento';
+import type { OverridesClonarTour } from '../catalogo/documento';
 import { UsuariosService } from '../usuarios/usuarios.service';
 import { VouchersService } from '../vouchers/vouchers.service';
 import { calcularPrecioAdministrado, diasHastaCumpleanos } from '../reservas/domain';
@@ -1842,22 +1843,36 @@ export class AdminFxService {
     return this.tourFe(tour);
   }
 
-  async duplicarTour(id: string) {
-    const tour = await this.tourRepo.findOne({ where: { id } });
-    if (!tour) throw ApiError.noEncontrado('Tour');
-    const copia = await this.tourRepo.save(
-      this.tourRepo.create({
-        ...tour,
-        id: undefined as never,
-        clave: null,
-        nombre: `${tour.nombre} (copia)`,
-        estado: 'borrador',
-        version: 1,
-        creado_en: undefined as never,
-        actualizado_en: undefined as never,
-      } as unknown as Tour),
+  /**
+   * Clona el tour completo (puntos, precios, formulario) vía el documento
+   * del catálogo. `body` lleva overrides del documento (nombre, precios,
+   * fechas…) y `activar` para activarlo si cumple los requisitos.
+   */
+  async duplicarTour(id: string, body: Record<string, unknown>, usuarioId: string) {
+    const { activar, ...overrides } = body ?? {};
+    const { tour } = await this.catalogoService.duplicar(
+      id,
+      overrides as OverridesClonarTour,
+      { usuarioId },
     );
-    return this.tourFe(copia);
+    await this.auditoriaRepo.save(
+      this.auditoriaRepo.create({
+        ocurrido_en: new Date(),
+        actor_tipo: 'usuario',
+        usuario_id: usuarioId,
+        entidad: 'tour',
+        entidad_id: tour.id,
+        accion: 'tour.duplicado',
+        valor_anterior: null,
+        valor_nuevo: { origen_id: id, overrides },
+      }),
+    );
+    if (activar === true) {
+      await this.toursService.cambiarEstado(tour.id, 'activo', usuarioId);
+      const activado = await this.tourRepo.findOneOrFail({ where: { id: tour.id } });
+      return this.tourFe(activado);
+    }
+    return this.tourFe(tour);
   }
 
   // ── documento de tour (el catálogo como contrato) ──────────────────────
