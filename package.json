@@ -15,6 +15,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "node --import tsx --test \"src/**/*.test.ts\"",
     "test:coverage": "node --import tsx --test --experimental-test-coverage \"src/**/*.test.ts\"",
+    "test:contrato": "node -r ts-node/register/transpile-only --test test/contrato/*.test.ts",
     "seed": "ts-node --transpile-only src/database/seed.ts",
     "deps:baseline": "ts-node --transpile-only src/scripts/dependencias-baseline.ts",
     "importar:escapate": "ts-node --transpile-only src/database/importar-escapate.ts",
