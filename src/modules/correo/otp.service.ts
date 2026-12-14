@@ -1,7 +1,7 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { EmailOtpStore } from './otp.store';
-import { ApiError } from '../../common/errors';
+import { ApiError } from '../../common/errors-http';
 import { MetricsService } from '../metrics/metrics.service';
 import { createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import type { AppConfig } from '../../config/configuration';

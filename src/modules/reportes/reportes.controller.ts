@@ -2,7 +2,7 @@ import { Controller, Get, Query } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { Roles } from '../../common/decorators/roles.decorator';
-import { ApiError } from '../../common/errors';
+import { ApiError } from '../../common/errors-http';
 import { filas, ph } from '../../common/sql.util';
 
 /** Reportes y dashboard (spec 6.7). Consultas agregadas portables. */

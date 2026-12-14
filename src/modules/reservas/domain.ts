@@ -1,4 +1,4 @@
-import { ApiError } from '../../common/errors';
+import { DomainError } from '../../common/errors';
 
 /**
  * Dominio de negocio del flujo público — port fiel de
@@ -1021,5 +1021,5 @@ export function validarFormulario(ctx: ContextoFormulario): { ok: boolean; error
 
 /** Detalle de error con formato RFC 7807 + detalles por campo. */
 export function errorValidacion(detalles: { campo: string; mensaje: string }[], titulo = 'Revisa los datos marcados antes de continuar.') {
-  return ApiError.validacion(titulo, detalles.map((d) => ({ campo: d.campo, codigo: 'VALIDACION', mensaje: d.mensaje })));
+  return DomainError.validacion(titulo, detalles.map((d) => ({ campo: d.campo, codigo: 'VALIDACION', mensaje: d.mensaje })));
 }

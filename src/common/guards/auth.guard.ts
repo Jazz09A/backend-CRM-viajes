@@ -2,7 +2,7 @@ import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import { FastifyRequest } from 'fastify';
-import { ApiError } from '../errors';
+import { ApiError } from '../errors-http';
 import { UsuarioActual } from '../decorators/current-user.decorator';
 import { ROLES_KEY, Rol } from '../decorators/roles.decorator';
 

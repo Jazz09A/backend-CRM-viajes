@@ -9,7 +9,7 @@ import {
   PlantillaTerminosVersion,
   Tarifa,
 } from '../../database/entities';
-import { ApiError } from '../../common/errors';
+import { ApiError } from '../../common/errors-http';
 import { ActualizarTourDto, CrearTourDto, PuntoAbordajeDto } from './tours.dto';
 import { sha256Hex } from '../../common/crypto.util';
 

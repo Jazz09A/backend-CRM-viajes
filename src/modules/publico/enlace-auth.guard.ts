@@ -1,6 +1,6 @@
 import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 import { FastifyRequest } from 'fastify';
-import { ApiError } from '../../common/errors';
+import { ApiError } from '../../common/errors-http';
 import { ReservaStateMachine } from '../reservas/reserva-state-machine';
 import { Reserva } from '../../database/entities';
 

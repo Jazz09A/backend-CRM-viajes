@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { CupoOpcion, FechaSobrecupo, FechaTour, Tarifa, Tour } from '../../database/entities';
-import { ApiError } from '../../common/errors';
+import { ApiError } from '../../common/errors-http';
 import { ActualizarFechaDto, CrearFechaDto, SobrecupoDto } from './fechas.dto';
 
 @Injectable()

@@ -855,24 +855,20 @@ describe('domain — validarFormulario', () => {
 });
 
 describe('domain — errorValidacion', () => {
-  it('produce ApiError 422 con detalles RFC 7807', () => {
+  it('produce DomainError 422 con detalles RFC 7807', () => {
     const error = errorValidacion([
       { campo: 'nombre', mensaje: 'Obligatorio' },
       { campo: 'edad', mensaje: 'Inválida' },
     ]);
-    assert.equal(error.getStatus(), 422);
+    assert.equal(error.status, 422);
     assert.equal(error.codigo, 'VALIDACION');
-    const cuerpo = error.getResponse() as Record<string, unknown>;
-    assert.deepEqual(cuerpo['detalles'], [
+    assert.deepEqual(error.detalles, [
       { campo: 'nombre', codigo: 'VALIDACION', mensaje: 'Obligatorio' },
       { campo: 'edad', codigo: 'VALIDACION', mensaje: 'Inválida' },
     ]);
     // Título personalizable.
     const otro = errorValidacion([{ campo: 'x', mensaje: 'y' }], 'Otro título');
-    assert.equal(
-      (otro.getResponse() as Record<string, unknown>)['mensaje'],
-      'Otro título',
-    );
+    assert.equal(otro.message, 'Otro título');
   });
 });
 

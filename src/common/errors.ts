@@ -1,5 +1,3 @@
-import { HttpException, HttpStatus } from '@nestjs/common';
-
 export interface DetalleError {
   campo?: string;
   /** Ref del pasajero (`ref_cliente`) cuando el error es de uno en concreto. */
@@ -9,33 +7,28 @@ export interface DetalleError {
 }
 
 /**
- * Error de dominio con formato RFC 7807 adaptado (spec sección 3.1).
+ * Error de dominio puro con formato RFC 7807 adaptado (spec 3.1) — sin Nest:
+ * `status` viaja como dato para que el borde HTTP lo traduzca 1:1.
  * `codigo` es estable para el front; `mensaje` es apto para mostrar al cliente.
  */
-export class ApiError extends HttpException {
+export class DomainError extends Error {
+  readonly status: number;
   readonly codigo: string;
   readonly tipo: string;
   readonly detalles?: DetalleError[];
   readonly data?: Record<string, unknown>;
 
   constructor(
-    httpStatus: HttpStatus,
+    status: number,
     codigo: string,
     mensaje: string,
     detalles?: DetalleError[],
     tipo?: string,
     data?: Record<string, unknown>,
   ) {
-    super(
-      {
-        tipo: tipo ?? `https://agencia-viajes.local/errores/${codigo}`,
-        codigo,
-        mensaje,
-        ...(detalles?.length ? { detalles } : {}),
-        ...(data ? { data } : {}),
-      },
-      httpStatus,
-    );
+    super(mensaje);
+    this.name = 'DomainError';
+    this.status = status;
     this.codigo = codigo;
     this.tipo = tipo ?? `https://agencia-viajes.local/errores/${codigo}`;
     this.detalles = detalles;
@@ -43,32 +36,32 @@ export class ApiError extends HttpException {
   }
 
   static noAutenticado(mensaje = 'Debes iniciar sesión') {
-    return new ApiError(HttpStatus.UNAUTHORIZED, 'NO_AUTENTICADO', mensaje);
+    return new DomainError(401, 'NO_AUTENTICADO', mensaje);
   }
 
   static sinPermiso(permiso?: string) {
-    return new ApiError(
-      HttpStatus.FORBIDDEN,
+    return new DomainError(
+      403,
       'SIN_PERMISO',
       permiso ? `No tienes permiso para ${permiso}` : 'No tienes permiso para esta acción',
     );
   }
 
   static noEncontrado(que = 'Recurso') {
-    return new ApiError(HttpStatus.NOT_FOUND, 'NO_ENCONTRADO', `${que} no encontrado`);
+    return new DomainError(404, 'NO_ENCONTRADO', `${que} no encontrado`);
   }
 
   static validacion(mensaje: string, detalles?: DetalleError[]) {
-    return new ApiError(HttpStatus.UNPROCESSABLE_ENTITY, 'VALIDACION', mensaje, detalles);
+    return new DomainError(422, 'VALIDACION', mensaje, detalles);
   }
 
   static transicionInvalida(mensaje: string) {
-    return new ApiError(HttpStatus.CONFLICT, 'TRANSICION_INVALIDA', mensaje);
+    return new DomainError(409, 'TRANSICION_INVALIDA', mensaje);
   }
 
   static versionDesactualizada() {
-    return new ApiError(
-      HttpStatus.CONFLICT,
+    return new DomainError(
+      409,
       'VERSION_DESACTUALIZADA',
       'El recurso fue modificado por otra sesión. Recarga e intenta de nuevo.',
     );
@@ -76,8 +69,8 @@ export class ApiError extends HttpException {
 
   /** El alta inicial (onboarding) ya se completó: no se admite otro admin inicial. */
   static setupYaCompletado() {
-    return new ApiError(
-      HttpStatus.CONFLICT,
+    return new DomainError(
+      409,
       'SETUP_YA_COMPLETADO',
       'La configuración inicial ya fue completada. Entra con tu cuenta de administrador.',
     );
@@ -87,8 +80,8 @@ export class ApiError extends HttpException {
     mensaje = 'Demasiados intentos. Espera un momento antes de volver a intentarlo.',
     retryAfterSegundos?: number,
   ) {
-    return new ApiError(
-      HttpStatus.TOO_MANY_REQUESTS,
+    return new DomainError(
+      429,
       'DEMASIADAS_SOLICITUDES',
       mensaje,
       undefined,
@@ -98,8 +91,8 @@ export class ApiError extends HttpException {
   }
 
   static enlaceInvalido(whatsapp?: string) {
-    return new ApiError(
-      HttpStatus.NOT_FOUND,
+    return new DomainError(
+      404,
       'ENLACE_INVALIDO',
       'Este enlace no es válido o fue revocado',
       undefined,
@@ -109,8 +102,8 @@ export class ApiError extends HttpException {
   }
 
   static enlaceVencido(whatsapp?: string) {
-    return new ApiError(
-      HttpStatus.GONE,
+    return new DomainError(
+      410,
       'ENLACE_VENCIDO',
       whatsapp
         ? `Este enlace venció. Contacta a la agencia por WhatsApp: ${whatsapp}`
@@ -126,8 +119,8 @@ export class ApiError extends HttpException {
    * Se distingue de `ENLACE_VENCIDO` para que el cliente vea el estado real.
    */
   static reservaExpirada(whatsapp?: string) {
-    return new ApiError(
-      HttpStatus.GONE,
+    return new DomainError(
+      410,
       'RESERVA_EXPIRADA',
       whatsapp
         ? `El tiempo para completar esta reserva terminó. Escríbenos por WhatsApp: ${whatsapp}`

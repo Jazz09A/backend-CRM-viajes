@@ -1,4 +1,4 @@
-import { ApiError } from '../../common/errors';
+import { ApiError } from '../../common/errors-http';
 
 /**
  * Límites de los tiempos que el panel puede configurar.

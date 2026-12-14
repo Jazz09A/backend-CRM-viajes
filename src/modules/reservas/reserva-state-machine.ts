@@ -14,7 +14,7 @@ import {
 } from '../../database/entities';
 import { ActorTipo } from '../../database/entities/soporte.entities';
 import { EstadoReserva } from '../../database/entities/reserva.entities';
-import { ApiError } from '../../common/errors';
+import { DomainError } from '../../common/errors';
 import { CuposService, OpcionCupo } from '../cupos/cupos.service';
 import { ConfiguracionService } from '../configuracion/configuracion.service';
 
@@ -44,7 +44,7 @@ type EventoReserva =
 interface Regla {
   desde: EstadoReserva[];
   hacia: EstadoReserva;
-  /** Devuelve true si la transición es válida; lanza ApiError si no. */
+  /** Devuelve true si la transición es válida; lanza DomainError si no. */
   guarda?: (reserva: Reserva, ctx: ContextoTransicion) => boolean | Promise<boolean>;
   efectos?: (em: EntityManager, reserva: Reserva, ctx: ContextoTransicion) => Promise<void>;
 }
@@ -119,7 +119,7 @@ export class ReservaStateMachine {
               ctx.requestId,
             );
             if (!okExtra) {
-              throw ApiError.validacion('No hay cupo disponible para esta fecha', [
+              throw DomainError.validacion('No hay cupo disponible para esta fecha', [
                 { campo: 'cupos', codigo: 'SIN_CUPO', mensaje: 'Sin cupo disponible' },
               ]);
             }
@@ -135,7 +135,7 @@ export class ReservaStateMachine {
                 ctx.requestId,
               );
               if (!okOp) {
-                throw ApiError.validacion('No hay cupo disponible para esta fecha', [
+                throw DomainError.validacion('No hay cupo disponible para esta fecha', [
                   { campo: 'cupos', codigo: 'SIN_CUPO', mensaje: 'Sin cupo disponible' },
                 ]);
               }
@@ -144,7 +144,7 @@ export class ReservaStateMachine {
         } else {
           const ok = await this.cupos.retener(r.fecha_tour_id, r.id, n, opciones, 'hold', ctx.requestId);
           if (!ok) {
-            throw ApiError.validacion('No hay cupo disponible para esta fecha', [
+            throw DomainError.validacion('No hay cupo disponible para esta fecha', [
               { campo: 'cupos', codigo: 'SIN_CUPO', mensaje: 'Sin cupo disponible' },
             ]);
           }
@@ -308,7 +308,7 @@ export class ReservaStateMachine {
 
   /**
    * Ejecuta una transición de estado dentro de una transacción.
-   * Lanza ApiError(TRANSICION_INVALIDA) si el estado actual no permite el evento.
+   * Lanza DomainError(TRANSICION_INVALIDA) si el estado actual no permite el evento.
    */
   async transicionar(
     reservaId: string,
@@ -317,7 +317,7 @@ export class ReservaStateMachine {
     ctx: ContextoTransicion = {},
   ): Promise<Reserva> {
     const regla = this.reglas[evento];
-    if (!regla) throw ApiError.transicionInvalida(`Evento desconocido: ${evento}`);
+    if (!regla) throw DomainError.transicionInvalida(`Evento desconocido: ${evento}`);
 
     return this.ds.transaction(async (em) => {
       const reserva = await em.findOne(Reserva, {
@@ -325,15 +325,15 @@ export class ReservaStateMachine {
         // SQLite no soporta FOR UPDATE; la atomicidad la da la transacción.
         lock: this.ds.options.type === 'postgres' ? { mode: 'pessimistic_write' } : undefined,
       });
-      if (!reserva) throw ApiError.noEncontrado('Reserva');
+      if (!reserva) throw DomainError.noEncontrado('Reserva');
 
       if (!regla.desde.includes(reserva.estado)) {
-        throw ApiError.transicionInvalida(
+        throw DomainError.transicionInvalida(
           `No se puede ${evento} una reserva en estado ${reserva.estado}`,
         );
       }
       if (regla.guarda && !(await regla.guarda(reserva, ctx))) {
-        throw ApiError.transicionInvalida('Condición de transición no cumplida');
+        throw DomainError.transicionInvalida('Condición de transición no cumplida');
       }
 
       const desde = reserva.estado;
@@ -421,7 +421,7 @@ export class ReservaStateMachine {
     if (diff > 0) {
       const ok = await this.cupos.retener(reserva.fecha_tour_id, reserva.id, diff, [], 'ajuste_hold', requestId);
       if (!ok) {
-        throw ApiError.validacion('No hay cupo disponible para esta fecha', [
+        throw DomainError.validacion('No hay cupo disponible para esta fecha', [
           { campo: 'cupos', codigo: 'SIN_CUPO', mensaje: 'Sin cupo disponible' },
         ]);
       }
@@ -434,7 +434,7 @@ export class ReservaStateMachine {
   /** Genera enlace de acceso para una reserva (token en claro solo una vez). */
   async crearEnlace(reservaId: string, usuarioId: string, vigenteHoras?: number) {
     const reserva = await this.reservas.findOne({ where: { id: reservaId } });
-    if (!reserva) throw ApiError.noEncontrado('Reserva');
+    if (!reserva) throw DomainError.noEncontrado('Reserva');
     const horas = Math.max(
       vigenteHoras ?? (await this.enlaceVigenciaHoras()),
       await this.minimaVigenciaHoras(),
@@ -468,15 +468,15 @@ export class ReservaStateMachine {
   async resolverPorToken(token: string) {
     const enlace = await this.enlaces.findOne({ where: { token_hash: hashToken(token) } });
     if (!enlace || enlace.estado === 'revocado') {
-      throw ApiError.enlaceInvalido(await this.whatsappAgencia());
+      throw DomainError.enlaceInvalido(await this.whatsappAgencia());
     }
     if (enlace.estado === 'vencido' || enlace.expira_en < this.reloj.ahora()) {
       enlace.estado = 'vencido';
       await this.enlaces.save(enlace);
-      throw ApiError.enlaceVencido(await this.whatsappAgencia());
+      throw DomainError.enlaceVencido(await this.whatsappAgencia());
     }
     const reserva = await this.reservas.findOne({ where: { id: enlace.reserva_id } });
-    if (!reserva) throw ApiError.enlaceInvalido();
+    if (!reserva) throw DomainError.enlaceInvalido();
     return { enlace, reserva };
   }
 

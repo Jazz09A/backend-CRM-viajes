@@ -2,7 +2,7 @@ import { Body, Controller, Get, Param, Post } from '@nestjs/common';
 import { ExportacionesService } from './exportaciones.service';
 import { CurrentUser, UsuarioActual } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
-import { ApiError } from '../../common/errors';
+import { ApiError } from '../../common/errors-http';
 import { TipoExportacion } from '../../database/entities';
 
 const TIPOS_VALIDOS: TipoExportacion[] = [

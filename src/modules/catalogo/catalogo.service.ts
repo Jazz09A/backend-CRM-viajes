@@ -13,7 +13,7 @@ import {
   TourPuntoAbordaje,
 } from '../../database/entities';
 import type { CategoriaPasajero, UnidadPrecio } from '../../database/entities';
-import { ApiError } from '../../common/errors';
+import { ApiError } from '../../common/errors-http';
 import {
   aplicarDocumentoTour,
   CATEGORIAS,

@@ -9,7 +9,7 @@ import {
   Reserva,
   Tour,
 } from '../../database/entities';
-import { ApiError } from '../../common/errors';
+import { ApiError } from '../../common/errors-http';
 import { ArchivosService } from '../archivos/archivos.service';
 import { ConfiguracionService } from '../configuracion/configuracion.service';
 import { resumenPagoReserva } from '../reservas/domain';

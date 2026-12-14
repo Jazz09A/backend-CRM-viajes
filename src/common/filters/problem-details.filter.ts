@@ -7,7 +7,8 @@ import {
   Logger,
 } from '@nestjs/common';
 import { FastifyReply, FastifyRequest } from 'fastify';
-import { ApiError } from '../errors';
+import { DomainError } from '../errors';
+import { ApiHttpException } from '../errors-http';
 import { LogsService } from '../../modules/auditoria/logs.service';
 
 interface ProblemBody {
@@ -30,10 +31,15 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     const reply = ctx.getResponse<FastifyReply>();
     const request = ctx.getRequest<FastifyRequest & { requestId?: string }>();
 
+    // Borde HTTP: los errores de dominio puros se traducen aquí (ADR-002).
+    if (exception instanceof DomainError) {
+      exception = ApiHttpException.desdeDomainError(exception);
+    }
+
     let status = HttpStatus.INTERNAL_SERVER_ERROR;
     let body: ProblemBody;
 
-    if (exception instanceof ApiError) {
+    if (exception instanceof ApiHttpException) {
       status = exception.getStatus();
       const res = exception.getResponse() as ProblemBody;
       body = { ...res, request_id: request.requestId };

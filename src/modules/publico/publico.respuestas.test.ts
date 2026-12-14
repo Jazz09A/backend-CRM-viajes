@@ -28,7 +28,7 @@ import {
   Voucher,
   TODAS_ENTIDADES,
 } from '../../database/entities';
-import { ApiError } from '../../common/errors';
+import { ApiError } from '../../common/errors-http';
 import type { ReservaStateMachine } from '../reservas/reserva-state-machine';
 import type { ConfiguracionService } from '../configuracion/configuracion.service';
 import { RelojFijo } from '../../common/reloj';
