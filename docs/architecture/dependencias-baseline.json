@@ -1,7 +1,7 @@
 {
   "descripcion": "Línea base del grafo de dependencias internas (CA-008). Tests excluidos. aristasArchivo: desde -> hacia (archivos sin extensión, relativos a src/). aristasModulo: módulo -> módulo con nº de archivos origen que importan.",
-  "archivos": 145,
-  "aristasInternas": 457,
+  "archivos": 150,
+  "aristasInternas": 465,
   "aristasModulo": [
     {
       "desde": "(raiz)",
@@ -16,7 +16,7 @@
     {
       "desde": "(raiz)",
       "hacia": "auditoria",
-      "archivos": 2
+      "archivos": 1
     },
     {
       "desde": "(raiz)",
@@ -206,7 +206,7 @@
     {
       "desde": "auditoria",
       "hacia": "common",
-      "archivos": 3
+      "archivos": 4
     },
     {
       "desde": "auditoria",
@@ -241,11 +241,6 @@
     {
       "desde": "catalogo",
       "hacia": "reservas",
-      "archivos": 1
-    },
-    {
-      "desde": "common",
-      "hacia": "auditoria",
       "archivos": 1
     },
     {
@@ -606,11 +601,6 @@
   ],
   "ciclosModulo": [
     [
-      "common",
-      "auditoria",
-      "common"
-    ],
-    [
       "database",
       "catalogo",
       "database"
@@ -634,18 +624,16 @@
       "catalogo",
       "reservas",
       "database"
-    ],
-    [
-      "database",
-      "common",
-      "auditoria",
-      "database"
     ]
   ],
   "aristasArchivo": [
     {
       "desde": "app.module",
       "hacia": "common/guards/auth.guard"
+    },
+    {
+      "desde": "app.module",
+      "hacia": "common/reloj.module"
     },
     {
       "desde": "app.module",
@@ -740,12 +728,20 @@
       "hacia": "common/decorators/roles.decorator"
     },
     {
+      "desde": "common/errors-http",
+      "hacia": "common/errors"
+    },
+    {
+      "desde": "common/filters/problem-details.filter",
+      "hacia": "common/auditoria.port"
+    },
+    {
       "desde": "common/filters/problem-details.filter",
       "hacia": "common/errors"
     },
     {
       "desde": "common/filters/problem-details.filter",
-      "hacia": "modules/auditoria/logs.service"
+      "hacia": "common/errors-http"
     },
     {
       "desde": "common/guards/auth.guard",
@@ -757,15 +753,19 @@
     },
     {
       "desde": "common/guards/auth.guard",
-      "hacia": "common/errors"
+      "hacia": "common/errors-http"
     },
     {
       "desde": "common/guards/limite-intentos.guard",
-      "hacia": "common/errors"
+      "hacia": "common/errors-http"
     },
     {
       "desde": "common/refresh-cookie",
       "hacia": "config/configuration"
+    },
+    {
+      "desde": "common/reloj.module",
+      "hacia": "common/reloj"
     },
     {
       "desde": "database/data-source",
@@ -1057,6 +1057,10 @@
     },
     {
       "desde": "main",
+      "hacia": "common/auditoria.port"
+    },
+    {
+      "desde": "main",
       "hacia": "common/filters/problem-details.filter"
     },
     {
@@ -1066,10 +1070,6 @@
     {
       "desde": "main",
       "hacia": "config/configuration"
-    },
-    {
-      "desde": "main",
-      "hacia": "modules/auditoria/logs.service"
     },
     {
       "desde": "main",
@@ -1257,7 +1257,7 @@
     },
     {
       "desde": "modules/archivos/archivos.controller",
-      "hacia": "common/errors"
+      "hacia": "common/errors-http"
     },
     {
       "desde": "modules/archivos/archivos.controller",
@@ -1334,6 +1334,10 @@
     {
       "desde": "modules/auditoria/auditoria.controller",
       "hacia": "modules/auditoria/logs.service"
+    },
+    {
+      "desde": "modules/auditoria/auditoria.module",
+      "hacia": "common/auditoria.port"
     },
     {
       "desde": "modules/auditoria/auditoria.module",
@@ -1585,7 +1589,7 @@
     },
     {
       "desde": "modules/exportaciones/exportaciones.controller",
-      "hacia": "common/errors"
+      "hacia": "common/errors-http"
     },
     {
       "desde": "modules/exportaciones/exportaciones.controller",
@@ -1701,7 +1705,7 @@
     },
     {
       "desde": "modules/health/health.controller",
-      "hacia": "common/errors"
+      "hacia": "common/errors-http"
     },
     {
       "desde": "modules/health/health.module",
@@ -1901,7 +1905,7 @@
     },
     {
       "desde": "modules/publico/enlace-auth.guard",
-      "hacia": "common/errors"
+      "hacia": "common/errors-http"
     },
     {
       "desde": "modules/publico/enlace-auth.guard",
@@ -1997,6 +2001,10 @@
     },
     {
       "desde": "modules/publico/publico.service",
+      "hacia": "common/reloj"
+    },
+    {
+      "desde": "modules/publico/publico.service",
       "hacia": "config/configuration"
     },
     {
@@ -2049,7 +2057,7 @@
     },
     {
       "desde": "modules/reportes/reportes.controller",
-      "hacia": "common/errors"
+      "hacia": "common/errors-http"
     },
     {
       "desde": "modules/reportes/reportes.controller",
@@ -2074,6 +2082,10 @@
     {
       "desde": "modules/reservas/reserva-state-machine",
       "hacia": "common/errors"
+    },
+    {
+      "desde": "modules/reservas/reserva-state-machine",
+      "hacia": "common/reloj"
     },
     {
       "desde": "modules/reservas/reserva-state-machine",
@@ -2142,6 +2154,10 @@
     {
       "desde": "modules/reservas/reservas.service",
       "hacia": "common/errors"
+    },
+    {
+      "desde": "modules/reservas/reservas.service",
+      "hacia": "common/reloj"
     },
     {
       "desde": "modules/reservas/reservas.service",
