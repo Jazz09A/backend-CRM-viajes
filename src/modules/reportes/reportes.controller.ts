@@ -3,7 +3,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { ApiError } from '../../common/errors';
-import { afectados } from '../../common/sql.util';
+import { afectados, ph } from '../../common/sql.util';
 
 /** Reportes y dashboard (spec 6.7). Consultas agregadas portables. */
 @Controller()
@@ -40,16 +40,15 @@ export class ReportesController {
   @Get('reportes/ocupacion')
   @Roles('superadmin', 'administrador', 'operador', 'guia')
   ocupacion(@Query('desde') desde?: string, @Query('hasta') hasta?: string) {
-    const params: string[] = [];
+    const valores: string[] = [];
     let sql = `SELECT ft.id, ft.fecha_salida, ft.hora_salida, t.nombre AS tour,
                       ft.cupos_total, ft.cupos_vendidos, ft.cupos_retenidos, ft.sobrecupo_autorizado
                FROM fecha_tour ft JOIN tour t ON t.id = ft.tour_id
                WHERE ft.estado = 'publicada'`;
-    if (desde) { sql += ` AND ft.fecha_salida >= '${desde}'`; }
-    if (hasta) { sql += ` AND ft.fecha_salida <= '${hasta}'`; }
+    if (desde) { sql += ` AND ft.fecha_salida >= ${ph(this.driver, valores.length)}`; valores.push(desde); }
+    if (hasta) { sql += ` AND ft.fecha_salida <= ${ph(this.driver, valores.length)}`; valores.push(hasta); }
     sql += ` ORDER BY ft.fecha_salida`;
-    void params;
-    return this.ds.query(sql);
+    return this.ds.query(sql, valores);
   }
 
   @Get('reportes/ventas')
