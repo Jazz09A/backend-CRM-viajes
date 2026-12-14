@@ -69,7 +69,6 @@ export async function ejecutarSeed(ds: DataSource): Promise<void> {
           activo: true,
         }),
       );
-      // eslint-disable-next-line no-console
       console.log(`Usuario admin creado: ${correoAdmin} (sólo desarrollo)`);
     }
   }
@@ -86,7 +85,6 @@ async function main() {
     await ejecutarSeedDemo(ds);
   }
   await ds.destroy();
-  // eslint-disable-next-line no-console
   console.log('Seed completado');
 }
 

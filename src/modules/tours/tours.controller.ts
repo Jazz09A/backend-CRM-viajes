@@ -3,7 +3,7 @@ import { ToursService } from './tours.service';
 import { ActualizarTourDto, CrearTourDto, PuntoAbordajeDto } from './tours.dto';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser, UsuarioActual } from '../../common/decorators/current-user.decorator';
-import { IsIn, IsOptional, IsString } from 'class-validator';
+import { IsIn, IsOptional } from 'class-validator';
 
 class EstadoTourDto {
   @IsIn(['borrador', 'activo', 'archivado'])

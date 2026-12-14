@@ -3,7 +3,7 @@ import { FechasService } from './fechas.service';
 import { ActualizarFechaDto, CrearFechaDto, SobrecupoDto } from './fechas.dto';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser, UsuarioActual } from '../../common/decorators/current-user.decorator';
-import { IsIn, IsOptional, IsString } from 'class-validator';
+import { IsOptional, IsString } from 'class-validator';
 
 class MotivoDto {
   @IsOptional()

@@ -4,7 +4,6 @@ import { Repository } from 'typeorm';
 import { randomBytes } from 'crypto';
 import { EnlaceReserva, FechaTour, Pasajero, Reserva, Tour, TourFormVersion } from '../../database/entities';
 import { ApiError } from '../../common/errors';
-import { nuevoTokenEnlace } from '../../common/crypto.util';
 import { CuposService } from '../cupos/cupos.service';
 import { ReservaStateMachine } from './reserva-state-machine';
 import { construirProgreso } from './progreso';
@@ -153,7 +152,7 @@ export class ReservasService {
     return { enlace: { token, url: `/r/${token}` }, whatsapp_url: this.whatsappUrl(token, id) };
   }
 
-  async extenderHold(id: string, horas: number, motivo: string, usuarioId: string) {
+  async extenderHold(id: string, horas: number, _motivo: string, _usuarioId: string) {
     const reserva = await this.reservas.findOne({ where: { id } });
     if (!reserva) throw ApiError.noEncontrado('Reserva');
     if (reserva.cupo_estado !== 'retenido' || !reserva.expira_en) {
@@ -183,6 +182,7 @@ export class ReservasService {
 
   private enmascararPasajero(p: Pasajero) {
     // Documentos nunca salen en claro por la API admin (spec 7.2 / 10.5).
+     
     const { documento_enc, fecha_nacimiento_enc, documento_idx, ...resto } = p;
     return {
       ...resto,
@@ -197,7 +197,7 @@ export class ReservasService {
     return Array.from(bytes, (b) => alfabeto[b % alfabeto.length]).join('');
   }
 
-  private whatsappUrl(token: string, _reservaId: string): string | null {
+  private whatsappUrl(_token: string, _reservaId: string): string | null {
     return null; // TODO: armar wa.me con plantilla de PlantillaMensaje
   }
 

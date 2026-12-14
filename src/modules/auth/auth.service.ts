@@ -1,4 +1,4 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ConfigService } from '@nestjs/config';
@@ -8,9 +8,6 @@ import { AppConfig } from '../../config/configuration';
 import { Usuario, Sesion, UsuarioRecoveryCode } from '../../database/entities';
 import { ApiError } from '../../common/errors';
 import { hashPassword, sha256Hex, verificarPassword } from '../../common/crypto.util';
-import { descifrarONull } from '../../common/datos-sensibles';
-import { verificarTotp } from '../../common/totp.util';
-import { Rol } from '../../common/decorators/roles.decorator';
 import { LoginDto, PasswordCambiarDto } from './auth.dto';
 
 const MAX_INTENTOS = 5;

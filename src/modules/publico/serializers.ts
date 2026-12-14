@@ -1,6 +1,5 @@
 import {
   CodigoPromocional,
-  Configuracion,
   CupoOpcion,
   FechaTour,
   Firma,
@@ -11,7 +10,6 @@ import {
   PlantillaTerminosVersion,
   PoliticaCancelacion,
   Reserva,
-  ReservaAjuste,
   TasaCambio,
   Tour,
   TourFormVersion,

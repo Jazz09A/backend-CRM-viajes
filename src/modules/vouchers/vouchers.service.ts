@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import QRCode from 'qrcode';
-import { Archivo, Configuracion, Firma, OutboxEvento, PlantillaTerminosVersion, Reserva, Voucher, Pasajero, FechaTour, Tour, PuntoSalida, TourFormVersion, TourPuntoAbordaje } from '../../database/entities';
+import { Archivo, Configuracion, Firma, PlantillaTerminosVersion, Reserva, Voucher, Pasajero, FechaTour, Tour, PuntoSalida, TourFormVersion, TourPuntoAbordaje } from '../../database/entities';
 import { ApiError } from '../../common/errors';
 import { ArchivosService } from '../archivos/archivos.service';
 import { VoucherPdfService } from './voucher-pdf.service';
