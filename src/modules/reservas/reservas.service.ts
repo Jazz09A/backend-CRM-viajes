@@ -152,7 +152,7 @@ export class ReservasService {
     return { enlace: { token, url: `/r/${token}` }, whatsapp_url: this.whatsappUrl(token, id) };
   }
 
-  async extenderHold(id: string, horas: number, motivo: string, usuarioId: string) {
+  async extenderHold(id: string, horas: number, _motivo: string, _usuarioId: string) {
     const reserva = await this.reservas.findOne({ where: { id } });
     if (!reserva) throw ApiError.noEncontrado('Reserva');
     if (reserva.cupo_estado !== 'retenido' || !reserva.expira_en) {
@@ -182,7 +182,7 @@ export class ReservasService {
 
   private enmascararPasajero(p: Pasajero) {
     // Documentos nunca salen en claro por la API admin (spec 7.2 / 10.5).
-    // eslint-disable-next-line no-useless-assignment -- destructura para omitir campos cifrados
+     
     const { documento_enc, fecha_nacimiento_enc, documento_idx, ...resto } = p;
     return {
       ...resto,
@@ -197,7 +197,7 @@ export class ReservasService {
     return Array.from(bytes, (b) => alfabeto[b % alfabeto.length]).join('');
   }
 
-  private whatsappUrl(token: string, _reservaId: string): string | null {
+  private whatsappUrl(_token: string, _reservaId: string): string | null {
     return null; // TODO: armar wa.me con plantilla de PlantillaMensaje
   }
 
