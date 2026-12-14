@@ -218,8 +218,8 @@ export class AdminFxController {
 
   @Post('tours/:id/duplicar')
   @Roles('superadmin', 'administrador', 'operador')
-  duplicarTour(@Param('id') id: string) {
-    return this.service.duplicarTour(id);
+  duplicarTour(@Param('id') id: string, @Body() body: Record<string, unknown>, @CurrentUser() user: UsuarioActual) {
+    return this.service.duplicarTour(id, body, user.id);
   }
 
   @Post('tours/:id/estado')

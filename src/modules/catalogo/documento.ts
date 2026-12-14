@@ -1112,4 +1112,106 @@ export async function documentoDesdeTour(
   };
 }
 
+// ---------------------------------------------------------------------------
+// Clonación de un tour a través de su documento
+// ---------------------------------------------------------------------------
+
+/** Overrides del clon: cualquier parte del documento salvo `activar` (servicio). */
+export type OverridesClonarTour = Partial<DocumentoTour>;
+
+/**
+ * Clona un tour completo a través de su documento: el agregado nuevo nace
+ * igual que el origen salvo por los `overrides` (nombre, precios, fechas…).
+ *
+ * Es la vía para variantes de un mismo producto («servicio privado», promo,
+ * temporada): el panel (`adminfx`) y el CLI comparten esta regla.
+ *
+ * Detalles de fidelidad que el documento no cubre y se copian aparte:
+ * `imagenes`, flags de menores, `max_pasajeros_reserva` y las FK de
+ * política/términos cuando el doc no las resuelve por clave (plantillas sin
+ * clave). El formulario publicado se copia con su definición exacta (el
+ * formulario base recrearía sólo los campos de sistema).
+ *
+ * Las `fechas` del origen **no** se heredan por defecto: el clon arranca sin
+ * salidas salvo que el caller las indique (publicar salidas idénticas al
+ * origen por accidente crearía productos competidores).
+ */
+export async function clonarDocumentoTour(
+  em: EntityManager,
+  origenId: string,
+  overrides: OverridesClonarTour = {},
+  ctx: ContextoAplicar = {},
+): Promise<{ tourId: string; documento: DocumentoTour }> {
+  const repoTours = em.getRepository(Tour);
+  const origen = await repoTours.findOne({ where: { id: origenId } });
+  if (!origen) throw ApiError.noEncontrado('Tour');
+
+  const docOrigen = await documentoDesdeTour(em, origenId);
+  if (!docOrigen) throw ApiError.noEncontrado('Tour');
+
+  const doc: DocumentoTour = {
+    ...docOrigen,
+    ...overrides,
+    // Overrides parciales: sólo lo que se pasa cambia, el resto se hereda.
+    duracion: { ...docOrigen.duracion, ...overrides.duracion },
+    precios: { ...docOrigen.precios, ...overrides.precios },
+    fechas: overrides.fechas ?? [],
+  };
+  // Nombre y clave salen de los overrides (sin ellos, «(copia)» + slug):
+  // heredar los del origen colisionaría con el propio origen.
+  doc.nombre = String(overrides.nombre ?? '').trim() || `${origen.nombre} (copia)`;
+  doc.clave = String(overrides.clave ?? '').trim() || slugify(doc.nombre);
+
+  // `aplicarDocumentoTour` resuelve por clave (y nombre como respaldo): el
+  // clon exige identidad nueva, si no terminaría "actualizando" otro tour.
+  const ocupada = await repoTours.findOne({
+    where: [{ clave: doc.clave }, { nombre: doc.nombre }],
+  });
+  if (ocupada) {
+    throw ApiError.validacion(`Ya existe un tour con esa clave o nombre: «${ocupada.nombre}»`, [
+      { campo: 'clave', codigo: 'CLAVE_DUPLICADA', mensaje: 'Elige otra clave o nombre' },
+    ]);
+  }
+
+  const aplicado = await aplicarDocumentoTour(em, doc, ctx, {
+    activar: false,
+    publicarFechas: true,
+    crearFormulario: true,
+  });
+  const tourId = aplicado.tourId;
+
+  const clon = await repoTours.findOne({ where: { id: tourId } });
+  if (!clon) throw ApiError.noEncontrado('Tour');
+  clon.imagenes = origen.imagenes ?? [];
+  clon.requiere_autorizacion_menores = origen.requiere_autorizacion_menores;
+  clon.documento_menores = origen.documento_menores;
+  clon.max_pasajeros_reserva = origen.max_pasajeros_reserva;
+  if (origen.politica_cancelacion_id && !clon.politica_cancelacion_id) {
+    clon.politica_cancelacion_id = origen.politica_cancelacion_id;
+  }
+  if (origen.plantilla_terminos_id && !clon.plantilla_terminos_id) {
+    clon.plantilla_terminos_id = origen.plantilla_terminos_id;
+  }
+  await repoTours.save(clon);
+
+  const repoFormularios = em.getRepository(TourFormVersion);
+  const publicadoOrigen = await repoFormularios.findOne({
+    where: { tour_id: origenId, estado: 'publicada' },
+    order: { version: 'DESC' },
+  });
+  if (publicadoOrigen) {
+    const publicadoClon = await repoFormularios.findOne({
+      where: { tour_id: tourId, estado: 'publicada' },
+      order: { version: 'DESC' },
+    });
+    if (publicadoClon) {
+      publicadoClon.definicion = publicadoOrigen.definicion;
+      publicadoClon.hash = hashDefinicion(publicadoOrigen.definicion);
+      await repoFormularios.save(publicadoClon);
+    }
+  }
+
+  return { tourId, documento: doc };
+}
+
 export { uuidv7 };
