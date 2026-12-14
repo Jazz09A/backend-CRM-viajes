@@ -17,13 +17,14 @@ import { ApiError } from '../../common/errors';
 import {
   aplicarDocumentoTour,
   CATEGORIAS,
+  clonarDocumentoTour,
   documentoDesdeTour,
   formularioBase,
   normalizarItinerario,
   RANGOS_EDAD,
   slugify,
 } from './documento';
-import type { DocumentoPunto, DocumentoTour } from './documento';
+import type { DocumentoPunto, DocumentoTour, OverridesClonarTour } from './documento';
 
 export interface FechasMasivoBody {
   /** Fechas explícitas (YYYY-MM-DD), una por línea o en array. */
@@ -112,6 +113,29 @@ export class CatalogoService {
       return tour;
     });
 
+    return { tour: resultado, documento: await this.documento(resultado.id) };
+  }
+
+  /**
+   * Clona un tour completo a partir de su documento con `overrides`
+   * (nombre, precios, fechas…). La variante nace en borrador; activarla es
+   * decisión del operador (requisitos del servidor).
+   */
+  async duplicar(
+    tourOrigenId: string,
+    overrides: OverridesClonarTour = {},
+    opciones: { usuarioId?: string | null } = {},
+  ): Promise<{ tour: Tour; documento: DocumentoTour }> {
+    const resultado = await this.ds.transaction(async (em) => {
+      const ctx = await this.contexto(em);
+      const aplicado = await clonarDocumentoTour(em, tourOrigenId, overrides, {
+        ...ctx,
+        autorId: opciones.usuarioId ?? ctx.autorId ?? null,
+      });
+      const tour = await em.getRepository(Tour).findOne({ where: { id: aplicado.tourId } });
+      if (!tour) throw ApiError.noEncontrado('Tour');
+      return tour;
+    });
     return { tour: resultado, documento: await this.documento(resultado.id) };
   }
 
