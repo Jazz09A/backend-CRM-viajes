@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Pago, Reembolso, Reserva } from '../../database/entities';
-import { ApiError } from '../../common/errors-http';
+import { DomainError } from '../../common/errors';
 import { EstadoPago } from '../../database/entities/operacion.entities';
 
 /**
@@ -35,7 +35,7 @@ export class PagosService {
 
   async detalle(id: string) {
     const pago = await this.pagos.findOne({ where: { id } });
-    if (!pago) throw ApiError.noEncontrado('Pago');
+    if (!pago) throw DomainError.noEncontrado('Pago');
     const previos = await this.pagos.find({
       where: { reserva_id: pago.reserva_id },
       order: { creado_en: 'DESC' },
@@ -46,7 +46,7 @@ export class PagosService {
   async anular(id: string, motivo: string, usuarioId: string) {
     const pago = await this.obtenerPago(id);
     if (!['reportado', 'correccion_solicitada', 'aprobado'].includes(pago.estado)) {
-      throw ApiError.transicionInvalida('Solo se anulan pagos aprobados, reportados o en corrección');
+      throw DomainError.transicionInvalida('Solo se anulan pagos aprobados, reportados o en corrección');
     }
     pago.estado = 'anulado';
     pago.ajuste_validador_motivo = motivo;
@@ -60,7 +60,7 @@ export class PagosService {
   async registrarReembolso(id: string, dto: { monto_usd: number; metodo: string; referencia?: string; motivo: string; fecha: string }, usuarioId: string) {
     const pago = await this.obtenerPago(id);
     if (pago.estado !== 'aprobado') {
-      throw ApiError.transicionInvalida('Solo se reembolsan pagos aprobados');
+      throw DomainError.transicionInvalida('Solo se reembolsan pagos aprobados');
     }
     const yaReembolsado = await this.reembolsos
       .createQueryBuilder('r')
@@ -68,7 +68,7 @@ export class PagosService {
       .getMany();
     const total = yaReembolsado.reduce((s, r) => s + Number(r.monto_usd), 0);
     if (total + dto.monto_usd > Number(pago.monto_usd_equivalente) + 0.001) {
-      throw ApiError.validacion('El reembolso supera lo aprobado en este pago');
+      throw DomainError.validacion('El reembolso supera lo aprobado en este pago');
     }
     const reembolso = await this.reembolsos.save(
       this.reembolsos.create({
@@ -120,7 +120,7 @@ export class PagosService {
 
   private async obtenerPago(id: string) {
     const pago = await this.pagos.findOne({ where: { id } });
-    if (!pago) throw ApiError.noEncontrado('Pago');
+    if (!pago) throw DomainError.noEncontrado('Pago');
     return pago;
   }
 

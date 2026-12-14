@@ -9,7 +9,7 @@ import {
   Reserva,
   Tour,
 } from '../../database/entities';
-import { ApiError } from '../../common/errors-http';
+import { DomainError } from '../../common/errors';
 import { ArchivosService } from '../archivos/archivos.service';
 import { ConfiguracionService } from '../configuracion/configuracion.service';
 import { resumenPagoReserva } from '../reservas/domain';
@@ -72,7 +72,7 @@ export class ComprobanteService {
    */
   async asegurarRecibo(pagoId: string): Promise<string> {
     const pago = await this.pagos.findOne({ where: { id: pagoId } });
-    if (!pago) throw ApiError.noEncontrado('Pago');
+    if (!pago) throw DomainError.noEncontrado('Pago');
 
     if (pago.recibo_archivo_id && (await this.archivos.existe(pago.recibo_archivo_id))) {
       return pago.recibo_archivo_id;
@@ -106,7 +106,7 @@ export class ComprobanteService {
   /** Arma los datos que pinta la plantilla. */
   private async datosComprobante(pago: Pago): Promise<ComprobanteData> {
     const reserva = await this.reservas.findOne({ where: { id: pago.reserva_id } });
-    if (!reserva) throw ApiError.noEncontrado('Reserva');
+    if (!reserva) throw DomainError.noEncontrado('Reserva');
 
     const [metodo, titular, fecha, config] = await Promise.all([
       this.metodos.findOne({ where: { id: pago.metodo_id } }),

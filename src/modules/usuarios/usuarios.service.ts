@@ -4,7 +4,7 @@ import { ConfigService } from '@nestjs/config';
 import { Repository } from 'typeorm';
 import { randomInt } from 'crypto';
 import { Usuario } from '../../database/entities';
-import { ApiError } from '../../common/errors-http';
+import { DomainError } from '../../common/errors';
 import { hashPassword } from '../../common/crypto.util';
 import { ActualizarUsuarioDto, CrearUsuarioDto } from './usuarios.dto';
 import { NIVEL_ROL, Rol, nivelMaximo } from '../../common/decorators/roles.decorator';
@@ -67,11 +67,11 @@ export class UsuariosService {
 
   async actualizar(id: string, dto: ActualizarUsuarioDto, actor: ActorUsuario) {
     const usuario = await this.repo.findOne({ where: { id } });
-    if (!usuario) throw ApiError.noEncontrado('Usuario');
+    if (!usuario) throw DomainError.noEncontrado('Usuario');
     if (dto.roles) this.validarRoles(dto.roles);
 
     if (nivelMaximo(actor.roles) < nivelMaximo(usuario.roles)) {
-      throw ApiError.sinPermiso('modificar a un usuario de rol superior');
+      throw DomainError.sinPermiso('modificar a un usuario de rol superior');
     }
     if (dto.roles) {
       this.validarAsignacion(dto.roles, actor, 'asignar roles superiores al tuyo');
@@ -81,10 +81,10 @@ export class UsuariosService {
       usuario.roles.includes('superadmin') &&
       !(dto.roles ?? usuario.roles).includes('superadmin');
     if (eraUltimoSa && (await this.contarSuperadmins()) <= 1) {
-      throw ApiError.validacion('No se puede quitar el último superadministrador');
+      throw DomainError.validacion('No se puede quitar el último superadministrador');
     }
     if (dto.activo === false && id === actor.id) {
-      throw ApiError.validacion('No puedes desactivarte a ti mismo');
+      throw DomainError.validacion('No puedes desactivarte a ti mismo');
     }
 
     Object.assign(usuario, dto);
@@ -94,10 +94,10 @@ export class UsuariosService {
 
   async resetPassword(id: string, actor: ActorUsuario) {
     const usuario = await this.repo.findOne({ where: { id } });
-    if (!usuario) throw ApiError.noEncontrado('Usuario');
+    if (!usuario) throw DomainError.noEncontrado('Usuario');
 
     if (nivelMaximo(actor.roles) < nivelMaximo(usuario.roles)) {
-      throw ApiError.sinPermiso('regenerar la contraseña de un usuario de rol superior');
+      throw DomainError.sinPermiso('regenerar la contraseña de un usuario de rol superior');
     }
 
     const password = passwordTemporal();
@@ -138,13 +138,13 @@ export class UsuariosService {
   private validarAsignacion(roles: Rol[], actor: ActorUsuario, accion: string) {
     const nivelActor = nivelMaximo(actor.roles);
     if (roles.some((r) => NIVEL_ROL[r] > nivelActor)) {
-      throw ApiError.sinPermiso(accion);
+      throw DomainError.sinPermiso(accion);
     }
   }
 
   private validarRoles(roles: Rol[]) {
     if (!roles?.length || roles.some((r) => !ROLES_VALIDOS.includes(r))) {
-      throw ApiError.validacion('Roles inválidos', [
+      throw DomainError.validacion('Roles inválidos', [
         { campo: 'roles', codigo: 'INVALIDO', mensaje: `Roles válidos: ${ROLES_VALIDOS.join(', ')}` },
       ]);
     }

@@ -1,7 +1,7 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { EmailOtpStore } from './otp.store';
-import { ApiError } from '../../common/errors-http';
+import { DomainError } from '../../common/errors';
 import { MetricsService } from '../metrics/metrics.service';
 import { createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import type { AppConfig } from '../../config/configuration';
@@ -74,7 +74,7 @@ export class EmailOtpService {
     if ((this.config.get('nodeEnv', { infer: true }) ?? 'development') !== 'production') {
       return 'dev-otp-secret';
     }
-    throw new ApiError(
+    throw new DomainError(
       HttpStatus.INTERNAL_SERVER_ERROR,
       'ERROR_INTERNO',
       'Falta configurar OTP_SECRET.',
@@ -99,7 +99,7 @@ export class EmailOtpService {
 
   private asegurarHabilitado(): void {
     if (this.habilitado) return;
-    throw new ApiError(
+    throw new DomainError(
       HttpStatus.CONFLICT,
       'CORREO_DESHABILITADO',
       'Las funciones de correo están deshabilitadas en este entorno.',
@@ -133,7 +133,7 @@ export class EmailOtpService {
     const apiKey = this.config.get('resendApiKey', { infer: true });
     const from = this.config.get('mailFrom', { infer: true });
     if (!apiKey || !from) {
-      throw new ApiError(
+      throw new DomainError(
         HttpStatus.INTERNAL_SERVER_ERROR,
         'CORREO_NO_CONFIGURADO',
         'Falta configurar RESEND_API_KEY y MAIL_FROM.',
@@ -159,7 +159,7 @@ export class EmailOtpService {
     });
 
     if (!respuesta.ok) {
-      throw new ApiError(
+      throw new DomainError(
         HttpStatus.BAD_GATEWAY,
         'CORREO_NO_ENVIADO',
         `No se pudo enviar el correo (${respuesta.status}).`,
@@ -228,7 +228,7 @@ export class EmailOtpService {
       const transcurrido = ahora - ultimo.creado_en.getTime();
       if (transcurrido < COOLDOWN_MS) {
         const restante = Math.ceil((COOLDOWN_MS - transcurrido) / 1000);
-        throw new ApiError(
+        throw new DomainError(
           HttpStatus.TOO_MANY_REQUESTS,
           'OTP_COOLDOWN',
           `Espera ${restante} segundos antes de pedir otro código.`,
@@ -238,7 +238,7 @@ export class EmailOtpService {
 
     const recientes = await this.store.countSince(email, new Date(ahora - 60 * 60 * 1000));
     if (recientes >= MAX_REQUESTS_PER_HOUR) {
-      throw new ApiError(
+      throw new DomainError(
         HttpStatus.TOO_MANY_REQUESTS,
         'OTP_LIMITE',
         'Demasiadas solicitudes de código para este correo. Intenta más tarde.',
@@ -317,21 +317,21 @@ export class EmailOtpService {
     const registro = await this.store.findLatest(email);
 
     if (!registro || registro.consumido_en) {
-      throw new ApiError(
+      throw new DomainError(
         HttpStatus.BAD_REQUEST,
         'OTP_NO_VIGENTE',
         'No hay un código vigente para este correo.',
       );
     }
     if (registro.expira_en.getTime() < Date.now()) {
-      throw new ApiError(
+      throw new DomainError(
         HttpStatus.BAD_REQUEST,
         'OTP_EXPIRADO',
         'El código expiró. Solicita uno nuevo.',
       );
     }
     if (registro.intentos >= MAX_ATTEMPTS) {
-      throw new ApiError(
+      throw new DomainError(
         HttpStatus.BAD_REQUEST,
         'OTP_INTENTOS_EXCEDIDOS',
         'Demasiados intentos fallidos. Solicita un código nuevo.',
@@ -340,7 +340,7 @@ export class EmailOtpService {
 
     if (!this.igualesSeguro(registro.hash_codigo, this.hash(`${email}:${codigo.trim()}`))) {
       await this.store.incrementAttempts(registro.id);
-      throw new ApiError(HttpStatus.BAD_REQUEST, 'OTP_INVALIDO', 'El código no es correcto.');
+      throw new DomainError(HttpStatus.BAD_REQUEST, 'OTP_INVALIDO', 'El código no es correcto.');
     }
 
     await this.store.consume(registro.id);
@@ -363,14 +363,14 @@ export class EmailOtpService {
     const verificacion = await this.store.findVerification(this.hash(token), email);
 
     if (!verificacion || verificacion.usado_en) {
-      throw new ApiError(
+      throw new DomainError(
         HttpStatus.BAD_REQUEST,
         'OTP_VERIFICACION_INVALIDA',
         'La verificación no es válida o ya fue usada.',
       );
     }
     if (verificacion.expira_en.getTime() < Date.now()) {
-      throw new ApiError(
+      throw new DomainError(
         HttpStatus.BAD_REQUEST,
         'OTP_VERIFICACION_EXPIRADA',
         'La verificación expiró. Verifica tu correo de nuevo.',

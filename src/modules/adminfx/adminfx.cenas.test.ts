@@ -117,9 +117,9 @@ describe('AdminFxService.guardarTour (cenas)', () => {
   });
 
   const esValidacion = (mensaje: RegExp) =>
-    (error: { codigo?: string; getResponse?: () => { mensaje?: string } }) => {
+    (error: { codigo?: string; message?: string }) => {
       assert.equal(error.codigo, 'VALIDACION');
-      assert.match(String(error.getResponse?.().mensaje ?? ''), mensaje);
+      assert.match(String(error.message ?? ''), mensaje);
       return true;
     };
 

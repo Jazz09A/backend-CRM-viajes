@@ -138,6 +138,3 @@ export class ApiHttpException extends HttpException {
     );
   }
 }
-
-/** Alias de transición (CA-102): los consumidores migran a DomainError o ApiHttpException. */
-export { ApiHttpException as ApiError };

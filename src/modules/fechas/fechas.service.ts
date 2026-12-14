@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { CupoOpcion, FechaSobrecupo, FechaTour, Tarifa, Tour } from '../../database/entities';
-import { ApiError } from '../../common/errors-http';
+import { DomainError } from '../../common/errors';
 import { ActualizarFechaDto, CrearFechaDto, SobrecupoDto } from './fechas.dto';
 
 @Injectable()
@@ -26,7 +26,7 @@ export class FechasService {
 
   async obtener(id: string) {
     const fecha = await this.fechas.findOne({ where: { id } });
-    if (!fecha) throw ApiError.noEncontrado('Fecha');
+    if (!fecha) throw DomainError.noEncontrado('Fecha');
     const [tarifas, cupos, tour] = await Promise.all([
       this.tarifas.find({ where: { fecha_tour_id: id } }),
       this.cuposOpcion.find({ where: { fecha_tour_id: id } }),
@@ -50,9 +50,9 @@ export class FechasService {
 
   async crear(tourId: string, dto: CrearFechaDto) {
     const tour = await this.tours.findOne({ where: { id: tourId } });
-    if (!tour) throw ApiError.noEncontrado('Tour');
+    if (!tour) throw DomainError.noEncontrado('Tour');
     if (tour.estado !== 'activo') {
-      throw ApiError.validacion('Solo se pueden crear fechas de tours activos');
+      throw DomainError.validacion('Solo se pueden crear fechas de tours activos');
     }
     const fecha = await this.fechas.save(
       this.fechas.create({
@@ -93,7 +93,7 @@ export class FechasService {
     if (dto.cupos_total !== undefined) {
       const ocupado = fecha.cupos_retenidos + fecha.cupos_vendidos;
       if (dto.cupos_total < ocupado) {
-        throw ApiError.validacion('cupos_total no puede ser menor que lo ocupado', [
+        throw DomainError.validacion('cupos_total no puede ser menor que lo ocupado', [
           { campo: 'cupos_total', codigo: 'CUPO_MENOR_A_OCUPADO', mensaje: `Mínimo ${ocupado}` },
         ]);
       }
@@ -107,7 +107,7 @@ export class FechasService {
 
   private async obtenerSimple(id: string) {
     const fecha = await this.fechas.findOne({ where: { id } });
-    if (!fecha) throw ApiError.noEncontrado('Fecha');
+    if (!fecha) throw DomainError.noEncontrado('Fecha');
     return fecha;
   }
 
@@ -116,28 +116,28 @@ export class FechasService {
     const tour = await this.tours.findOne({ where: { id: fecha.tour_id } });
 
     if (accion === 'publicar') {
-      if (fecha.estado !== 'borrador') throw ApiError.transicionInvalida(`No se puede publicar desde ${fecha.estado}`);
-      if (tour?.estado !== 'activo') throw ApiError.validacion('El tour debe estar activo');
+      if (fecha.estado !== 'borrador') throw DomainError.transicionInvalida(`No se puede publicar desde ${fecha.estado}`);
+      if (tour?.estado !== 'activo') throw DomainError.validacion('El tour debe estar activo');
       const nTarifas = await this.tarifas.count({ where: { fecha_tour_id: id } });
-      if (nTarifas === 0) throw ApiError.validacion('La fecha necesita tarifas');
+      if (nTarifas === 0) throw DomainError.validacion('La fecha necesita tarifas');
       fecha.estado = 'publicada';
     } else if (accion === 'cerrar') {
-      if (fecha.estado !== 'publicada') throw ApiError.transicionInvalida('Solo fechas publicadas se cierran');
+      if (fecha.estado !== 'publicada') throw DomainError.transicionInvalida('Solo fechas publicadas se cierran');
       fecha.estado = 'cerrada';
       fecha.cierre_motivo = motivo === 'sin_cupo' ? 'sin_cupo' : 'manual';
     } else if (accion === 'reabrir') {
-      if (fecha.estado !== 'cerrada') throw ApiError.transicionInvalida('Solo fechas cerradas se reabren');
+      if (fecha.estado !== 'cerrada') throw DomainError.transicionInvalida('Solo fechas cerradas se reabren');
       if (fecha.cierre_motivo === 'sin_cupo') {
         const capacidad = fecha.cupos_total + fecha.sobrecupo_autorizado;
         if (fecha.cupos_retenidos + fecha.cupos_vendidos >= capacidad) {
-          throw ApiError.validacion('No hay cupo para reabrir');
+          throw DomainError.validacion('No hay cupo para reabrir');
         }
       }
       fecha.estado = 'publicada';
       fecha.cierre_motivo = null;
     } else {
       if (!['publicada', 'cerrada'].includes(fecha.estado)) {
-        throw ApiError.transicionInvalida('Solo fechas publicadas/cerradas se cancelan');
+        throw DomainError.transicionInvalida('Solo fechas publicadas/cerradas se cancelan');
       }
       fecha.estado = 'cancelada';
       fecha.cancelada_motivo = motivo ?? null;
@@ -164,7 +164,7 @@ export class FechasService {
     const fecha = await this.obtenerSimple(id);
     const reservas = await this.fechas.manager.count('reserva', { where: { fecha_tour_id: id } });
     if (reservas > 0 || fecha.cupos_retenidos + fecha.cupos_vendidos > 0) {
-      throw ApiError.validacion('No se puede eliminar una fecha con reservas');
+      throw DomainError.validacion('No se puede eliminar una fecha con reservas');
     }
     await this.tarifas.delete({ fecha_tour_id: id });
     await this.cuposOpcion.delete({ fecha_tour_id: id });

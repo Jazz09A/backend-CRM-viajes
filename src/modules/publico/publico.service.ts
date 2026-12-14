@@ -28,7 +28,7 @@ import {
   PuntoSalida,
   Voucher,
 } from '../../database/entities';
-import { ApiError } from '../../common/errors-http';
+import { DomainError } from '../../common/errors';
 import { CacheTtl } from '../../common/cache-ttl';
 import { RELOJ, Reloj } from '../../common/reloj';
 import { sha256Hex, verificarEnlaceVoucher } from '../../common/crypto.util';
@@ -188,7 +188,7 @@ export class PublicoService {
 
   private async cargarContexto(reservaId: string, enlace?: EnlaceReserva): Promise<Contexto> {
     const reserva = await this.reservas.findOne({ where: { id: reservaId } });
-    if (!reserva) throw ApiError.enlaceInvalido();
+    if (!reserva) throw DomainError.enlaceInvalido();
     const [fecha, pasajeros, firma, voucher, pagos, ajustes, lineas] = await Promise.all([
       this.fechas.findOne({ where: { id: reserva.fecha_tour_id } }),
       this.pasajeros.find({ where: { reserva_id: reserva.id }, order: { orden: 'ASC' } }),
@@ -198,9 +198,9 @@ export class PublicoService {
       this.ajustes.find({ where: { reserva_id: reserva.id } }),
       this.lineasRepo.find({ where: { reserva_id: reserva.id, tipo: 'extra' } }),
     ]);
-    if (!fecha) throw ApiError.enlaceInvalido();
+    if (!fecha) throw DomainError.enlaceInvalido();
     const tour = await this.tours.findOne({ where: { id: fecha.tour_id } });
-    if (!tour) throw ApiError.enlaceInvalido();
+    if (!tour) throw DomainError.enlaceInvalido();
     const [tarifas, cupos, puntos] = await Promise.all([
       this.tarifas.find({ where: { fecha_tour_id: fecha.id } }),
       this.cuposOpcion.find({ where: { fecha_tour_id: fecha.id } }),
@@ -276,7 +276,7 @@ export class PublicoService {
 
   private validarAbierta(ctx: Contexto) {
     if (ESTADOS_CERRADOS.has(ctx.reserva.estado)) {
-      throw new ApiError(409, 'RESERVA_CERRADA', 'Esta reserva ya está cerrada.');
+      throw new DomainError(409, 'RESERVA_CERRADA', 'Esta reserva ya está cerrada.');
     }
   }
 
@@ -291,7 +291,7 @@ export class PublicoService {
   }
 
   private validarVersion(ctx: Contexto, version?: number) {    if (typeof version === 'number' && version !== ctx.reserva.version) {
-      throw new ApiError(409, 'VERSION_DESACTUALIZADA', 'Se actualizó en otro dispositivo. Revisamos tus datos.');
+      throw new DomainError(409, 'VERSION_DESACTUALIZADA', 'Se actualizó en otro dispositivo. Revisamos tus datos.');
     }
   }
 
@@ -307,7 +307,7 @@ export class PublicoService {
         // Si el estado no admite expiración, igual respondemos vencido.
       }
       const whatsapp = (await this.configService.obtener('whatsapp_agencia')) as string | null;
-      throw ApiError.reservaExpirada(whatsapp ?? undefined);
+      throw DomainError.reservaExpirada(whatsapp ?? undefined);
     }
   }
 
@@ -455,7 +455,7 @@ export class PublicoService {
     const validas = new Set((campo.opciones ?? []).map((o) => o.valor));
     const revisar = (valor: unknown, ref: string | null) => {
       if (typeof valor !== 'string' || !valor || validas.has(valor)) return;
-      throw new ApiError(
+      throw new DomainError(
         422,
         'PUNTO_NO_SELECCIONABLE',
         ref
@@ -477,7 +477,7 @@ export class PublicoService {
 
   private validarReportePagoCliente(ctx: Contexto) {
     if (!this.reportePagoClienteActivo(ctx)) {
-      throw new ApiError(
+      throw new DomainError(
         403,
         'PAGO_CLIENTE_DESACTIVADO',
         'El reporte de pago por el formulario está desactivado. La agencia se pondrá en contacto contigo para coordinar el pago.',
@@ -607,7 +607,7 @@ export class PublicoService {
       // Detecta el vencimiento aunque el worker todavía no haya pasado.
       await this.validarHold(ctx);
     } catch (error) {
-      if (!(error instanceof ApiError) || error.codigo !== 'RESERVA_EXPIRADA') throw error;
+      if (!(error instanceof DomainError) || error.codigo !== 'RESERVA_EXPIRADA') throw error;
       // Ya quedó marcada como expirada: recargamos para devolver el cierre.
       ctx = await this.cargarContexto(reserva.id);
     }
@@ -624,7 +624,7 @@ export class PublicoService {
       return { reserva_id: reserva.id, ya_iniciada: true };
     }
     if (body.acepta_aviso_privacidad !== true) {
-      throw ApiError.validacion('Necesitamos que aceptes el aviso de privacidad para continuar.', [
+      throw DomainError.validacion('Necesitamos que aceptes el aviso de privacidad para continuar.', [
         { campo: 'acepta_aviso_privacidad', codigo: 'VALIDACION', mensaje: 'Marca la casilla para continuar.' },
       ]);
     }
@@ -691,7 +691,7 @@ export class PublicoService {
 
     const edad = datos.fecha_nacimiento ? edadEn(datos.fecha_nacimiento, this.fechaSalida(ctx)) : null;
     if (edad !== null && edad < 18) {
-      throw new ApiError(422, 'TITULAR_MENOR_DE_EDAD', 'El titular debe ser mayor de 18 años. Pide a un adulto responsable que haga la reserva.', [
+      throw new DomainError(422, 'TITULAR_MENOR_DE_EDAD', 'El titular debe ser mayor de 18 años. Pide a un adulto responsable que haga la reserva.', [
         { campo: 'fecha_nacimiento', codigo: 'TITULAR_MENOR_DE_EDAD', mensaje: 'El titular debe ser mayor de 18 años. Pide a un adulto responsable que haga la reserva.' },
       ]);
     }
@@ -706,13 +706,13 @@ export class PublicoService {
     }));
     const dup = validarDocumentosUnicos([{ tipo_doc: datos.tipo_doc, documento: docNormalizado }, ...otros]);
     if (!dup.ok) {
-      throw new ApiError(422, 'DOCUMENTO_DUPLICADO', 'Este documento ya está en la reserva.', [
+      throw new DomainError(422, 'DOCUMENTO_DUPLICADO', 'Este documento ya está en la reserva.', [
         { campo: 'documento', codigo: 'DOCUMENTO_DUPLICADO', mensaje: 'Este documento ya está en la reserva.' },
       ]);
     }
 
     if (detalles.length > 0) {
-      throw new ApiError(422, 'VALIDACION', 'Revisa los datos marcados antes de continuar.', detalles.map((d) => ({ campo: d.campo, pasajero_ref: d.pasajero_ref, codigo: 'VALIDACION', mensaje: d.mensaje })));
+      throw new DomainError(422, 'VALIDACION', 'Revisa los datos marcados antes de continuar.', detalles.map((d) => ({ campo: d.campo, pasajero_ref: d.pasajero_ref, codigo: 'VALIDACION', mensaje: d.mensaje })));
     }
 
     let titular = ctx.pasajeros.find((p) => p.es_titular);
@@ -821,7 +821,7 @@ export class PublicoService {
     this.validarReservaAbierta(reserva);
     const correo = validarCorreo(email);
     if (!correo.ok) {
-      throw ApiError.validacion(correo.mensaje!, [
+      throw DomainError.validacion(correo.mensaje!, [
         { campo: 'correo', codigo: 'VALIDACION', mensaje: correo.mensaje! },
       ]);
     }
@@ -840,12 +840,12 @@ export class PublicoService {
 
     const correo = validarCorreo(email);
     if (!correo.ok) {
-      throw ApiError.validacion(correo.mensaje!, [
+      throw DomainError.validacion(correo.mensaje!, [
         { campo: 'correo', codigo: 'VALIDACION', mensaje: correo.mensaje! },
       ]);
     }
     if (!/^\d{6}$/.test(codigo.trim())) {
-      throw ApiError.validacion('Escribe el código de 6 dígitos.', [
+      throw DomainError.validacion('Escribe el código de 6 dígitos.', [
         { campo: 'codigo', codigo: 'VALIDACION', mensaje: 'Escribe el código de 6 dígitos.' },
       ]);
     }
@@ -866,7 +866,7 @@ export class PublicoService {
 
   private validarReservaAbierta(reserva: Reserva): void {
     if (ESTADOS_CERRADOS.has(reserva.estado)) {
-      throw new ApiError(
+      throw new DomainError(
         HttpStatus.CONFLICT,
         'RESERVA_CERRADA',
         'Esta reserva ya no admite cambios.',
@@ -885,7 +885,7 @@ export class PublicoService {
     const tipo = String(body.tipo_doc ?? 'V').toUpperCase();
     const doc = String(body.documento ?? '').trim();
     if (doc.length < 5) {
-      throw new ApiError(422, 'VALIDACION', 'Escribe un número de documento válido.', [
+      throw new DomainError(422, 'VALIDACION', 'Escribe un número de documento válido.', [
         { campo: 'documento', codigo: 'DOCUMENTO_INVALIDO', mensaje: 'Escribe un número de documento válido.' },
       ]);
     }
@@ -966,7 +966,7 @@ export class PublicoService {
     }));
     const dup = validarDocumentosUnicos(docs);
     if (!dup.ok) {
-      throw new ApiError(422, 'DOCUMENTO_DUPLICADO', 'Este documento ya está en la reserva.', [
+      throw new DomainError(422, 'DOCUMENTO_DUPLICADO', 'Este documento ya está en la reserva.', [
         { campo: 'pasajeros', codigo: 'DOCUMENTO_DUPLICADO', mensaje: 'Este documento ya está en la reserva.' },
       ]);
     }
@@ -1126,7 +1126,7 @@ export class PublicoService {
       const refsVigentes = new Set(ctx.pasajeros.map((p) => p.ref_cliente ?? p.id));
       const desconocidas = Object.keys(body.por_pasajero).filter((ref) => !refsVigentes.has(ref));
       if (desconocidas.length > 0) {
-        throw new ApiError(422, 'VALIDACION', 'Hay respuestas de un pasajero que ya no está en la reserva. Recarga la página e inténtalo de nuevo.', [
+        throw new DomainError(422, 'VALIDACION', 'Hay respuestas de un pasajero que ya no está en la reserva. Recarga la página e inténtalo de nuevo.', [
           { campo: 'pasajeros', codigo: 'VALIDACION', mensaje: 'Hay respuestas de un pasajero que ya no está en la reserva. Recarga la página e inténtalo de nuevo.' },
         ]);
       }
@@ -1224,7 +1224,7 @@ export class PublicoService {
     }
 
     if (detalles.length > 0) {
-      throw new ApiError(422, 'VALIDACION', 'Revisa los datos marcados antes de continuar.', detalles.map((d) => ({ campo: d.campo, pasajero_ref: d.pasajero_ref, codigo: 'VALIDACION', mensaje: d.mensaje })));
+      throw new DomainError(422, 'VALIDACION', 'Revisa los datos marcados antes de continuar.', detalles.map((d) => ({ campo: d.campo, pasajero_ref: d.pasajero_ref, codigo: 'VALIDACION', mensaje: d.mensaje })));
     }
 
     const siguiente: Record<string, string> = {
@@ -1397,18 +1397,18 @@ export class PublicoService {
     const resumen = await this.construirResumen(ctx);
     const totalVisto = String(body.total_visto_usd ?? '').replace(',', '.');
     if (totalVisto && Math.abs(Number(totalVisto) - Number(resumen.total_usd)) > 0.004) {
-      throw new ApiError(409, 'PRECIO_CAMBIO', 'El precio cambió. Revisa el total antes de confirmar.', [
+      throw new DomainError(409, 'PRECIO_CAMBIO', 'El precio cambió. Revisa el total antes de confirmar.', [
         { campo: 'total', codigo: 'PRECIO_CAMBIO', mensaje: `El total ahora es $${resumen.total_usd}` },
       ]);
     }
 
     if (ctx.fecha.estado !== 'publicada') {
-      throw new ApiError(409, 'FECHA_CERRADA', 'Esta salida ya no está disponible.');
+      throw new DomainError(409, 'FECHA_CERRADA', 'Esta salida ya no está disponible.');
     }
     const capacidad = ctx.fecha.cupos_total + (ctx.fecha.sobrecupo_autorizado ?? 0);
     const libres = capacidad - ctx.fecha.cupos_vendidos - ctx.fecha.cupos_retenidos;
     if (libres < ctx.pasajeros.length) {
-      throw new ApiError(409, 'SIN_CUPO', 'Ya no hay cupos suficientes para tu grupo.');
+      throw new DomainError(409, 'SIN_CUPO', 'Ya no hay cupos suficientes para tu grupo.');
     }
 
     // Cupos por opción para el hold.
@@ -1494,7 +1494,7 @@ export class PublicoService {
     const { reserva } = await this.stateMachine.resolverPorToken(token);
     void reserva;
     const t = await this.terminosVigente();
-    if (!t) throw ApiError.noEncontrado('No encontramos los términos publicados.');
+    if (!t) throw DomainError.noEncontrado('No encontramos los términos publicados.');
     return terminosPublico(t.version, t.plantilla);
   }
 
@@ -1518,14 +1518,14 @@ export class PublicoService {
     const scrollCompleto = Boolean(body.scroll_completo);
     const terminosYaAceptados = Boolean(ctx.reserva.terminos_version_id);
     if (!scrollCompleto && !terminosYaAceptados) {
-      throw new ApiError(422, 'VALIDACION', 'Desplázate hasta el final de los términos para poder firmar.');
+      throw new DomainError(422, 'VALIDACION', 'Desplázate hasta el final de los términos para poder firmar.');
     }
     const trazos = (body.trazos ?? {}) as Record<string, unknown>;
     const nTrazos = Number(trazos.n_trazos ?? body.n_trazos ?? 0);
     const longitudPx = Number(trazos.longitud_px ?? body.longitud_px ?? 0);
     const duracionMs = Number(trazos.duracion_ms ?? body.duracion_ms ?? 0);
     if (nTrazos < 1 || longitudPx < 150 || duracionMs < 300) {
-      throw new ApiError(422, 'FIRMA_INVALIDA', 'La firma es muy pequeña o muy corta. Firma ocupando más espacio.');
+      throw new DomainError(422, 'FIRMA_INVALIDA', 'La firma es muy pequeña o muy corta. Firma ocupando más espacio.');
     }
 
     // El frontend envía `firma_png_base64` (y aceptamos `imagen_png_base64`
@@ -1533,10 +1533,10 @@ export class PublicoService {
     // guardaba archivos de 0 bytes.
     const imagenB64 = String(body.firma_png_base64 ?? body.imagen_png_base64 ?? '');
     if (!imagenB64) {
-      throw new ApiError(422, 'FIRMA_INVALIDA', 'No se recibió la imagen de la firma. Intenta de nuevo.');
+      throw new DomainError(422, 'FIRMA_INVALIDA', 'No se recibió la imagen de la firma. Intenta de nuevo.');
     }
     if (imagenB64.length > 700_000) {
-      throw new ApiError(422, 'FIRMA_INVALIDA', 'La imagen de la firma es demasiado grande.');
+      throw new DomainError(422, 'FIRMA_INVALIDA', 'La imagen de la firma es demasiado grande.');
     }
 
     // El frontend envía `version_terminos_id` (y aceptamos
@@ -1649,7 +1649,7 @@ export class PublicoService {
     const nombreOriginal = `${proposito}-${reservaId}-${this.reloj.ahora().getTime()}.bin`;
     const archivoId = await this.archivosService.subir(buffer, nombreOriginal, mime, proposito, undefined, reservaId);
     const archivo = await this.archivos.findOne({ where: { id: archivoId } });
-    if (!archivo) throw ApiError.noEncontrado('Archivo');
+    if (!archivo) throw DomainError.noEncontrado('Archivo');
     return archivo;
   }
 
@@ -1676,7 +1676,7 @@ export class PublicoService {
     const data = typeof datos.data === 'string' ? datos.data : '';
     const tipo = String(datos.tipo ?? '').toLowerCase().split(';')[0];
     if (!data || !PublicoService.MIME_FOTO_DOC.has(tipo)) {
-      throw new ApiError(
+      throw new DomainError(
         415,
         'ARCHIVO_TIPO_INVALIDO',
         'Formato no permitido: usa una foto JPG, PNG o WebP, o un PDF.',
@@ -1686,12 +1686,12 @@ export class PublicoService {
     const base64 = data.includes(',') ? data.split(',')[1] : data;
     const buffer = Buffer.from(base64, 'base64');
     if (!buffer.length) {
-      throw new ApiError(422, 'VALIDACION', 'No pudimos leer la foto del documento. Tómala de nuevo.', [
+      throw new DomainError(422, 'VALIDACION', 'No pudimos leer la foto del documento. Tómala de nuevo.', [
         { campo: 'documento_imagen', codigo: 'VALIDACION', mensaje: 'No pudimos leer la foto del documento. Tómala de nuevo.' },
       ]);
     }
     if (buffer.length > PublicoService.MAX_FOTO_DOC_BYTES) {
-      throw new ApiError(413, 'ARCHIVO_GRANDE', 'La foto del documento supera el máximo de 5 MB.', [
+      throw new DomainError(413, 'ARCHIVO_GRANDE', 'La foto del documento supera el máximo de 5 MB.', [
         { campo: 'documento_imagen', codigo: 'ARCHIVO_GRANDE', mensaje: 'La foto del documento supera el máximo de 5 MB.' },
       ]);
     }
@@ -1745,7 +1745,7 @@ export class PublicoService {
 
     const metodoClave = String(body.metodo_clave ?? body.metodo ?? '');
     const metodo = await this.metodos.findOne({ where: { clave: metodoClave, activo: true } });
-    if (!metodo) throw ApiError.noEncontrado('Método de pago');
+    if (!metodo) throw DomainError.noEncontrado('Método de pago');
 
     const montoReportado = String(body.monto ?? '0');
     const moneda = String(body.moneda ?? 'USD');
@@ -1846,7 +1846,7 @@ export class PublicoService {
     const ctx = await this.cargarContexto(reserva.id);
     this.validarReportePagoCliente(ctx);
     const pago = await this.pagos.findOne({ where: { id: pagoId, reserva_id: reserva.id } });
-    if (!pago) throw ApiError.noEncontrado('No encontramos ese pago.');
+    if (!pago) throw DomainError.noEncontrado('No encontramos ese pago.');
     if (body.referencia) pago.referencia = String(body.referencia);
     if (body.monto) {
       pago.monto_reportado = String(body.monto);
@@ -1871,7 +1871,7 @@ export class PublicoService {
   async voucherPublico(token: string) {
     const { reserva } = await this.stateMachine.resolverPorToken(token);
     if (reserva.estado === 'cancelada' || reserva.estado === 'expirada') {
-      throw new ApiError(409, 'RESERVA_CERRADA', 'Esta reserva está cerrada.');
+      throw new DomainError(409, 'RESERVA_CERRADA', 'Esta reserva está cerrada.');
     }
     // El voucher se crea en confirmar_pago y lo procesa el worker.
     const voucher = await this.vouchers.findOne({ where: { reserva_id: reserva.id, vigente: true }, order: { version: 'DESC' } });
@@ -1888,11 +1888,11 @@ export class PublicoService {
 
   async descargarVoucherPublico(voucherId: string, token?: string) {
     // El token de enlace es obligatorio y debe pertenecer a la misma reserva.
-    if (!token) throw ApiError.noAutenticado('Enlace de reserva requerido');
+    if (!token) throw DomainError.noAutenticado('Enlace de reserva requerido');
     const { reserva } = await this.stateMachine.resolverPorToken(token);
     const voucher = await this.vouchers.findOne({ where: { id: voucherId } });
     if (!voucher || voucher.reserva_id !== reserva.id || !voucher.archivo_id) {
-      throw ApiError.noEncontrado('Voucher');
+      throw DomainError.noEncontrado('Voucher');
     }
     // URL firmada del storage abstraction (S3: absoluta; local: ruta firmada HMAC).
     const urlFirmada = await this.archivosService.obtenerUrlFirmada(voucher.archivo_id);
@@ -1914,11 +1914,11 @@ export class PublicoService {
     const exp = Number(expParam);
     const secreto = this.config.get('fileSigningSecret', { infer: true });
     if (!verificarEnlaceVoucher(secreto, voucherId, exp, sig ?? '')) {
-      throw ApiError.noAutenticado('El enlace del voucher no es válido o expiró.');
+      throw DomainError.noAutenticado('El enlace del voucher no es válido o expiró.');
     }
     const voucher = await this.vouchers.findOne({ where: { id: voucherId } });
     if (!voucher || voucher.estado !== 'listo' || !voucher.archivo_id) {
-      throw ApiError.noEncontrado('Voucher');
+      throw DomainError.noEncontrado('Voucher');
     }
     // Mismo destino que `descargarVoucherPublico`: URL firmada del storage o
     // buffer directo cuando el driver local sirve el archivo por el API.
@@ -1934,7 +1934,7 @@ export class PublicoService {
     const { reserva } = await this.stateMachine.resolverPorToken(token);
     this.validarAbierta({ reserva } as Contexto);
     if (!['pendiente_firma', 'pendiente_pago', 'pago_en_verificacion'].includes(reserva.estado)) {
-      throw new ApiError(409, 'TRANSICION_INVALIDA', 'Ahora mismo no puedes editar esta reserva.');
+      throw new DomainError(409, 'TRANSICION_INVALIDA', 'Ahora mismo no puedes editar esta reserva.');
     }
     await this.stateMachine.transicionar(reserva.id, 'reabrir_edicion', { tipo: 'cliente' }, { motivo });
     const r = await this.reservas.findOneByOrFail({ id: reserva.id });
@@ -1947,7 +1947,7 @@ export class PublicoService {
 
   async verificar(token: string) {
     const reserva = await this.reservas.findOne({ where: { verif_token: token } });
-    if (!reserva) throw ApiError.noEncontrado('Reserva');
+    if (!reserva) throw DomainError.noEncontrado('Reserva');
 
     const [fecha, pasajeros] = await Promise.all([
       this.fechas.findOne({ where: { id: reserva.fecha_tour_id } }),

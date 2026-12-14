@@ -13,7 +13,7 @@ import {
   TourPuntoAbordaje,
 } from '../../database/entities';
 import type { CategoriaPasajero, UnidadPrecio } from '../../database/entities';
-import { ApiError } from '../../common/errors-http';
+import { DomainError } from '../../common/errors';
 import {
   aplicarDocumentoTour,
   CATEGORIAS,
@@ -76,7 +76,7 @@ export class CatalogoService {
   /** Documento de un tour (la forma del catálogo). */
   async documento(tourId: string): Promise<DocumentoTour> {
     const doc = await this.ds.transaction((em) => documentoDesdeTour(em, tourId));
-    if (!doc) throw ApiError.noEncontrado('Tour');
+    if (!doc) throw DomainError.noEncontrado('Tour');
     return doc;
   }
 
@@ -109,7 +109,7 @@ export class CatalogoService {
         },
       );
       const tour = await em.getRepository(Tour).findOne({ where: { id: aplicado.tourId } });
-      if (!tour) throw ApiError.noEncontrado('Tour');
+      if (!tour) throw DomainError.noEncontrado('Tour');
       return tour;
     });
 
@@ -133,7 +133,7 @@ export class CatalogoService {
         autorId: opciones.usuarioId ?? ctx.autorId ?? null,
       });
       const tour = await em.getRepository(Tour).findOne({ where: { id: aplicado.tourId } });
-      if (!tour) throw ApiError.noEncontrado('Tour');
+      if (!tour) throw DomainError.noEncontrado('Tour');
       return tour;
     });
     return { tour: resultado, documento: await this.documento(resultado.id) };
@@ -142,30 +142,30 @@ export class CatalogoService {
   /** Normaliza y valida el documento que llega del panel. */
   private normalizarDocumento(entrada: Partial<DocumentoTour>): DocumentoTour {
     const nombre = String(entrada.nombre ?? '').trim();
-    if (!nombre) throw ApiError.validacion('El tour necesita un nombre');
+    if (!nombre) throw DomainError.validacion('El tour necesita un nombre');
 
     const tipo = entrada.tipo ?? 'full_day';
     if (!['full_day', 'fin_de_semana', 'multi_dia'].includes(tipo)) {
-      throw ApiError.validacion('Tipo de tour inválido');
+      throw DomainError.validacion('Tipo de tour inválido');
     }
     if ((entrada.cenas?.length ?? 0) > 0 && tipo === 'full_day') {
-      throw ApiError.validacion('Las cenas sólo aplican a fines de semana y multi día');
+      throw DomainError.validacion('Las cenas sólo aplican a fines de semana y multi día');
     }
 
     const hora = entrada.hora_salida ? String(entrada.hora_salida) : null;
     if (hora && !/^([01]\d|2[0-3]):[0-5]\d$/.test(hora)) {
-      throw ApiError.validacion('La hora de salida debe tener formato HH:MM');
+      throw DomainError.validacion('La hora de salida debe tener formato HH:MM');
     }
 
     const cupos = entrada.cupos === null || entrada.cupos === undefined ? null : Number(entrada.cupos);
     if (cupos !== null && (!Number.isFinite(cupos) || cupos < 1 || cupos > 200)) {
-      throw ApiError.validacion('Los cupos deben ser un número entre 1 y 200');
+      throw DomainError.validacion('Los cupos deben ser un número entre 1 y 200');
     }
 
     const reserva =
       entrada.reserva_usd === null || entrada.reserva_usd === undefined ? null : Number(entrada.reserva_usd);
     if (reserva !== null && (!Number.isFinite(reserva) || reserva < 0)) {
-      throw ApiError.validacion('La reserva debe ser un monto válido');
+      throw DomainError.validacion('La reserva debe ser un monto válido');
     }
 
     const puntos: DocumentoPunto[] = (entrada.puntos ?? [])
@@ -178,7 +178,7 @@ export class CatalogoService {
 
     const unidadPrecio = entrada.unidad_precio ?? 'por_persona';
     if (!['por_persona', 'por_pareja'].includes(unidadPrecio)) {
-      throw ApiError.validacion('La unidad de precio debe ser por_persona o por_pareja');
+      throw DomainError.validacion('La unidad de precio debe ser por_persona o por_pareja');
     }
 
     const aPrecios = (origen: Partial<Record<CategoriaPasajero, number>> | undefined) => {
@@ -193,7 +193,7 @@ export class CatalogoService {
     const precios = aPrecios(entrada.precios);
     const preciosIndividuales = aPrecios(entrada.precios_individuales);
     if (unidadPrecio === 'por_pareja' && preciosIndividuales.adulto === undefined) {
-      throw ApiError.validacion(
+      throw DomainError.validacion(
         'Un tour por pareja necesita el precio del pasajero individual (precios_individuales.adulto)',
       );
     }
@@ -249,7 +249,7 @@ export class CatalogoService {
   /** Reemplaza los puntos del tour con su hora propia. */
   async guardarPuntos(tourId: string, puntos: DocumentoPunto[]) {
     const tour = await this.tours.findOne({ where: { id: tourId } });
-    if (!tour) throw ApiError.noEncontrado('Tour');
+    if (!tour) throw DomainError.noEncontrado('Tour');
 
     const catalogo = await this.puntos.find();
     const porClave = new Map(catalogo.map((p) => [p.clave, p]));
@@ -290,11 +290,11 @@ export class CatalogoService {
    */
   async fechasMasivo(tourId: string, body: FechasMasivoBody) {
     const tour = await this.tours.findOne({ where: { id: tourId } });
-    if (!tour) throw ApiError.noEncontrado('Tour');
+    if (!tour) throw DomainError.noEncontrado('Tour');
 
     const lista = this.expandirFechas(body);
     if (!lista.length) {
-      throw ApiError.validacion('Indica al menos una fecha de salida');
+      throw DomainError.validacion('Indica al menos una fecha de salida');
     }
 
     const precios = await this.precios.find({ where: { tour_id: tourId } });
@@ -426,7 +426,7 @@ export class CatalogoService {
    */
   async formularioPlantilla(tourId: string, usuarioId?: string | null) {
     const tour = await this.tours.findOne({ where: { id: tourId } });
-    if (!tour) throw ApiError.noEncontrado('Tour');
+    if (!tour) throw DomainError.noEncontrado('Tour');
 
     const puntosTour = await this.puntosTour.find({ where: { tour_id: tourId }, order: { orden: 'ASC' } });
     const catalogo = await this.puntos.find();

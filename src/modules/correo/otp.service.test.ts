@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { HttpStatus } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { describe, it } from 'node:test';
-import { ApiError } from '../../common/errors-http';
+import { DomainError } from '../../common/errors';
 import type { AppConfig } from '../../config/configuration';
 import { EmailOtpService } from './otp.service';
 import type { EmailOtpStore } from './otp.store';
@@ -209,9 +209,9 @@ describe('EmailOtpService — solicitud en modo eco (sin RESEND_API_KEY)', () =>
       .then(() => null)
       .catch((e: unknown) => e);
 
-    assert.ok(error instanceof ApiError);
-    assert.equal((error as ApiError).codigo, 'OTP_COOLDOWN');
-    assert.equal((error as ApiError).getStatus(), HttpStatus.TOO_MANY_REQUESTS);
+    assert.ok(error instanceof DomainError);
+    assert.equal((error as DomainError).codigo, 'OTP_COOLDOWN');
+    assert.equal((error as DomainError).status, HttpStatus.TOO_MANY_REQUESTS);
   });
 
   it('limita a 5 solicitudes por hora por correo', async () => {
@@ -235,8 +235,8 @@ describe('EmailOtpService — solicitud en modo eco (sin RESEND_API_KEY)', () =>
       .then(() => null)
       .catch((e: unknown) => e);
 
-    assert.ok(error instanceof ApiError);
-    assert.equal((error as ApiError).codigo, 'OTP_LIMITE');
+    assert.ok(error instanceof DomainError);
+    assert.equal((error as DomainError).codigo, 'OTP_LIMITE');
   });
 });
 
@@ -282,8 +282,8 @@ describe('EmailOtpService — envío real por Resend (template id)', () => {
       .then(() => null)
       .catch((e: unknown) => e);
 
-    assert.ok(error instanceof ApiError);
-    assert.equal((error as ApiError).codigo, 'CORREO_NO_ENVIADO');
+    assert.ok(error instanceof DomainError);
+    assert.equal((error as DomainError).codigo, 'CORREO_NO_ENVIADO');
     assert.equal(store.otps.length, 0);
     assert.equal(store.logs.at(-1)?.estado, 'fallido');
     assert.equal(store.logs.at(-1)?.plantilla_clave, 'otp');
@@ -302,8 +302,8 @@ describe('EmailOtpService — verificación', () => {
       .then(() => null)
       .catch((e: unknown) => e);
 
-    assert.ok(error instanceof ApiError);
-    assert.equal((error as ApiError).codigo, 'OTP_INVALIDO');
+    assert.ok(error instanceof DomainError);
+    assert.equal((error as DomainError).codigo, 'OTP_INVALIDO');
     assert.equal(store.otps.at(-1)?.intentos, 1);
   });
 
@@ -318,8 +318,8 @@ describe('EmailOtpService — verificación', () => {
       .then(() => null)
       .catch((e: unknown) => e);
 
-    assert.ok(error instanceof ApiError);
-    assert.equal((error as ApiError).codigo, 'OTP_INTENTOS_EXCEDIDOS');
+    assert.ok(error instanceof DomainError);
+    assert.equal((error as DomainError).codigo, 'OTP_INTENTOS_EXCEDIDOS');
   });
 
   it('un OTP expirado devuelve OTP_EXPIRADO', async () => {
@@ -333,8 +333,8 @@ describe('EmailOtpService — verificación', () => {
       .then(() => null)
       .catch((e: unknown) => e);
 
-    assert.ok(error instanceof ApiError);
-    assert.equal((error as ApiError).codigo, 'OTP_EXPIRADO');
+    assert.ok(error instanceof DomainError);
+    assert.equal((error as DomainError).codigo, 'OTP_EXPIRADO');
   });
 
   it('un correo sin solicitud devuelve OTP_NO_VIGENTE', async () => {
@@ -346,8 +346,8 @@ describe('EmailOtpService — verificación', () => {
       .then(() => null)
       .catch((e: unknown) => e);
 
-    assert.ok(error instanceof ApiError);
-    assert.equal((error as ApiError).codigo, 'OTP_NO_VIGENTE');
+    assert.ok(error instanceof DomainError);
+    assert.equal((error as DomainError).codigo, 'OTP_NO_VIGENTE');
   });
 
   it('verificación correcta emite token de un solo uso y lo marca verificado', async () => {
@@ -362,8 +362,8 @@ describe('EmailOtpService — verificación', () => {
       .verificar(CORREO, codigo_dev!)
       .then(() => null)
       .catch((e: unknown) => e);
-    assert.ok(errorReuso instanceof ApiError);
-    assert.equal((errorReuso as ApiError).codigo, 'OTP_NO_VIGENTE');
+    assert.ok(errorReuso instanceof DomainError);
+    assert.equal((errorReuso as DomainError).codigo, 'OTP_NO_VIGENTE');
 
     await servicio.marcarVerificado(CORREO, verificationToken);
     // El token es de un solo uso.
@@ -371,8 +371,8 @@ describe('EmailOtpService — verificación', () => {
       .marcarVerificado(CORREO, verificationToken)
       .then(() => null)
       .catch((e: unknown) => e);
-    assert.ok(errorReusoToken instanceof ApiError);
-    assert.equal((errorReusoToken as ApiError).codigo, 'OTP_VERIFICACION_INVALIDA');
+    assert.ok(errorReusoToken instanceof DomainError);
+    assert.equal((errorReusoToken as DomainError).codigo, 'OTP_VERIFICACION_INVALIDA');
   });
 });
 
@@ -434,8 +434,8 @@ describe('EmailOtpService — envío del voucher', () => {
       .then(() => null)
       .catch((e: unknown) => e);
 
-    assert.ok(error instanceof ApiError);
-    assert.equal((error as ApiError).codigo, 'CORREO_NO_ENVIADO');
+    assert.ok(error instanceof DomainError);
+    assert.equal((error as DomainError).codigo, 'CORREO_NO_ENVIADO');
     assert.equal(store.logs.at(-1)?.estado, 'fallido');
     assert.equal(store.logs.at(-1)?.plantilla_clave, 'voucher');
   });
@@ -459,23 +459,23 @@ describe('EmailOtpService — flag CORREO_HABILITADO', () => {
       .solicitar(CORREO, 'Ana')
       .then(() => null)
       .catch((e: unknown) => e);
-    assert.ok(solicitud instanceof ApiError);
-    assert.equal((solicitud as ApiError).codigo, 'CORREO_DESHABILITADO');
-    assert.equal((solicitud as ApiError).getStatus(), HttpStatus.CONFLICT);
+    assert.ok(solicitud instanceof DomainError);
+    assert.equal((solicitud as DomainError).codigo, 'CORREO_DESHABILITADO');
+    assert.equal((solicitud as DomainError).status, HttpStatus.CONFLICT);
 
     const verificacion = await deshabilitado
       .verificar(CORREO, codigo_dev!)
       .then(() => null)
       .catch((e: unknown) => e);
-    assert.ok(verificacion instanceof ApiError);
-    assert.equal((verificacion as ApiError).codigo, 'CORREO_DESHABILITADO');
+    assert.ok(verificacion instanceof DomainError);
+    assert.equal((verificacion as DomainError).codigo, 'CORREO_DESHABILITADO');
 
     const marcado = await deshabilitado
       .marcarVerificado(CORREO, verificationToken)
       .then(() => null)
       .catch((e: unknown) => e);
-    assert.ok(marcado instanceof ApiError);
-    assert.equal((marcado as ApiError).codigo, 'CORREO_DESHABILITADO');
+    assert.ok(marcado instanceof DomainError);
+    assert.equal((marcado as DomainError).codigo, 'CORREO_DESHABILITADO');
 
     assert.equal(store.otps.length, 1);
     assert.equal(store.verificaciones.length, 1);
@@ -511,8 +511,8 @@ describe('EmailOtpService — flag CORREO_HABILITADO', () => {
       .then(() => null)
       .catch((e: unknown) => e);
 
-    assert.ok(error instanceof ApiError);
-    assert.equal((error as ApiError).codigo, 'CORREO_DESHABILITADO');
+    assert.ok(error instanceof DomainError);
+    assert.equal((error as DomainError).codigo, 'CORREO_DESHABILITADO');
     assert.equal(llamadas.length, 0);
     assert.equal(store.logs.length, 0);
   });

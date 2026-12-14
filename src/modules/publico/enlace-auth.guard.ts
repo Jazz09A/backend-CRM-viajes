@@ -1,6 +1,6 @@
 import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 import { FastifyRequest } from 'fastify';
-import { ApiError } from '../../common/errors-http';
+import { ApiHttpException } from '../../common/errors-http';
 import { ReservaStateMachine } from '../reservas/reserva-state-machine';
 import { Reserva } from '../../database/entities';
 
@@ -16,7 +16,7 @@ export class EnlaceAuthGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<FastifyRequest & { reserva?: Reserva }>();
     const token = request.headers['x-enlace-token'];
-    if (typeof token !== 'string' || !token) throw ApiError.enlaceInvalido();
+    if (typeof token !== 'string' || !token) throw ApiHttpException.enlaceInvalido();
 
     const { reserva } = await this.stateMachine.resolverPorToken(token);
     request.reserva = reserva;

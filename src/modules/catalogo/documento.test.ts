@@ -435,9 +435,9 @@ describe('Documento de tour (el catálogo como contrato)', () => {
     doc.cenas = [{ hora: '19:30', titulo: 'Cena', detalle: 'Parrilla' }];
     await assert.rejects(
       ds.transaction((em) => aplicarDocumentoTour(em, doc, ctx)),
-      (error: { codigo?: string; getResponse?: () => { mensaje?: string } }) => {
+      (error: { codigo?: string; message?: string }) => {
         assert.equal(error.codigo, 'VALIDACION');
-        assert.match(String(error.getResponse?.().mensaje ?? ''), /Las cenas sólo aplican a fines de semana y multi día/);
+        assert.match(String(error.message ?? ''), /Las cenas sólo aplican a fines de semana y multi día/);
         return true;
       },
     );

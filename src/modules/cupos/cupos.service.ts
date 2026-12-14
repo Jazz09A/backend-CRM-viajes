@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { CupoMovimiento, CupoOpcion, FechaTour } from '../../database/entities';
-import { ApiError } from '../../common/errors-http';
+import { DomainError } from '../../common/errors';
 import { filas, max2, ph } from '../../common/sql.util';
 
 export interface OpcionCupo {
@@ -64,7 +64,7 @@ export class CuposService {
         );
         if (filas(d, r).length === 0) {
           // Rollback automático de la transacción.
-          throw ApiError.transicionInvalida('Opción sin cupo disponible');
+          throw DomainError.transicionInvalida('Opción sin cupo disponible');
         }
       }
 
@@ -143,7 +143,7 @@ export class CuposService {
   /** Disponibilidad actual de la fecha. */
   async disponibilidad(fechaId: string) {
     const f = await this.fechas.findOne({ where: { id: fechaId } });
-    if (!f) throw ApiError.noEncontrado('Fecha');
+    if (!f) throw DomainError.noEncontrado('Fecha');
     const capacidad = f.cupos_total + f.sobrecupo_autorizado;
     return {
       cupos_total: f.cupos_total,
