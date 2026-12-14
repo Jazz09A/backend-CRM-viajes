@@ -4,7 +4,6 @@ import { Repository } from 'typeorm';
 import { randomBytes } from 'crypto';
 import { EnlaceReserva, FechaTour, Pasajero, Reserva, Tour, TourFormVersion } from '../../database/entities';
 import { ApiError } from '../../common/errors';
-import { nuevoTokenEnlace } from '../../common/crypto.util';
 import { CuposService } from '../cupos/cupos.service';
 import { ReservaStateMachine } from './reserva-state-machine';
 import { construirProgreso } from './progreso';
@@ -185,6 +184,7 @@ export class ReservasService {
 
   private enmascararPasajero(p: Pasajero) {
     // Documentos nunca salen en claro por la API admin (spec 7.2 / 10.5).
+    // eslint-disable-next-line no-useless-assignment -- destructura para omitir campos cifrados
     const { documento_enc, fecha_nacimiento_enc, documento_idx, ...resto } = p;
     return {
       ...resto,

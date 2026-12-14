@@ -1,7 +1,6 @@
 import 'reflect-metadata';
 import { loadConfig } from '../config/configuration';
 import { crearDataSource } from './data-source';
-import { MIGRATIONS } from './migrations';
 
 /**
  * Aplica las migraciones pendientes y termina.

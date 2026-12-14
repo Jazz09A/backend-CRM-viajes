@@ -35,7 +35,6 @@ describe('ReservaStateMachine · cupo reservado tras iniciar el registro', () =>
   const usuarioId = uuidv7();
   const actor: Actor = { tipo: 'cliente', id: null };
   let fechaId = '';
-  let tourId = '';
 
   const repo = <T extends object>(e: new () => T) => ds.getRepository(e);
   let secuencia = 0;
@@ -64,7 +63,6 @@ describe('ReservaStateMachine · cupo reservado tras iniciar el registro', () =>
         cupos: 10,
       }),
     );
-    tourId = tour.id;
     const fecha = await repo(FechaTour).save(
       repo(FechaTour).create({
         tour_id: tour.id,

@@ -30,8 +30,8 @@ import {
 } from '../../database/entities';
 import { ApiError } from '../../common/errors';
 import { CacheTtl } from '../../common/cache-ttl';
-import { hashToken, nuevoTokenEnlace, sha256Hex, verificarEnlaceVoucher } from '../../common/crypto.util';
-import { cifrarONull, cifrarTexto, descifrarONull, indiceDocumento, ultimos4 } from '../../common/datos-sensibles';
+import { sha256Hex, verificarEnlaceVoucher } from '../../common/crypto.util';
+import { cifrarTexto, descifrarONull, indiceDocumento, ultimos4 } from '../../common/datos-sensibles';
 import { ReservaStateMachine } from '../reservas/reserva-state-machine';
 import { ConfiguracionService } from '../configuracion/configuracion.service';
 import { CuposService } from '../cupos/cupos.service';
@@ -79,7 +79,6 @@ import {
   tasaPublica,
   terminosPublico,
   tourPublico,
-  voucherPublico,
 } from './serializers';
 
 /** Contexto cargado una vez por request del flujo público. */

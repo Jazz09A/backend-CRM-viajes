@@ -131,7 +131,6 @@ export class SetupService {
         valorNuevo: { correo: usuario.correo, rol: 'superadmin' },
       });
     } catch (error) {
-      // eslint-disable-next-line no-console
       console.error('Onboarding completado, pero no se pudo registrar la auditoría', error);
     }
 

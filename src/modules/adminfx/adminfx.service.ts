@@ -83,7 +83,6 @@ import {
   politicaPublica,
   promoPublica,
   tarifaPublica,
-  tasaPublica,
   terminosPublico,
   tourPublico,
   voucherPublico,
@@ -2169,7 +2168,7 @@ export class AdminFxService {
     };
   }
 
-  async guardarFormulario(tourId: string, body: { definicion: { campos: Record<string, unknown>[] } }, usuarioId: string) {
+  async guardarFormulario(tourId: string, body: { definicion: { campos: Record<string, unknown>[] } }, _usuarioId: string) {
     const campos = body.definicion?.campos ?? [];
     // Validación básica de estructura (la validación de dominio completa corre en el flujo público).
     const ids = new Set<string>();

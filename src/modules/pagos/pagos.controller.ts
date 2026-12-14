@@ -3,7 +3,7 @@ import { PagosService } from './pagos.service';
 import { ReembolsoDto } from './pagos.dto';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser, UsuarioActual } from '../../common/decorators/current-user.decorator';
-import { IsOptional, IsString } from 'class-validator';
+import { IsString } from 'class-validator';
 
 class AnularDto {
   @IsString()

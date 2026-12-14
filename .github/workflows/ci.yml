@@ -35,6 +35,9 @@ jobs:
           --to ${{ github.event.pull_request.head.sha }}
           --verbose
 
+      - name: Lint
+        run: pnpm lint
+
       - name: Typecheck
         run: pnpm typecheck
 

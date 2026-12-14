@@ -5,12 +5,7 @@ import { DataSource, Repository } from 'typeorm';
 import { Workbook, Worksheet } from 'exceljs';
 import { AppConfig } from '../../config/configuration';
 import {
-  Archivo,
-  Cliente,
   Exportacion,
-  Pasajero,
-  Pago,
-  Reserva,
   TipoExportacion,
 } from '../../database/entities';
 import { ApiError } from '../../common/errors';

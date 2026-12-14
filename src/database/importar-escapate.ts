@@ -87,7 +87,7 @@ function cargarCatalogo(ruta?: string): DocumentoCatalogo {
   try {
     return JSON.parse(crudo) as DocumentoCatalogo;
   } catch (e) {
-    throw new Error(`El catálogo no es JSON válido: ${(e as Error).message}`);
+    throw new Error(`El catálogo no es JSON válido: ${(e as Error).message}`, { cause: e });
   }
 }
 
@@ -168,51 +168,37 @@ interface Reporte {
 
 function imprimirInforme(catalogo: DocumentoCatalogo, reporte: Reporte, opciones: Opciones) {
   const titulo = opciones.dryRun ? 'SIMULACIÓN (no se escribió nada)' : 'IMPORTACIÓN';
-  // eslint-disable-next-line no-console
   console.log(`\n=== Escapate Tours · ${titulo} ===`);
-  // eslint-disable-next-line no-console
   console.log(`Origen: ${catalogo.origen ?? '—'}\n`);
 
-  // eslint-disable-next-line no-console
   console.log(`Políticas de cancelación: ${reporte.politicas.length}`);
   for (const p of reporte.politicas) console.log(`  · ${p}`);
-  // eslint-disable-next-line no-console
   console.log(`\nTérminos: ${reporte.terminos.length}`);
   for (const t of reporte.terminos) console.log(`  · ${t}`);
-  // eslint-disable-next-line no-console
   console.log(`\nPuntos de salida (catálogo global): ${reporte.puntos.length}`);
   for (const p of reporte.puntos) console.log(`  · ${p}`);
-  // eslint-disable-next-line no-console
   console.log(`\nTours: ${reporte.tours.length}`);
   for (const t of reporte.tours) console.log(`  · ${t}`);
-  // eslint-disable-next-line no-console
   console.log(`\nFormularios: ${reporte.formularios.length}`);
   for (const f of reporte.formularios) console.log(`  · ${f}`);
-  // eslint-disable-next-line no-console
   console.log(`\nFechas nuevas: ${reporte.fechas}`);
-  // eslint-disable-next-line no-console
   console.log(`Tarifas nuevas: ${reporte.tarifas}`);
 
   if (reporte.archivados.length) {
-    // eslint-disable-next-line no-console
     console.log(`\nTours demo archivados: ${reporte.archivados.join(', ')}`);
   }
   if (reporte.avisos.length) {
-    // eslint-disable-next-line no-console
     console.log('\nAvisos:');
     for (const a of reporte.avisos) console.log(`  · ${a}`);
   }
 
   if (catalogo.anomalias?.length) {
-    // eslint-disable-next-line no-console
     console.log('\n=== Anomalías del chat que requieren revisión ===');
     for (const a of catalogo.anomalias) {
-      // eslint-disable-next-line no-console
       console.log(`  · [${a.tema}] ${a.detalle}`);
     }
   }
 
-  // eslint-disable-next-line no-console
   console.log(
     `\nTotal: ${reporte.tours.length} tours · ${reporte.fechas} fechas · ${reporte.tarifas} tarifas nuevas\n`,
   );
@@ -302,7 +288,6 @@ async function main() {
 
 if (require.main === module) {
   void main().catch((e: Error) => {
-    // eslint-disable-next-line no-console
     console.error(`\nError: ${e.message}\n`);
     process.exit(1);
   });
