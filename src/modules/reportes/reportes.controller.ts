@@ -3,7 +3,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { ApiError } from '../../common/errors';
-import { afectados, ph } from '../../common/sql.util';
+import { filas, ph } from '../../common/sql.util';
 
 /** Reportes y dashboard (spec 6.7). Consultas agregadas portables. */
 @Controller()
@@ -17,7 +17,6 @@ export class ReportesController {
   @Get('dashboard')
   @Roles('superadmin', 'administrador', 'operador', 'validador')
   async dashboard() {
-    const d = this.driver;
     const reservasPorEstado = await this.ds.query(
       `SELECT estado, COUNT(*) AS n FROM reserva GROUP BY estado`,
     );
@@ -28,8 +27,6 @@ export class ReportesController {
       `SELECT ft.fecha_salida, ft.cupos_total, ft.cupos_vendidos, ft.cupos_retenidos
        FROM fecha_tour ft WHERE ft.estado = 'publicada' ORDER BY ft.fecha_salida LIMIT 30`,
     );
-    void d;
-    void afectados;
     return {
       reservas_por_estado: this.normalizar(reservasPorEstado),
       por_confirmar: Number(this.primera(porConfirmar)?.n ?? 0),
@@ -53,17 +50,13 @@ export class ReportesController {
 
   @Get('reportes/ventas')
   @Roles('superadmin', 'administrador')
-  ventas(@Query('desde') desde?: string, @Query('hasta') hasta?: string) {
-    void desde;
-    void hasta;
+  ventas(@Query('desde') _desde?: string, @Query('hasta') _hasta?: string) {
     // TODO: ingresos por dimensión (tour|fecha|metodo) — RF-11.4.
     throw ApiError.noEncontrado('Reporte');
   }
 
   private normalizar(res: unknown) {
-    const d = this.driver;
-    const { filas } = require('../../common/sql.util') as typeof import('../../common/sql.util');
-    return filas(d, res);
+    return filas(this.driver, res);
   }
 
   private primera(res: unknown): Record<string, unknown> | undefined {
