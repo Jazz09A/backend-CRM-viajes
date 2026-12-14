@@ -171,6 +171,10 @@ export class Pasajero extends ConTimestamps {
 
   @Column({ type: 'varchar', length: 20, nullable: true }) categoria?: CategoriaPasajero | null;
 
+  /** Rol de cobro en salidas `por_pareja`: se asigna por orden y se congela al confirmar. */
+  @Column({ type: 'varchar', length: 12, nullable: true }) rol_cobro?: 'pareja' | 'individual' | null;
+  @Column({ type: 'int', nullable: true }) pareja_grupo?: number | null;
+
   @Column({ type: 'varchar', length: 30, nullable: true }) telefono?: string | null;
   @Column({ type: 'varchar', length: 254, nullable: true }) correo?: string | null;
 

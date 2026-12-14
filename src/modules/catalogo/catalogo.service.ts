@@ -12,7 +12,7 @@ import {
   TourPrecio,
   TourPuntoAbordaje,
 } from '../../database/entities';
-import type { CategoriaPasajero } from '../../database/entities';
+import type { CategoriaPasajero, UnidadPrecio } from '../../database/entities';
 import { ApiError } from '../../common/errors';
 import {
   aplicarDocumentoTour,
@@ -176,11 +176,26 @@ export class CatalogoService {
         confirmar_hora: p.confirmar_hora === true,
       }));
 
-    const precios: Partial<Record<CategoriaPasajero, number>> = {};
-    for (const [categoria, valor] of Object.entries(entrada.precios ?? {})) {
-      const numero = Number(valor);
-      if (!Number.isFinite(numero) || numero < 0) continue;
-      precios[categoria as CategoriaPasajero] = numero;
+    const unidadPrecio = entrada.unidad_precio ?? 'por_persona';
+    if (!['por_persona', 'por_pareja'].includes(unidadPrecio)) {
+      throw ApiError.validacion('La unidad de precio debe ser por_persona o por_pareja');
+    }
+
+    const aPrecios = (origen: Partial<Record<CategoriaPasajero, number>> | undefined) => {
+      const salida: Partial<Record<CategoriaPasajero, number>> = {};
+      for (const [categoria, valor] of Object.entries(origen ?? {})) {
+        const numero = Number(valor);
+        if (!Number.isFinite(numero) || numero < 0) continue;
+        salida[categoria as CategoriaPasajero] = numero;
+      }
+      return salida;
+    };
+    const precios = aPrecios(entrada.precios);
+    const preciosIndividuales = aPrecios(entrada.precios_individuales);
+    if (unidadPrecio === 'por_pareja' && preciosIndividuales.adulto === undefined) {
+      throw ApiError.validacion(
+        'Un tour por pareja necesita el precio del pasajero individual (precios_individuales.adulto)',
+      );
     }
 
     return {
@@ -199,7 +214,9 @@ export class CatalogoService {
       cupos,
       descripcion: entrada.descripcion?.trim() || null,
       puntos,
+      unidad_precio: unidadPrecio as UnidadPrecio,
       precios,
+      precios_individuales: preciosIndividuales,
       fechas: (entrada.fechas ?? []).filter((f) => /^\d{4}-\d{2}-\d{2}$/.test(f)),
       incluye: (entrada.incluye ?? []).map((i) => String(i).trim()).filter(Boolean),
       no_incluye: (entrada.no_incluye ?? []).map((i) => String(i).trim()).filter(Boolean),
@@ -282,7 +299,11 @@ export class CatalogoService {
 
     const precios = await this.precios.find({ where: { tour_id: tourId } });
     const matriz: Partial<Record<CategoriaPasajero, number>> = {};
-    for (const p of precios) matriz[p.categoria] = Number(p.precio_usd);
+    const individuales: Partial<Record<CategoriaPasajero, string | null>> = {};
+    for (const p of precios) {
+      matriz[p.categoria] = Number(p.precio_usd);
+      individuales[p.categoria] = p.precio_individual_usd ?? null;
+    }
     for (const [categoria, valor] of Object.entries(body.precios ?? {})) {
       const numero = Number(valor);
       if (Number.isFinite(numero) && numero >= 0) matriz[categoria as CategoriaPasajero] = numero;
@@ -315,6 +336,7 @@ export class CatalogoService {
             cupos_vendidos: 0,
             estado,
             corte_venta_horas: corte,
+            unidad_precio: tour.unidad_precio,
             version: 1,
           });
           await repoFechas.save(f);
@@ -333,6 +355,7 @@ export class CatalogoService {
           const valor = matriz[categoria];
           if (valor === undefined || !Number.isFinite(Number(valor))) continue;
           const precio = categoria === 'infante' ? '0.00' : Number(valor).toFixed(2);
+          const individual = individuales[categoria] ?? null;
           const existente = await repoTarifas.findOne({
             where: { fecha_tour_id: f.id, categoria },
           });
@@ -345,11 +368,13 @@ export class CatalogoService {
                 edad_min: rango.min,
                 edad_max: rango.max,
                 precio_usd: precio,
+                precio_individual_usd: individual,
               }),
             );
             tarifasCreadas += 1;
-          } else if (actualizar && existente.precio_usd !== precio) {
+          } else if (actualizar && (existente.precio_usd !== precio || (existente.precio_individual_usd ?? null) !== individual)) {
             existente.precio_usd = precio;
+            existente.precio_individual_usd = individual;
             await repoTarifas.save(existente);
           }
         }
@@ -486,6 +511,7 @@ export class CatalogoService {
       edad_min: p.edad_min,
       edad_max: p.edad_max,
       precio_usd: p.precio_usd,
+      precio_individual_usd: p.precio_individual_usd ?? null,
     }));
   }
 
@@ -503,6 +529,7 @@ export class CatalogoService {
         edad_min: t.edad_min,
         edad_max: t.edad_max,
         precio_usd: t.precio_usd,
+        precio_individual_usd: t.precio_individual_usd ?? null,
       })),
     };
   }

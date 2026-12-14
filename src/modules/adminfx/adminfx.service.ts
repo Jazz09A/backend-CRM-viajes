@@ -66,7 +66,7 @@ import { CATEGORIAS, normalizarItinerario, RANGOS_EDAD } from '../catalogo/docum
 import type { OverridesClonarTour } from '../catalogo/documento';
 import { UsuariosService } from '../usuarios/usuarios.service';
 import { VouchersService } from '../vouchers/vouchers.service';
-import { calcularPrecioAdministrado, diasHastaCumpleanos } from '../reservas/domain';
+import { asignarRolesCobro, calcularPrecioAdministrado, diasHastaCumpleanos } from '../reservas/domain';
 import {
   CATEGORIA_A_BE,
   CATEGORIA_A_FE,
@@ -408,6 +408,7 @@ export class AdminFxService {
       tour_nombre: tour?.nombre ?? '',
       fecha_salida: fechaSalida || null,
       hora_salida: fecha?.hora_salida ?? null,
+      unidad_precio: fecha?.unidad_precio ?? tour?.unidad_precio ?? 'por_persona',
       titular_nombre: titular?.nombre ?? '',
       titular: titular ? (opts.conDetalle ? this.pasajeroDetalle(titular) : (pasajeroAdmin(titular) as Record<string, unknown>)) : null,
       acompanantes: pasajeros
@@ -543,6 +544,7 @@ export class AdminFxService {
       duracion_noches: t.duracion_noches ?? null,
       hora_salida: t.hora_salida ?? '',
       cupos: t.cupos ?? null,
+      unidad_precio: t.unidad_precio ?? 'por_persona',
       reserva_usd: t.reserva_usd === null || t.reserva_usd === undefined ? null : Number(t.reserva_usd),
       notas: t.notas ?? [],
       requiere_autorizacion_menores: t.requiere_autorizacion_menores,
@@ -1038,16 +1040,19 @@ export class AdminFxService {
 
     // ¿El total cambia? (la base de tarifas y pasajeros no se toca aquí).
     if (registrados.length) {
-      const [pasajeros, tarifas] = await Promise.all([
-        this.pasajeros.find({ where: { reserva_id: id } }),
+      const [pasajeros, tarifas, fecha] = await Promise.all([
+        this.pasajeros.find({ where: { reserva_id: id }, order: { orden: 'ASC' } }),
         this.tarifas.find({ where: { fecha_tour_id: r.fecha_tour_id } }),
+        this.fechaRepo.findOne({ where: { id: r.fecha_tour_id } }),
       ]);
       const calculo = calcularPrecioAdministrado({
-        pasajeros: pasajeros.map((p) => ({ categoria: CATEGORIA_A_FE(p.categoria) })),
+        pasajeros: pasajeros.map((p) => ({ categoria: CATEGORIA_A_FE(p.categoria), ref: p.ref_cliente ?? p.id, etiqueta: p.nombre })),
         tarifas: tarifas.map((t) => ({
           categoria: CATEGORIA_A_FE(t.categoria),
           precio_usd: String(t.precio_usd),
+          ...(t.precio_individual_usd ? { precio_individual_usd: String(t.precio_individual_usd) } : {}),
         })),
+        unidad_precio: fecha?.unidad_precio ?? 'por_persona',
         lineas: lineasIn.map((l) => ({
           concepto: l.concepto,
           cantidad: l.cantidad,
@@ -1141,16 +1146,19 @@ export class AdminFxService {
       if (ajustesGuardar.length) await em.save(ajustesGuardar);
 
       // Recalcular con pasajeros/tarifas reales (autoridad del servidor).
-      const [pasajeros, tarifas] = await Promise.all([
-        em.find(Pasajero, { where: { reserva_id: id } }),
+      const [pasajeros, tarifas, fecha] = await Promise.all([
+        em.find(Pasajero, { where: { reserva_id: id }, order: { orden: 'ASC' } }),
         em.find(Tarifa, { where: { fecha_tour_id: r.fecha_tour_id } }),
+        em.findOne(FechaTour, { where: { id: r.fecha_tour_id } }),
       ]);
       const calculo = calcularPrecioAdministrado({
-        pasajeros: pasajeros.map((p) => ({ categoria: CATEGORIA_A_FE(p.categoria) })),
+        pasajeros: pasajeros.map((p) => ({ categoria: CATEGORIA_A_FE(p.categoria), ref: p.ref_cliente ?? p.id, etiqueta: p.nombre })),
         tarifas: tarifas.map((t) => ({
           categoria: CATEGORIA_A_FE(t.categoria),
           precio_usd: String(t.precio_usd),
+          ...(t.precio_individual_usd ? { precio_individual_usd: String(t.precio_individual_usd) } : {}),
         })),
+        unidad_precio: fecha?.unidad_precio ?? 'por_persona',
         lineas: lineasGuardar.map((l) => ({
           concepto: l.concepto,
           cantidad: l.cantidad,
@@ -1169,6 +1177,20 @@ export class AdminFxService {
         adicionales_usd: r.adicionales_usd,
         descuentos_usd: r.descuentos_usd,
       };
+      const roles = asignarRolesCobro(
+        pasajeros.map((p) => ({ categoria: CATEGORIA_A_FE(p.categoria) })),
+        fecha?.unidad_precio ?? 'por_persona',
+      );
+      const pasajerosCambiados = pasajeros.filter((p, i) => {
+        const rol = roles[i];
+        const rolNuevo = rol?.rol_cobro ?? null;
+        const grupoNuevo = rol?.pareja_grupo ?? null;
+        if ((p.rol_cobro ?? null) === rolNuevo && (p.pareja_grupo ?? null) === grupoNuevo) return false;
+        p.rol_cobro = rolNuevo;
+        p.pareja_grupo = grupoNuevo;
+        return true;
+      });
+      if (pasajerosCambiados.length) await em.save(pasajerosCambiados);
       r.subtotal_usd = calculo.subtotal_usd;
       r.adicionales_usd = calculo.adicionales_usd;
       r.descuentos_usd = calculo.descuento_usd;
@@ -1786,6 +1808,7 @@ export class AdminFxService {
       'hora_salida',
       'cupos',
       'reserva_usd',
+      'unidad_precio',
       'notas',
     ]) {
       if (body[campo] !== undefined) datos[campo] = body[campo];
@@ -1797,6 +1820,10 @@ export class AdminFxService {
         ? await this.terminosVersiones.findOne({ where: { id: String(body.terminos_version_id) } })
         : null;
       datos.plantilla_terminos_id = v?.plantilla_id ?? null;
+    }
+
+    if (datos.unidad_precio !== undefined && !['por_persona', 'por_pareja'].includes(String(datos.unidad_precio))) {
+      throw ApiError.validacion('La unidad de precio debe ser por_persona o por_pareja');
     }
 
     const tourActual = id ? await this.tourRepo.findOne({ where: { id } }) : null;
@@ -2043,6 +2070,7 @@ export class AdminFxService {
   private async copiarMatrizTarifas(tourId: string, fechaId: string) {
     const precios = await this.fechaRepo.manager.getRepository(TourPrecio).find({ where: { tour_id: tourId } });
     const matriz = new Map(precios.map((p) => [p.categoria, Number(p.precio_usd)]));
+    const individuales = new Map(precios.map((p) => [p.categoria, p.precio_individual_usd ?? null]));
     const filas = CATEGORIAS.filter((c) => Number.isFinite(matriz.get(c))).map((categoria) =>
       this.tarifas.create({
         fecha_tour_id: fechaId,
@@ -2050,6 +2078,7 @@ export class AdminFxService {
         edad_min: RANGOS_EDAD[categoria].min,
         edad_max: RANGOS_EDAD[categoria].max,
         precio_usd: categoria === 'infante' ? '0.00' : Number(matriz.get(categoria)).toFixed(2),
+        precio_individual_usd: individuales.get(categoria) ?? null,
       }),
     );
     if (filas.length) await this.tarifas.save(filas);
@@ -2079,12 +2108,17 @@ export class AdminFxService {
 
   async guardarTarifa(body: Record<string, unknown>) {
     const id = body.id ? String(body.id) : null;
+    const individual = body.precio_individual_usd;
     const datos = {
       fecha_tour_id: String(body.fecha_tour_id ?? ''),
       categoria: CATEGORIA_A_BE(String(body.categoria ?? 'Adulto')),
       edad_min: Number(body.edad_min ?? 0),
       edad_max: Number(body.edad_max ?? 120),
       precio_usd: Number(body.precio_usd ?? 0).toFixed(2),
+      precio_individual_usd:
+        individual === undefined || individual === null || !Number.isFinite(Number(individual))
+          ? null
+          : Number(individual).toFixed(2),
     };
     if (id) {
       const t = await this.tarifas.findOne({ where: { id } });

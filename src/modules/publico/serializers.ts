@@ -61,6 +61,8 @@ export function pasajeroPublico(p: Pasajero, fechaSalida: string, tarifas: { cat
     fecha_nacimiento: fechaNacimiento,
     categoria: CATEGORIA_A_FE(p.categoria),
     respuestas: p.respuestas ?? {},
+    ...(p.rol_cobro ? { rol_cobro: p.rol_cobro } : {}),
+    ...(p.pareja_grupo ? { pareja_grupo: p.pareja_grupo } : {}),
     // Sólo el id: la imagen se sirve con URL firmada desde el panel (auditada).
     documento_imagen_id: p.documento_imagen_id ?? null,
     ...(p.telefono ? { telefono: p.telefono } : {}),
@@ -343,6 +345,7 @@ export function tourPublico(
               confirmar_hora: false,
             })),
     estado: tour.estado,
+    unidad_precio: tour.unidad_precio ?? 'por_persona',
     politica_cancelacion_id: tour.politica_cancelacion_id ?? '',
     terminos_version_id: terminosVersionId ?? '',
     formulario_id: formVersionId ?? '',
@@ -360,6 +363,7 @@ export function fechaPublica(f: FechaTour, cupos: CupoOpcion[]): Record<string, 
     cupos_retenidos: f.cupos_retenidos,
     cupos_vendidos: f.cupos_vendidos,
     estado: f.estado,
+    unidad_precio: f.unidad_precio ?? 'por_persona',
     corte_venta_horas: f.corte_venta_horas,
     ...(f.cierre_motivo === 'sin_cupo' || f.cancelada_motivo
       ? { motivo_cierre: f.cancelada_motivo ?? 'Cierre manual' }
@@ -374,7 +378,7 @@ export function fechaPublica(f: FechaTour, cupos: CupoOpcion[]): Record<string, 
   };
 }
 
-export function tarifaPublica(t: { id: string; fecha_tour_id: string; categoria: string; edad_min: number; edad_max: number; precio_usd: string }): Record<string, unknown> {
+export function tarifaPublica(t: { id: string; fecha_tour_id: string; categoria: string; edad_min: number; edad_max: number; precio_usd: string; precio_individual_usd?: string | null }): Record<string, unknown> {
   return {
     id: t.id,
     fecha_tour_id: t.fecha_tour_id,
@@ -382,6 +386,10 @@ export function tarifaPublica(t: { id: string; fecha_tour_id: string; categoria:
     edad_min: t.edad_min,
     edad_max: t.edad_max,
     precio_usd: String(t.precio_usd),
+    precio_individual_usd:
+      t.precio_individual_usd === null || t.precio_individual_usd === undefined
+        ? null
+        : String(t.precio_individual_usd),
   };
 }
 

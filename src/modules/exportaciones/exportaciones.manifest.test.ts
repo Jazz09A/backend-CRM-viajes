@@ -198,4 +198,64 @@ describe('ExportacionesService · manifest', () => {
       assert.notEqual(String(ws.getRow(n).getCell(2).value ?? ''), 'Cancelada');
     }
   });
+
+  it('en salidas por_pareja agrega la columna Pareja y agrupa por orden', async () => {
+    const tour = await ds.getRepository(Tour).save(
+      ds.getRepository(Tour).create({
+        nombre: 'Villa Paraíso',
+        tipo: 'full_day',
+        estado: 'activo',
+        unidad_precio: 'por_pareja',
+      }),
+    );
+    const fecha = await ds.getRepository(FechaTour).save(
+      ds.getRepository(FechaTour).create({
+        tour_id: tour.id,
+        fecha_salida: '2026-12-18',
+        hora_salida: '06:00',
+        cupos_total: 24,
+        estado: 'publicada',
+        unidad_precio: 'por_pareja',
+      }),
+    );
+    const reserva = await ds.getRepository(Reserva).save(
+      ds.getRepository(Reserva).create({
+        ref_corta: 'R-00000020',
+        codigo: 'VJ-2026-00020',
+        fecha_tour_id: fecha.id,
+        estado: 'confirmada',
+        cupo_estado: 'vendido',
+        cupo_pasajeros: 3,
+        creada_por: uuidv7(),
+        ultima_actividad_en: new Date(),
+      }),
+    );
+    const px = (orden: number, nombre: string) =>
+      ds.getRepository(Pasajero).save(
+        ds.getRepository(Pasajero).create({
+          reserva_id: reserva.id,
+          orden,
+          nombre,
+          es_titular: orden === 1,
+          categoria: 'adulto',
+          tipo_doc: 'V',
+          documento_enc: cifrarTexto(`1234567${orden}`),
+          fecha_nacimiento_enc: cifrarTexto('1988-04-12'),
+        }),
+      );
+    await px(1, 'María');
+    await px(2, 'José');
+    await px(3, 'Luis');
+
+    const wb = new Workbook();
+    await (service as unknown as ConHojaManifest).hojaManifest(wb, { fecha_tour_id: fecha.id });
+    const ws = wb.getWorksheet('Manifest');
+    assert.ok(ws);
+
+    const encabezados = valoresFila(ws, 2);
+    assert.equal(encabezados[3], 'Pareja');
+    assert.equal(valoresFila(ws, 3)[3], 'Pareja 1');
+    assert.equal(valoresFila(ws, 4)[3], 'Pareja 1');
+    assert.equal(valoresFila(ws, 5)[3], 'Individual');
+  });
 });
