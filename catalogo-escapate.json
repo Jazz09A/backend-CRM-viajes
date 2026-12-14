@@ -1884,6 +1884,7 @@
       "hora_salida": "22:00",
       "reserva_usd": 75,
       "cupos": 24,
+      "unidad_precio": "por_pareja",
       "descripcion": "Fin de semana en la Posada Villa Paraíso con paseos a Playa Blanca e Isla el Faro.",
       "puntos": [
         {
@@ -1900,10 +1901,13 @@
         }
       ],
       "precios": {
-        "adulto": 175,
+        "adulto": 350,
         "nino": 175,
         "tercera_edad": 175,
         "infante": 0
+      },
+      "precios_individuales": {
+        "adulto": 220
       },
       "fechas": [
         "2026-12-18"

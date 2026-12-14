@@ -28,7 +28,7 @@ import {
   TourPuntoAbordaje,
   Usuario,
 } from '../../database/entities';
-import type { CategoriaPasajero, TipoTour } from '../../database/entities';
+import type { CategoriaPasajero, TipoTour, UnidadPrecio } from '../../database/entities';
 import { esCampoComida, type CampoDef, type MomentoComida } from '../reservas/domain';
 
 // ---------------------------------------------------------------------------
@@ -71,7 +71,15 @@ export interface DocumentoTour {
   cupos?: number | null;
   descripcion?: string | null;
   puntos: DocumentoPunto[];
+  /**
+   * Unidad de cobro (`por_persona` por defecto). Bajo `por_pareja`,
+   * `precios.adulto` es el precio POR PAREJA y el pasajero sin pareja
+   * paga `precios_individuales.adulto`.
+   */
+  unidad_precio?: UnidadPrecio;
   precios: Partial<Record<CategoriaPasajero, number>>;
+  /** Tarifa del pasajero sin pareja (sólo `adulto` en tours `por_pareja`). */
+  precios_individuales?: Partial<Record<CategoriaPasajero, number>>;
   fechas: string[];
   incluye: string[];
   no_incluye: string[];
@@ -598,6 +606,7 @@ export async function aplicarDocumentoTour(
     cupos: doc.cupos ?? null,
     reserva_usd:
       doc.reserva_usd === null || doc.reserva_usd === undefined ? null : String(doc.reserva_usd),
+    unidad_precio: doc.unidad_precio ?? 'por_persona',
     descripcion: doc.descripcion ?? null,
     itinerario: normalizarItinerario(doc.itinerario),
     cenas: normalizarItinerario(doc.cenas),
@@ -669,11 +678,17 @@ export async function aplicarDocumentoTour(
   // El catálogo define **una sola cifra por tour** (regla 4 del catálogo):
   // niño y tercera edad quedan al precio adulto y el infante (0-4 años) en
   // 0.00. Si el documento trae todas las categorías (importador), se respetan.
+  // Bajo `por_pareja` el precio adulto es por pareja: niño y tercera edad
+  // (que van por persona) heredan el precio individual, no el de pareja.
   const precios: Partial<Record<CategoriaPasajero, number>> = { ...(doc.precios ?? {}) };
+  const individuales: Partial<Record<CategoriaPasajero, number>> = { ...(doc.precios_individuales ?? {}) };
   if (precios.adulto !== undefined) {
+    const porPersona = doc.unidad_precio === 'por_pareja'
+      ? (individuales.adulto ?? precios.adulto)
+      : precios.adulto;
     if (precios.nino === undefined && precios.tercera_edad === undefined) {
-      precios.nino = precios.adulto;
-      precios.tercera_edad = precios.adulto;
+      precios.nino = porPersona;
+      precios.tercera_edad = porPersona;
     }
     // El infante (0-4 años) viaja gratis: siempre 0.
     if (precios.infante === undefined) precios.infante = 0;
@@ -682,6 +697,11 @@ export async function aplicarDocumentoTour(
     const precio = precios[categoria];
     if (precio === undefined || precio === null || !Number.isFinite(Number(precio))) continue;
     const rango = RANGOS_EDAD[categoria];
+    const individual = individuales[categoria];
+    const valorIndividual =
+      individual === undefined || individual === null || !Number.isFinite(Number(individual))
+        ? null
+        : Number(individual).toFixed(2);
     let existente = await repoPrecios.findOne({ where: { tour_id: tourId, categoria } });
     const valor = categoria === 'infante' ? '0.00' : Number(precio).toFixed(2);
     if (!existente) {
@@ -691,9 +711,11 @@ export async function aplicarDocumentoTour(
         edad_min: rango.min,
         edad_max: rango.max,
         precio_usd: valor,
+        precio_individual_usd: valorIndividual,
       });
     } else {
       existente.precio_usd = valor;
+      existente.precio_individual_usd = valorIndividual;
       existente.edad_min = rango.min;
       existente.edad_max = rango.max;
     }
@@ -791,6 +813,7 @@ export async function aplicarDocumentoTour(
         cupos_vendidos: 0,
         estado: publicar ? 'publicada' : 'borrador',
         corte_venta_horas: 12,
+        unidad_precio: fila.unidad_precio,
         version: 1,
       });
       await repoFechas.save(f);
@@ -798,6 +821,7 @@ export async function aplicarDocumentoTour(
     } else if (opciones.actualizarPrecios) {
       f.cupos_total = doc.cupos ?? f.cupos_total;
       f.hora_salida = datos.hora_salida ?? f.hora_salida;
+      f.unidad_precio = fila.unidad_precio;
       f.version += 1;
       await repoFechas.save(f);
     }
@@ -806,6 +830,11 @@ export async function aplicarDocumentoTour(
       const precio = precios[categoria];
       if (precio === undefined || precio === null || !Number.isFinite(Number(precio))) continue;
       const valor = categoria === 'infante' ? '0.00' : Number(precio).toFixed(2);
+      const individual = individuales[categoria];
+      const valorIndividual =
+        individual === undefined || individual === null || !Number.isFinite(Number(individual))
+          ? null
+          : Number(individual).toFixed(2);
       const existente = await repoTarifas.findOne({
         where: { fecha_tour_id: f.id, categoria },
       });
@@ -818,11 +847,16 @@ export async function aplicarDocumentoTour(
             edad_min: rango.min,
             edad_max: rango.max,
             precio_usd: valor,
+            precio_individual_usd: valorIndividual,
           }),
         );
         tarifasCreadas += 1;
-      } else if (opciones.actualizarPrecios && existente.precio_usd !== valor) {
+      } else if (
+        opciones.actualizarPrecios &&
+        (existente.precio_usd !== valor || (existente.precio_individual_usd ?? null) !== valorIndividual)
+      ) {
         existente.precio_usd = valor;
+        existente.precio_individual_usd = valorIndividual;
         await repoTarifas.save(existente);
       }
     }
@@ -1081,8 +1115,12 @@ export async function documentoDesdeTour(
     : null;
 
   const matriz: Partial<Record<CategoriaPasajero, number>> = {};
+  const individuales: Partial<Record<CategoriaPasajero, number>> = {};
   for (const p of precios) {
     matriz[p.categoria] = Number(p.precio_usd);
+    if (p.precio_individual_usd !== null && p.precio_individual_usd !== undefined) {
+      individuales[p.categoria] = Number(p.precio_individual_usd);
+    }
   }
 
   return {
@@ -1102,7 +1140,9 @@ export async function documentoDesdeTour(
       hora: p.hora,
       confirmar_hora: p.confirmar_hora,
     })),
+    unidad_precio: tour.unidad_precio ?? 'por_persona',
     precios: matriz,
+    precios_individuales: individuales,
     fechas: fechas.map((f) => f.fecha_salida),
     incluye: tour.incluye ?? [],
     no_incluye: tour.no_incluye ?? [],
@@ -1155,6 +1195,7 @@ export async function clonarDocumentoTour(
     // Overrides parciales: sólo lo que se pasa cambia, el resto se hereda.
     duracion: { ...docOrigen.duracion, ...overrides.duracion },
     precios: { ...docOrigen.precios, ...overrides.precios },
+    precios_individuales: { ...docOrigen.precios_individuales, ...overrides.precios_individuales },
     fechas: overrides.fechas ?? [],
   };
   // Nombre y clave salen de los overrides (sin ellos, «(copia)» + slug):

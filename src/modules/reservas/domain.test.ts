@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   addDecimals,
+  asignarRolesCobro,
   calcularPrecio,
   calcularPrecioAdministrado,
   categoriaPorEdad,
@@ -30,6 +31,7 @@ import {
   type CampoDef,
   type ContextoFormulario,
   type EntradaCalculo,
+  type PasajeroCalculo,
   type Respuesta,
 } from './domain';
 
@@ -336,6 +338,75 @@ describe('domain — calcularPrecio', () => {
     const negativo = calcularPrecio(entrada({ ...base, saldoPrevio: '-10.00' }));
     assert.equal(negativo.saldo_usd, '110.00'); // 100 - (-10)
   });
+
+  it('por_pareja: pares a precio de pareja y el suelto a tarifa individual', () => {
+    const tarifasPareja = [
+      { categoria: 'Adulto', precio_usd: '350.00', precio_individual_usd: '220.00' },
+      { categoria: 'Niño', precio_usd: '175.00' },
+    ];
+    const pasajeros = (n: number, categoria = 'Adulto') =>
+      Array.from({ length: n }, () => ({ categoria, respuestas: {} }));
+
+    // 2 adultos → 1 pareja.
+    const pareja = calcularPrecio(
+      entrada({ unidad_precio: 'por_pareja', pasajeros: pasajeros(2), tarifas: tarifasPareja }),
+    );
+    assert.equal(pareja.total_usd, '350.00');
+    assert.equal(pareja.lineas[0].detalle, '1 pareja x $350.00');
+    assert.equal(pareja.lineas[0].cantidad, 1);
+
+    // 3 adultos → 1 pareja + 1 individual.
+    const trio = calcularPrecio(
+      entrada({ unidad_precio: 'por_pareja', pasajeros: pasajeros(3), tarifas: tarifasPareja }),
+    );
+    assert.equal(trio.total_usd, '570.00');
+    assert.match(trio.lineas[1].detalle, /1 pasajero individual x \$220\.00/);
+
+    // 5 adultos → 2 parejas + 1 individual.
+    const cinco = calcularPrecio(
+      entrada({ unidad_precio: 'por_pareja', pasajeros: pasajeros(5), tarifas: tarifasPareja }),
+    );
+    assert.equal(cinco.total_usd, '920.00');
+    assert.equal(cinco.lineas[0].cantidad, 2);
+    assert.match(cinco.lineas[0].detalle, /2 parejas/);
+
+    // Un solo adulto → sólo individual (sin línea de pareja en cero).
+    const solo = calcularPrecio(
+      entrada({ unidad_precio: 'por_pareja', pasajeros: pasajeros(1), tarifas: tarifasPareja }),
+    );
+    assert.equal(solo.total_usd, '220.00');
+    assert.equal(solo.lineas.length, 1);
+    assert.match(solo.lineas[0].detalle, /pasajero individual/);
+
+    // Suelto sin tarifa individual → paga la unidad completa (precio de pareja).
+    const sinIndividual = calcularPrecio(
+      entrada({
+        unidad_precio: 'por_pareja',
+        pasajeros: pasajeros(1),
+        tarifas: [{ categoria: 'Adulto', precio_usd: '350.00' }],
+      }),
+    );
+    assert.equal(sinIndividual.total_usd, '350.00');
+
+    // Las categorías no parejables siguen por persona aunque el tour sea por pareja.
+    const mixto = calcularPrecio(
+      entrada({
+        unidad_precio: 'por_pareja',
+        pasajeros: [...pasajeros(2), ...pasajeros(2, 'Niño')],
+        tarifas: tarifasPareja,
+      }),
+    );
+    assert.equal(mixto.total_usd, '700.00'); // 350 + 2×175
+    const nino = mixto.lineas.find((l) => l.concepto === 'Niño');
+    assert.match(nino?.detalle ?? '', /2 pasajeros x \$175\.00/);
+
+    // Sin `unidad_precio` se comporta como por_persona (compatibilidad).
+    const sinUnidad = calcularPrecio(
+      entrada({ pasajeros: pasajeros(2), tarifas: tarifasPareja }),
+    );
+    assert.equal(sinUnidad.total_usd, '700.00'); // 2×350
+    assert.match(sinUnidad.lineas[0].detalle, /2 pasajeros/);
+  });
 });
 
 describe('domain — calcularPrecioAdministrado', () => {
@@ -406,6 +477,20 @@ describe('domain — calcularPrecioAdministrado', () => {
     });
     assert.equal(r.total_usd, '0.00');
     assert.equal(r.saldo_usd, '0.00');
+  });
+
+  it('por_pareja: la base usa la misma estrategia y los ajustes siguen igual', () => {
+    const r = calcularPrecioAdministrado({
+      pasajeros: [{ categoria: 'Adulto' }, { categoria: 'Adulto' }, { categoria: 'Adulto' }],
+      tarifas: [{ categoria: 'Adulto', precio_usd: '350.00', precio_individual_usd: '220.00' }],
+      unidad_precio: 'por_pareja',
+      ajustes: [{ tipo: 'descuento', monto_usd: '20.00', motivo: 'Cortesía' }],
+    });
+    // 1 pareja (350) + 1 individual (220) = 570 − 20 = 550.
+    assert.equal(r.subtotal_usd, '570.00');
+    assert.equal(r.total_usd, '550.00');
+    assert.equal(r.lineas[0].detalle, '1 pareja x $350.00');
+    assert.match(r.lineas[1].detalle, /pasajero individual/);
   });
 });
 
@@ -829,5 +914,83 @@ describe('domain — resumenPagoReserva', () => {
       resumenPagoReserva({ total_usd: null, aprobado_usd: undefined, reembolsado_usd: undefined }),
       { totalUsd: '0.00', abonadoUsd: '0.00', saldoUsd: '0.00' },
     );
+  });
+});
+
+describe('domain — asignarRolesCobro', () => {
+  const px = (n: number, categoria = 'Adulto') =>
+    Array.from({ length: n }, () => ({ categoria }));
+
+  it('por_pareja: pares consecutivos por categoría; el impar queda individual', () => {
+    const roles = asignarRolesCobro(px(5), 'por_pareja');
+    assert.deepEqual(
+      roles.map((r) => (r ? `${r.rol_cobro}:${r.pareja_grupo ?? '-'}` : null)),
+      ['pareja:1', 'pareja:1', 'pareja:2', 'pareja:2', 'individual:-'],
+    );
+  });
+
+  it('un solo adulto → individual; por_persona y sin unidad → todo null', () => {
+    assert.deepEqual(asignarRolesCobro(px(1), 'por_pareja'), [
+      { rol_cobro: 'individual', pareja_grupo: null },
+    ]);
+    assert.deepEqual(asignarRolesCobro(px(2), 'por_persona'), [null, null]);
+    assert.deepEqual(asignarRolesCobro(px(2), undefined), [null, null]);
+  });
+
+  it('las categorías no parejables quedan null y no rompen el emparejamiento', () => {
+    const roles = asignarRolesCobro(
+      [{ categoria: 'Adulto' }, { categoria: 'Niño' }, { categoria: 'Adulto' }, { categoria: 'Adulto' }],
+      'por_pareja',
+    );
+    assert.deepEqual(
+      roles.map((r) => (r ? `${r.rol_cobro}:${r.pareja_grupo ?? '-'}` : null)),
+      ['pareja:1', null, 'pareja:1', 'individual:-'],
+    );
+  });
+});
+
+describe('domain — calcularPrecio con desglose nominal por_pareja', () => {
+  const tarifasPareja = [
+    { categoria: 'Adulto', precio_usd: '350.00', precio_individual_usd: '220.00' },
+    { categoria: 'Niño', precio_usd: '175.00' },
+  ];
+  const px = (etiqueta: string, categoria = 'Adulto') => ({
+    categoria,
+    respuestas: {},
+    ref: `ref-${etiqueta}`,
+    etiqueta,
+  });
+  const entrada = (pasajeros: PasajeroCalculo[]) => ({
+    pasajeros,
+    tarifas: tarifasPareja,
+    unidad_precio: 'por_pareja' as const,
+    camposExtra: [],
+    respuestasGlobales: {},
+  });
+
+  it('líneas por pareja con nombres y refs; el suelto va individual', () => {
+    const r = calcularPrecio(entrada([px('María'), px('José'), px('Ana'), px('Pedro'), px('Luis')]));
+    assert.equal(r.total_usd, '920.00');
+    const [p1, p2, solo] = r.lineas;
+    assert.match(p1.detalle, /Pareja 1: María \+ José x \$350\.00/);
+    assert.deepEqual(p1.pasajeros?.map((p) => p.etiqueta), ['María', 'José']);
+    assert.match(p2.detalle, /Pareja 2: Ana \+ Pedro x \$350\.00/);
+    assert.match(solo.detalle, /Luis \(individual\) x \$220\.00/);
+    assert.deepEqual(solo.pasajeros?.map((p) => p.etiqueta), ['Luis']);
+  });
+
+  it('sin refs cae al desglose agregado (compatibilidad)', () => {
+    const r = calcularPrecio({
+      pasajeros: [
+        { categoria: 'Adulto', respuestas: {} },
+        { categoria: 'Adulto', respuestas: {} },
+      ],
+      tarifas: tarifasPareja,
+      unidad_precio: 'por_pareja' as const,
+      camposExtra: [],
+      respuestasGlobales: {},
+    });
+    assert.match(r.lineas[0].detalle, /1 pareja x \$350\.00/);
+    assert.equal(r.lineas[0].pasajeros, undefined);
   });
 });

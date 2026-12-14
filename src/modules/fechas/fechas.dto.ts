@@ -14,7 +14,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
-import { CategoriaPasajero } from '../../database/entities';
+import { CategoriaPasajero, UnidadPrecio } from '../../database/entities';
 
 export class TarifaDto {
   @IsIn(['adulto', 'nino', 'tercera_edad', 'infante'])
@@ -31,6 +31,12 @@ export class TarifaDto {
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   precio_usd!: number;
+
+  /** Tarifa del pasajero sin pareja (sólo `adulto` en salidas `por_pareja`). */
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  precio_individual_usd?: number;
 }
 
 export class CupoOpcionDto {
@@ -83,6 +89,10 @@ export class CrearFechaDto {
 }
 
 export class ActualizarFechaDto {
+  @IsOptional()
+  @IsIn(['por_persona', 'por_pareja'])
+  unidad_precio?: UnidadPrecio;
+
   @IsOptional()
   @Matches(/^\d{4}-\d{2}-\d{2}$/)
   fecha_salida?: string;

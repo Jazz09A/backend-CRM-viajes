@@ -4,6 +4,7 @@ import { ConTimestamps } from './base.entity';
 
 export type TipoTour = 'full_day' | 'fin_de_semana' | 'multi_dia';
 export type CategoriaPasajero = 'adulto' | 'nino' | 'tercera_edad' | 'infante';
+export type UnidadPrecio = 'por_persona' | 'por_pareja';
 export type EstadoTour = 'borrador' | 'activo' | 'archivado';
 export type EstadoFecha = 'borrador' | 'publicada' | 'cerrada' | 'cancelada';
 export type EstadoFormVersion = 'borrador' | 'publicada' | 'archivada';
@@ -38,6 +39,13 @@ export class Tour extends ConTimestamps {
 
   /** Monto de la reserva por persona que fija el catálogo (20/50/75/100). */
   @Column({ type: 'decimal', precision: 12, scale: 2, nullable: true }) reserva_usd?: string | null;
+
+  /**
+   * Unidad de cobro de las tarifas (las salidas la congelan en
+   * `fecha_tour.unidad_precio`). `por_pareja`: los adultos se cobran por
+   * parejas y el que viaja solo paga `precio_individual_usd`.
+   */
+  @Column('varchar', { length: 20, default: 'por_persona' }) unidad_precio!: UnidadPrecio;
 
   /** Avisos internos del catálogo (nunca se muestran al cliente). */
   @Column({ type: 'simple-json', default: () => "'[]'" }) notas!: string[];
@@ -115,7 +123,11 @@ export class TourPrecio extends ConTimestamps {
 
   @Column({ type: 'int' }) edad_max!: number;
 
+  /** Precio por unidad: por persona, o por pareja en categorías parejables. */
   @Column({ type: 'decimal', precision: 12, scale: 2 }) precio_usd!: string;
+
+  /** Tarifa del pasajero sin pareja (sólo `adulto` en tours `por_pareja`). */
+  @Column({ type: 'decimal', precision: 12, scale: 2, nullable: true }) precio_individual_usd?: string | null;
 }
 
 /**
@@ -205,6 +217,9 @@ export class FechaTour extends ConTimestamps {
 
   @Column('varchar', { length: 20, default: 'borrador' }) estado!: EstadoFecha;
 
+  /** Unidad de cobro congelada desde el tour al crear la salida. */
+  @Column('varchar', { length: 20, default: 'por_persona' }) unidad_precio!: UnidadPrecio;
+
   @Column({ type: 'varchar', length: 20, nullable: true }) cierre_motivo?: 'sin_cupo' | 'manual' | null;
 
   @Column({ type: 'int', default: 12 }) corte_venta_horas!: number;
@@ -237,7 +252,11 @@ export class Tarifa extends ConTimestamps {
 
   @Column({ type: 'int' }) edad_max!: number;
 
+  /** Precio por unidad: por persona, o por pareja en categorías parejables. */
   @Column({ type: 'decimal', precision: 12, scale: 2 }) precio_usd!: string;
+
+  /** Tarifa del pasajero sin pareja (sólo `adulto` en salidas `por_pareja`). */
+  @Column({ type: 'decimal', precision: 12, scale: 2, nullable: true }) precio_individual_usd?: string | null;
 }
 
 /** Cupo propio por opción de campo (RF-3.5), creado al publicar la fecha. */

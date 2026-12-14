@@ -19,7 +19,14 @@ import { descifrarONull } from '../../common/datos-sensibles';
 import { ArchivosService } from '../archivos/archivos.service';
 import { UsuarioActual } from '../../common/decorators/current-user.decorator';
 import { Rol } from '../../common/decorators/roles.decorator';
-import { esCampoComida, horaLegible, type CampoDef, type MomentoComida } from '../reservas/domain';
+import {
+  asignarRolesCobro,
+  esCampoComida,
+  horaLegible,
+  type CampoDef,
+  type MomentoComida,
+} from '../reservas/domain';
+import { CATEGORIA_A_FE } from '../publico/serializers';
 
 const PERMISOS_POR_TIPO: Record<TipoExportacion, Rol[]> = {
   reservas: ['superadmin', 'administrador', 'operador', 'validador'],
@@ -574,7 +581,7 @@ export class ExportacionesService {
 
     const d = this.ds.options.type as string;
     const [salida] = await this.ds.query(
-      `SELECT t.nombre AS tour, ft.fecha_salida, ft.hora_salida
+      `SELECT t.nombre AS tour, ft.fecha_salida, ft.hora_salida, ft.unidad_precio
        FROM fecha_tour ft
        JOIN tour t ON t.id = ft.tour_id
        WHERE ft.id = ${ph(d, 0)}`,
@@ -584,7 +591,8 @@ export class ExportacionesService {
 
     const rows = await this.ds.query(
       `SELECT p.orden, p.nombre, p.categoria, p.tipo_doc, p.documento_enc, p.fecha_nacimiento_enc,
-              p.es_titular, p.telefono, p.respuestas, r.codigo, r.form_version_id, r.respuestas_globales
+              p.es_titular, p.telefono, p.respuestas, p.rol_cobro, p.pareja_grupo,
+              r.codigo, r.form_version_id, r.respuestas_globales
        FROM pasajero p
        JOIN reserva r ON r.id = p.reserva_id
        WHERE r.fecha_tour_id = ${ph(d, 0)} AND r.estado != 'cancelada'
@@ -592,6 +600,32 @@ export class ExportacionesService {
       [fechaTourId],
     );
     const puntos = await this.mapaPuntos();
+
+    // Columna "Pareja" sólo en salidas por_pareja: lee el rol persistido y
+    // lo deriva por orden cuando falta (reservas aún en registro).
+    const porPareja = String(salida.unidad_precio ?? 'por_persona') === 'por_pareja';
+    const parejaDe = new Map<number, string>();
+    if (porPareja) {
+      const porReserva = new Map<string, { row: Record<string, unknown>; idx: number }[]>();
+      rows.forEach((row: Record<string, unknown>, idx: number) => {
+        const clave = String(row.codigo ?? '');
+        porReserva.set(clave, [...(porReserva.get(clave) ?? []), { row, idx }]);
+      });
+      for (const grupo of porReserva.values()) {
+        const roles = asignarRolesCobro(
+          grupo.map((g) => ({ categoria: CATEGORIA_A_FE(String(g.row.categoria ?? '')) })),
+          'por_pareja',
+        );
+        grupo.forEach((g, i) => {
+          const rol = g.row.rol_cobro ?? roles[i]?.rol_cobro ?? null;
+          const num = g.row.pareja_grupo ?? roles[i]?.pareja_grupo ?? null;
+          parejaDe.set(
+            g.idx,
+            rol === 'pareja' ? `Pareja ${num}` : rol === 'individual' ? 'Individual' : '',
+          );
+        });
+      }
+    }
 
     // Comidas pedidas en el formulario de cada reserva: una columna por
     // día y momento («Día 1 · Almuerzo»…), en orden de viaje.
@@ -643,8 +677,8 @@ export class ExportacionesService {
     };
 
     const ws = wb.addWorksheet('Manifest');
-    const TOTAL_COLUMNAS = 9 + ordenComida.length;
-    [8, 30, 15, 18, 18, 10, 15, 16, 34, ...ordenComida.map(() => 22)].forEach((ancho, indice) => {
+    const TOTAL_COLUMNAS = 9 + (porPareja ? 1 : 0) + ordenComida.length;
+    [8, 30, 15, ...(porPareja ? [12] : []), 18, 18, 10, 15, 16, 34, ...ordenComida.map(() => 22)].forEach((ancho, indice) => {
       ws.getColumn(indice + 1).width = ancho;
     });
 
@@ -679,6 +713,7 @@ export class ExportacionesService {
       'Orden',
       'Nombre',
       'Categoría',
+      ...(porPareja ? ['Pareja'] : []),
       'Documento',
       'Fecha de nacimiento',
       'Titular',
@@ -694,6 +729,7 @@ export class ExportacionesService {
         row.orden,
         String(row.nombre ?? ''),
         CATEGORIAS_LEGIBLES[String(row.categoria ?? '')] ?? String(row.categoria ?? ''),
+        ...(porPareja ? [parejaDe.get(indice) ?? ''] : []),
         this.documentoLegible(row.tipo_doc, descifrarONull(row.documento_enc)),
         this.fechaLegible(descifrarONull(row.fecha_nacimiento_enc)),
         row.es_titular ? 'Sí' : 'No',
