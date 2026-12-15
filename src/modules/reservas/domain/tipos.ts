@@ -148,6 +148,12 @@ export type EstadoReserva =
   | 'cancelada'
   | 'expirada';
 
-export type EstadoPagoReserva = 'sin_pago' | 'pendiente' | 'reportado' | 'parcial' | 'pagado' | 'reembolsado';
+export type EstadoPagoReserva =
+  | 'sin_pago'
+  | 'reportado'
+  | 'parcial'
+  | 'pagado'
+  | 'rechazado'
+  | 'reembolsado';
 
 export type PasoRegistro = 'titular' | 'acompanantes' | 'preguntas' | 'resumen';

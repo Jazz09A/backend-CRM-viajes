@@ -1,19 +1,17 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { Reserva } from '../../database/entities';
-import { construirProgreso } from './progreso';
+import { construirProgreso, type ReservaProgreso } from './progreso';
 
 /** Reserva mínima: construirProgreso sólo lee estos campos. */
-const reserva = (parcial: Partial<Reserva>): Reserva =>
-  ({
+const reserva = (parcial: Partial<ReservaProgreso>): ReservaProgreso => ({
     estado: 'en_registro',
-    estado_pago: 'pendiente',
+    estado_pago: 'sin_pago',
     paso_registro: 'titular',
     pasos_completados: {},
     expira_en: null,
     version: 1,
     ...parcial,
-  }) as Reserva;
+  });
 
 describe('construirProgreso — pasos del registro', () => {
   it('enlace_creado/en_registro derivan los 4 pasos en orden', () => {
