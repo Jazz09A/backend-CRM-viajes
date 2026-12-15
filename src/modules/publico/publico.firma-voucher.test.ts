@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { PublicoService } from './publico.service';
+import { RelojFijo } from '../../common/reloj';
 
 function fixture(opts: { firmaExistente?: boolean } = {}) {
   const reserva = {
@@ -89,6 +90,7 @@ function fixture(opts: { firmaExistente?: boolean } = {}) {
     vouchersService as never,
     { habilitado: true } as never,
     {} as never,
+    new RelojFijo(new Date()),
   );
 
   return { service, eventos, disparos, reserva };

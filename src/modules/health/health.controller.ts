@@ -2,7 +2,7 @@ import { Controller, Get } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { Public } from '../../common/decorators/roles.decorator';
-import { ApiError } from '../../common/errors';
+import { ApiHttpException } from '../../common/errors-http';
 
 @Controller()
 export class HealthController {
@@ -21,7 +21,7 @@ export class HealthController {
       await this.ds.query('SELECT 1');
       return { estado: 'listo', db: 'ok' };
     } catch {
-      throw new ApiError(503, 'NO_LISTO', 'El servicio no está listo');
+      throw new ApiHttpException(503, 'NO_LISTO', 'El servicio no está listo');
     }
   }
 }

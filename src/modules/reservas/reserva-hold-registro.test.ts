@@ -18,6 +18,7 @@ import {
 import { ReservaStateMachine, type Actor } from '../reservas/reserva-state-machine';
 import { CuposService } from '../cupos/cupos.service';
 import type { ConfiguracionService } from '../configuracion/configuracion.service';
+import { RelojFijo } from '../../common/reloj';
 
 /**
  * El cupo queda reservado desde que el cliente **inicia el registro**.
@@ -140,6 +141,7 @@ describe('ReservaStateMachine · cupo reservado tras iniciar el registro', () =>
       repo(ReservaEstadoHistorial),
       cupos,
       config,
+      new RelojFijo(new Date()),
     );
   });
 

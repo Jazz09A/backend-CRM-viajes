@@ -4,11 +4,14 @@ import {
   ExceptionFilter,
   HttpException,
   HttpStatus,
+  Inject,
   Logger,
+  Optional,
 } from '@nestjs/common';
 import { FastifyReply, FastifyRequest } from 'fastify';
-import { ApiError } from '../errors';
-import { LogsService } from '../../modules/auditoria/logs.service';
+import { DomainError } from '../errors';
+import { ApiHttpException } from '../errors-http';
+import { APP_LOG, type AuditoriaPort } from '../auditoria.port';
 
 interface ProblemBody {
   tipo: string;
@@ -23,17 +26,22 @@ interface ProblemBody {
 export class ProblemDetailsFilter implements ExceptionFilter {
   private readonly logger = new Logger(ProblemDetailsFilter.name);
 
-  constructor(private readonly logs?: LogsService) {}
+  constructor(@Optional() @Inject(APP_LOG) private readonly logs?: AuditoriaPort) {}
 
   catch(exception: unknown, host: ArgumentsHost) {
     const ctx = host.switchToHttp();
     const reply = ctx.getResponse<FastifyReply>();
     const request = ctx.getRequest<FastifyRequest & { requestId?: string }>();
 
+    // Borde HTTP: los errores de dominio puros se traducen aquí (ADR-002).
+    if (exception instanceof DomainError) {
+      exception = ApiHttpException.desdeDomainError(exception);
+    }
+
     let status = HttpStatus.INTERNAL_SERVER_ERROR;
     let body: ProblemBody;
 
-    if (exception instanceof ApiError) {
+    if (exception instanceof ApiHttpException) {
       status = exception.getStatus();
       const res = exception.getResponse() as ProblemBody;
       body = { ...res, request_id: request.requestId };

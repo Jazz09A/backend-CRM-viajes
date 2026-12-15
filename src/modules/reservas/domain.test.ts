@@ -1,39 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import {
-  addDecimals,
-  asignarRolesCobro,
-  calcularPrecio,
-  calcularPrecioAdministrado,
-  categoriaPorEdad,
-  detectarOpcionesAgotadas,
-  diasHastaCumpleanos,
-  edadEn,
-  errorValidacion,
-  esCampoComida,
-  esCampoPuntoSalida,
-  evaluarCondicion,
-  horaLegible,
-  isValidEmail,
-  isValidPhone,
-  multiplyDecimal,
-  resumenPagoReserva,
-  subtractDecimals,
-  toDecimalString,
-  validarCampo,
-  validarCorreo,
-  validarDocumento,
-  validarDocumentosUnicos,
-  validarFechaNacimiento,
-  validarFormulario,
-  validarNombre,
-  validarTelefono,
-  type CampoDef,
-  type ContextoFormulario,
-  type EntradaCalculo,
-  type PasajeroCalculo,
-  type Respuesta,
-} from './domain';
+import { type CampoDef, type ContextoFormulario, type Respuesta, diasHastaCumpleanos, edadEn, esCampoComida, esCampoPuntoSalida, horaLegible, isValidEmail, isValidPhone } from './domain/tipos';
+import { type EntradaCalculo, type PasajeroCalculo, addDecimals, asignarRolesCobro, calcularPrecio, calcularPrecioAdministrado, categoriaPorEdad, detectarOpcionesAgotadas, multiplyDecimal, resumenPagoReserva, subtractDecimals, toDecimalString } from './domain/precio';
+import { errorValidacion, evaluarCondicion, validarCampo, validarCorreo, validarDocumento, validarDocumentosUnicos, validarFechaNacimiento, validarFormulario, validarNombre, validarTelefono } from './domain/validadores';
 
 const campo = (parcial: Partial<CampoDef> & { id: string; tipo: string }): CampoDef => ({
   label: parcial.id,
@@ -155,14 +124,15 @@ describe('domain — validadores de titular', () => {
   });
 
   it('validarFechaNacimiento: formato, fecha real, futuro y edad máxima', () => {
-    assert.equal(validarFechaNacimiento('').ok, false);
-    assert.equal(validarFechaNacimiento('14/05/1990').ok, false);
-    assert.equal(validarFechaNacimiento('1990-5-4').ok, false); // sin padding
-    assert.equal(validarFechaNacimiento('2023-02-29').ok, false); // no bisiesto
-    assert.equal(validarFechaNacimiento('2024-02-29').ok, true); // bisiesto real
-    assert.equal(validarFechaNacimiento('2999-01-01').ok, false); // futuro
-    assert.equal(validarFechaNacimiento('1900-01-01').ok, false); // >120 años siempre
-    assert.equal(validarFechaNacimiento('2000-06-15').ok, true);
+    const ahora = new Date('2026-06-15T12:00:00');
+    assert.equal(validarFechaNacimiento('', ahora).ok, false);
+    assert.equal(validarFechaNacimiento('14/05/1990', ahora).ok, false);
+    assert.equal(validarFechaNacimiento('1990-5-4', ahora).ok, false); // sin padding
+    assert.equal(validarFechaNacimiento('2023-02-29', ahora).ok, false); // no bisiesto
+    assert.equal(validarFechaNacimiento('2024-02-29', ahora).ok, true); // bisiesto real
+    assert.equal(validarFechaNacimiento('2999-01-01', ahora).ok, false); // futuro
+    assert.equal(validarFechaNacimiento('1900-01-01', ahora).ok, false); // >120 años siempre
+    assert.equal(validarFechaNacimiento('2000-06-15', ahora).ok, true);
   });
 
   it('edadEn: cumpleaños exacto, strings con hora y fechas inválidas', () => {
@@ -854,24 +824,20 @@ describe('domain — validarFormulario', () => {
 });
 
 describe('domain — errorValidacion', () => {
-  it('produce ApiError 422 con detalles RFC 7807', () => {
+  it('produce DomainError 422 con detalles RFC 7807', () => {
     const error = errorValidacion([
       { campo: 'nombre', mensaje: 'Obligatorio' },
       { campo: 'edad', mensaje: 'Inválida' },
     ]);
-    assert.equal(error.getStatus(), 422);
+    assert.equal(error.status, 422);
     assert.equal(error.codigo, 'VALIDACION');
-    const cuerpo = error.getResponse() as Record<string, unknown>;
-    assert.deepEqual(cuerpo['detalles'], [
+    assert.deepEqual(error.detalles, [
       { campo: 'nombre', codigo: 'VALIDACION', mensaje: 'Obligatorio' },
       { campo: 'edad', codigo: 'VALIDACION', mensaje: 'Inválida' },
     ]);
     // Título personalizable.
     const otro = errorValidacion([{ campo: 'x', mensaje: 'y' }], 'Otro título');
-    assert.equal(
-      (otro.getResponse() as Record<string, unknown>)['mensaje'],
-      'Otro título',
-    );
+    assert.equal(otro.message, 'Otro título');
   });
 });
 

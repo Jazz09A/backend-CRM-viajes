@@ -31,6 +31,7 @@ import {
 import { indiceDocumento } from '../../common/datos-sensibles';
 import type { ReservaStateMachine } from '../reservas/reserva-state-machine';
 import type { ConfiguracionService } from '../configuracion/configuracion.service';
+import { RelojFijo } from '../../common/reloj';
 import { PublicoService } from './publico.service';
 
 /**
@@ -165,6 +166,7 @@ describe('PublicoService.guardarTitular — herencia de correo verificado', () =
       {} as never,
       correoStub as never,
       {} as never,
+      new RelojFijo(new Date()),
     );
   });
 

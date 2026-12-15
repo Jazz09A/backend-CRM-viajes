@@ -28,9 +28,10 @@ import {
   Voucher,
   TODAS_ENTIDADES,
 } from '../../database/entities';
-import { ApiError } from '../../common/errors';
+import { DomainError } from '../../common/errors';
 import type { ReservaStateMachine } from '../reservas/reserva-state-machine';
 import type { ConfiguracionService } from '../configuracion/configuracion.service';
+import { RelojFijo } from '../../common/reloj';
 import { PublicoService } from './publico.service';
 
 /**
@@ -162,6 +163,7 @@ describe('PublicoService — respuestas del formulario', () => {
       {} as never,
       { habilitado: false } as never,
       {} as never,
+      new RelojFijo(new Date()),
     );
   });
 
@@ -240,8 +242,8 @@ describe('PublicoService — respuestas del formulario', () => {
         por_pasajero: { 'ref-fantasma': { desayuno: 'cazon' } },
       }),
       (error: unknown) => {
-        assert.ok(error instanceof ApiError);
-        assert.equal((error as ApiError).codigo, 'VALIDACION');
+        assert.ok(error instanceof DomainError);
+        assert.equal((error as DomainError).codigo, 'VALIDACION');
         return true;
       },
     );
@@ -255,8 +257,8 @@ describe('PublicoService — respuestas del formulario', () => {
     await assert.rejects(
       service.completarPaso('token', 'preguntas', {}),
       (error: unknown) => {
-        assert.ok(error instanceof ApiError);
-        const apiError = error as ApiError;
+        assert.ok(error instanceof DomainError);
+        const apiError = error as DomainError;
         assert.equal(apiError.codigo, 'VALIDACION');
         const detalles = apiError.detalles ?? [];
         assert.equal(detalles.length, 1);

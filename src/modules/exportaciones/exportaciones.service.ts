@@ -8,19 +8,14 @@ import {
   Exportacion,
   TipoExportacion,
 } from '../../database/entities';
-import { ApiError } from '../../common/errors';
+import { DomainError } from '../../common/errors';
 import { afectados, ph } from '../../common/sql.util';
 import { descifrarONull } from '../../common/datos-sensibles';
 import { ArchivosService } from '../archivos/archivos.service';
 import { UsuarioActual } from '../../common/decorators/current-user.decorator';
 import { Rol } from '../../common/decorators/roles.decorator';
-import {
-  asignarRolesCobro,
-  esCampoComida,
-  horaLegible,
-  type CampoDef,
-  type MomentoComida,
-} from '../reservas/domain';
+import { type CampoDef, type MomentoComida, esCampoComida, horaLegible } from '../reservas/domain/tipos';
+import { asignarRolesCobro } from '../reservas/domain/precio';
 import { CATEGORIA_A_FE } from '../serializacion/serializers';
 
 const PERMISOS_POR_TIPO: Record<TipoExportacion, Rol[]> = {
@@ -142,7 +137,7 @@ export class ExportacionesService {
     const rolesPermitidos = PERMISOS_POR_TIPO[tipo];
     const tienePermiso = usuario.roles.some((r) => rolesPermitidos.includes(r));
     if (!tienePermiso) {
-      throw ApiError.sinPermiso(`exportar ${tipo}`);
+      throw DomainError.sinPermiso(`exportar ${tipo}`);
     }
 
     // Validar filtros requeridos
@@ -182,12 +177,12 @@ export class ExportacionesService {
    */
   async obtener(id: string, usuario: UsuarioActual): Promise<Exportacion> {
     const exportacion = await this.exportaciones.findOne({ where: { id } });
-    if (!exportacion) throw ApiError.noEncontrado('Exportación');
+    if (!exportacion) throw DomainError.noEncontrado('Exportación');
 
     // Solo el solicitante o superadmin puede ver
     const esSuperadmin = usuario.roles.some((r) => r === 'superadmin' || r === 'administrador');
     if (!esSuperadmin && exportacion.solicitada_por !== usuario.id) {
-      throw ApiError.sinPermiso('ver esta exportación');
+      throw DomainError.sinPermiso('ver esta exportación');
     }
 
     return exportacion;
@@ -200,13 +195,13 @@ export class ExportacionesService {
     const exportacion = await this.obtener(id, usuario);
     
     if (exportacion.estado !== 'lista' || !exportacion.archivo_id) {
-      throw ApiError.transicionInvalida('La exportación aún no está lista');
+      throw DomainError.transicionInvalida('La exportación aún no está lista');
     }
 
     if (exportacion.expira_en && exportacion.expira_en < new Date()) {
       exportacion.estado = 'expirada';
       await this.exportaciones.save(exportacion);
-      throw ApiError.transicionInvalida('La exportación ha expirado');
+      throw DomainError.transicionInvalida('La exportación ha expirado');
     }
 
     const url = await this.archivosService.obtenerUrlFirmada(exportacion.archivo_id);
@@ -299,7 +294,7 @@ export class ExportacionesService {
         await this.hojasCocina(wb, filtros);
         break;
       default:
-        throw ApiError.validacion(`Tipo de exportación no soportado: ${tipo}`);
+        throw DomainError.validacion(`Tipo de exportación no soportado: ${tipo}`);
     }
 
     return wb;
@@ -387,7 +382,7 @@ export class ExportacionesService {
 
   private async hojaPasajerosTour(wb: Workbook, filtros: Record<string, unknown>) {
     const fechaTourId = filtros.fecha_tour_id as string;
-    if (!fechaTourId) throw ApiError.validacion('fecha_tour_id es requerido');
+    if (!fechaTourId) throw DomainError.validacion('fecha_tour_id es requerido');
 
     const ws = wb.addWorksheet('Pasajeros');
     ws.columns = [
@@ -572,7 +567,7 @@ export class ExportacionesService {
    */
   private async hojaManifest(wb: Workbook, filtros: Record<string, unknown>) {
     const fechaTourId = filtros.fecha_tour_id as string;
-    if (!fechaTourId) throw ApiError.validacion('fecha_tour_id es requerido');
+    if (!fechaTourId) throw DomainError.validacion('fecha_tour_id es requerido');
 
     const d = this.ds.options.type as string;
     const [salida] = await this.ds.query(
@@ -582,7 +577,7 @@ export class ExportacionesService {
        WHERE ft.id = ${ph(d, 0)}`,
       [fechaTourId],
     );
-    if (!salida) throw ApiError.noEncontrado('Salida');
+    if (!salida) throw DomainError.noEncontrado('Salida');
 
     const rows = await this.ds.query(
       `SELECT p.orden, p.nombre, p.categoria, p.tipo_doc, p.documento_enc, p.fecha_nacimiento_enc,
@@ -779,7 +774,7 @@ export class ExportacionesService {
    */
   private async hojasCocina(wb: Workbook, filtros: Record<string, unknown>) {
     const fechaTourId = filtros.fecha_tour_id as string;
-    if (!fechaTourId) throw ApiError.validacion('fecha_tour_id es requerido');
+    if (!fechaTourId) throw DomainError.validacion('fecha_tour_id es requerido');
 
     const d = this.ds.options.type as string;
     const [salida] = await this.ds.query(
@@ -789,7 +784,7 @@ export class ExportacionesService {
        WHERE ft.id = ${ph(d, 0)}`,
       [fechaTourId],
     );
-    if (!salida) throw ApiError.noEncontrado('Salida');
+    if (!salida) throw DomainError.noEncontrado('Salida');
 
     const rows = await this.ds.query(
       `SELECT p.nombre, p.categoria, p.telefono, p.respuestas, p.es_titular,
@@ -1208,7 +1203,7 @@ export class ExportacionesService {
 
   private validarFiltros(tipo: TipoExportacion, filtros: Record<string, unknown>) {
     if ((tipo === 'pasajeros_tour' || tipo === 'manifest' || tipo === 'cocina') && !filtros.fecha_tour_id) {
-      throw ApiError.validacion('fecha_tour_id es requerido para este tipo de exportación');
+      throw DomainError.validacion('fecha_tour_id es requerido para este tipo de exportación');
     }
   }
 }

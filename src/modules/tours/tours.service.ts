@@ -9,7 +9,7 @@ import {
   PlantillaTerminosVersion,
   Tarifa,
 } from '../../database/entities';
-import { ApiError } from '../../common/errors';
+import { DomainError } from '../../common/errors';
 import { ActualizarTourDto, CrearTourDto, PuntoAbordajeDto } from './tours.dto';
 import { sha256Hex } from '../../common/crypto.util';
 
@@ -43,7 +43,7 @@ export class ToursService {
 
   async obtener(id: string) {
     const tour = await this.tours.findOne({ where: { id } });
-    if (!tour) throw ApiError.noEncontrado('Tour');
+    if (!tour) throw DomainError.noEncontrado('Tour');
     return tour;
   }
 
@@ -75,7 +75,7 @@ export class ToursService {
       archivado: ['activo'],
     };
     if (!transiciones[tour.estado]?.includes(estado)) {
-      throw ApiError.transicionInvalida(`No se puede pasar de ${tour.estado} a ${estado}`);
+      throw DomainError.transicionInvalida(`No se puede pasar de ${tour.estado} a ${estado}`);
     }
     if (estado === 'activo') await this.validarActivacion(tour);
     if (estado === 'archivado') await this.validarArchivado(tour);
@@ -88,7 +88,7 @@ export class ToursService {
     const requisitos = await this.requisitos(tour.id);
     const pendientes = requisitos.filter((r) => !r.ok);
     if (pendientes.length) {
-      throw ApiError.validacion(
+      throw DomainError.validacion(
         'El tour todavía no cumple los requisitos para activarse',
         pendientes.map((r) => ({ campo: r.clave, codigo: 'REQUISITO_PENDIENTE', mensaje: r.detalle })),
       );
@@ -247,7 +247,7 @@ export class ToursService {
     const borrador = await this.versiones.findOne({
       where: { tour_id: tourId, estado: 'borrador' },
     });
-    if (!borrador) throw ApiError.validacion('No hay borrador de formulario para publicar');
+    if (!borrador) throw DomainError.validacion('No hay borrador de formulario para publicar');
 
     await this.versiones.update(
       { tour_id: tourId, estado: 'publicada' },
@@ -271,7 +271,7 @@ export class ToursService {
 
   verificarVersion(actual: number, recibida?: number) {
     if (recibida !== undefined && recibida !== actual) {
-      throw ApiError.versionDesactualizada();
+      throw DomainError.versionDesactualizada();
     }
   }
 }

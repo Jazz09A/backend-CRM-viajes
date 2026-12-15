@@ -1,4 +1,4 @@
-import { ApiError } from '../../common/errors';
+import { DomainError } from '../../common/errors';
 
 /**
  * Límites de los tiempos que el panel puede configurar.
@@ -39,7 +39,7 @@ export function normalizarWhatsapp(valor: unknown): string {
   const crudo = typeof valor === 'string' ? valor : String(valor ?? '');
   const digitos = crudo.replace(/[^\d]/g, '');
   if (digitos.length < 8 || digitos.length > 15) {
-    throw ApiError.validacion('El WhatsApp debe incluir el código de país y entre 8 y 15 dígitos.', [
+    throw DomainError.validacion('El WhatsApp debe incluir el código de país y entre 8 y 15 dígitos.', [
       {
         campo: 'agencia_whatsapp',
         codigo: 'VALIDACION',
@@ -65,7 +65,7 @@ export function validarTiemposReserva(t: TiemposReserva): void {
     t.minutos_inactividad < MINUTOS_INACTIVIDAD_MIN ||
     t.minutos_inactividad > MINUTOS_INACTIVIDAD_MAX
   ) {
-    throw ApiError.validacion(
+    throw DomainError.validacion(
       `El tiempo para completar el formulario debe estar entre ${MINUTOS_INACTIVIDAD_MIN} y ${MINUTOS_INACTIVIDAD_MAX} minutos.`,
       detalle(
         'minutos_inactividad',
@@ -79,7 +79,7 @@ export function validarTiemposReserva(t: TiemposReserva): void {
     t.hold_horas < HOLD_HORAS_MIN ||
     t.hold_horas > HOLD_HORAS_MAX
   ) {
-    throw ApiError.validacion(
+    throw DomainError.validacion(
       `El hold después de confirmar debe estar entre ${HOLD_HORAS_MIN} y ${HOLD_HORAS_MAX} horas.`,
       detalle(
         'hold_horas',
@@ -93,7 +93,7 @@ export function validarTiemposReserva(t: TiemposReserva): void {
     t.enlace_vigencia_horas < ENLACE_VIGENCIA_MIN ||
     t.enlace_vigencia_horas > ENLACE_VIGENCIA_MAX
   ) {
-    throw ApiError.validacion(
+    throw DomainError.validacion(
       `La vigencia del enlace debe estar entre ${ENLACE_VIGENCIA_MIN} y ${ENLACE_VIGENCIA_MAX} horas.`,
       detalle(
         'enlace_vigencia_horas',
@@ -103,7 +103,7 @@ export function validarTiemposReserva(t: TiemposReserva): void {
   }
 
   if (t.enlace_vigencia_horas <= t.hold_horas) {
-    throw ApiError.validacion(
+    throw DomainError.validacion(
       'La vigencia del enlace debe ser mayor que el hold de la reserva.',
       detalle(
         'enlace_vigencia_horas',
@@ -113,7 +113,7 @@ export function validarTiemposReserva(t: TiemposReserva): void {
   }
 
   if (t.enlace_vigencia_horas * 60 <= t.minutos_inactividad) {
-    throw ApiError.validacion(
+    throw DomainError.validacion(
       'La vigencia del enlace debe ser mayor que el tiempo para completar el formulario.',
       detalle(
         'enlace_vigencia_horas',

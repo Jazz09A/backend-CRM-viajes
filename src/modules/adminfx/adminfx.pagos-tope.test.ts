@@ -193,10 +193,10 @@ describe('AdminFxService · tope de abonos', () => {
   it('efectivo: rechaza un monto mayor al saldo pendiente', async () => {
     await assert.rejects(
       () => service.registrarPagoEfectivo(reservaId, { monto: '160.00' }, usuarioId),
-      (error: { codigo?: string; status?: number; response?: { mensaje?: string } }) => {
+      (error: { codigo?: string; status?: number; message?: string }) => {
         assert.equal(error.status, 422);
         assert.equal(error.codigo, 'MONTO_EXCEDE_SALDO');
-        assert.match(String(error.response?.mensaje), /150\.00/);
+        assert.match(String(error.message), /150\.00/);
         return true;
       },
     );

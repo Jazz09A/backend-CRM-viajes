@@ -1,6 +1,6 @@
 import { Controller, Get, Param, Post, Req, Res } from '@nestjs/common';
 import { FastifyReply, FastifyRequest } from 'fastify';
-import { ApiError } from '../../common/errors';
+import { ApiHttpException } from '../../common/errors-http';
 import { Roles, Public } from '../../common/decorators/roles.decorator';
 import { CurrentUser, UsuarioActual } from '../../common/decorators/current-user.decorator';
 import { ArchivosService } from './archivos.service';
@@ -24,21 +24,21 @@ export class ArchivosController {
   @Roles('operador', 'superadmin', 'administrador', 'validador')
   async subir(@Req() req: FastifyRequest, @CurrentUser() user: UsuarioActual) {
     const parte = await req.file();
-    if (!parte) throw ApiError.validacion('Archivo requerido');
+    if (!parte) throw ApiHttpException.validacion('Archivo requerido');
 
     const chunks: Buffer[] = [];
     let total = 0;
     for await (const chunk of parte.file) {
       total += chunk.length;
       if (total > MAX_BYTES) {
-        throw new ApiError(413, 'ARCHIVO_GRANDE', 'El archivo supera el máximo de 10 MB');
+        throw new ApiHttpException(413, 'ARCHIVO_GRANDE', 'El archivo supera el máximo de 10 MB');
       }
       chunks.push(chunk as Buffer);
     }
     const buffer = Buffer.concat(chunks);
     const mime = parte.mimetype ?? 'application/octet-stream';
     if (!MIMES_OK.has(mime)) {
-      throw new ApiError(415, 'ARCHIVO_TIPO_INVALIDO', 'Tipo de archivo no permitido');
+      throw new ApiHttpException(415, 'ARCHIVO_TIPO_INVALIDO', 'Tipo de archivo no permitido');
     }
 
     const archivoId = await this.archivosService.subir(
@@ -63,7 +63,7 @@ export class ArchivosController {
     const exp = Number((req.query as Record<string, string>).exp ?? 0);
     const sig = String((req.query as Record<string, string>).sig ?? '');
     const resultado = await this.archivosService.descargarLocal(key, exp, sig);
-    if (!resultado) throw ApiError.noEncontrado('Archivo');
+    if (!resultado) throw ApiHttpException.noEncontrado('Archivo');
     return reply
       .header('content-type', resultado.mime)
       .header('cache-control', 'private, no-store')

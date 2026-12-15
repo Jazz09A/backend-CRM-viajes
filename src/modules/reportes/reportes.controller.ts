@@ -2,7 +2,7 @@ import { Controller, Get, Query } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { Roles } from '../../common/decorators/roles.decorator';
-import { ApiError } from '../../common/errors';
+import { ApiHttpException } from '../../common/errors-http';
 import { filas, ph } from '../../common/sql.util';
 
 /** Reportes y dashboard (spec 6.7). Consultas agregadas portables. */
@@ -52,7 +52,7 @@ export class ReportesController {
   @Roles('superadmin', 'administrador')
   ventas(@Query('desde') _desde?: string, @Query('hasta') _hasta?: string) {
     // TODO: ingresos por dimensión (tour|fecha|metodo) — RF-11.4.
-    throw ApiError.noEncontrado('Reporte');
+    throw ApiHttpException.noEncontrado('Reporte');
   }
 
   private normalizar(res: unknown) {

@@ -1,92 +1,65 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { HttpStatus } from '@nestjs/common';
-import { ApiError } from './errors';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { DomainError } from './errors';
 
-describe('ApiError — forma RFC 7807', () => {
-  it('expone status, codigo, tipo, mensaje y cuerpo serializable', () => {
-    const error = ApiError.validacion('Revisa los datos', [
-      { campo: 'nombre', codigo: 'VALIDACION', mensaje: 'Obligatorio' },
-    ]);
-    assert.equal(error.getStatus(), HttpStatus.UNPROCESSABLE_ENTITY);
-    assert.equal(error.codigo, 'VALIDACION');
-    assert.equal(error.tipo, 'https://agencia-viajes.local/errores/VALIDACION');
-
-    const cuerpo = error.getResponse() as Record<string, unknown>;
-    assert.equal(cuerpo['codigo'], 'VALIDACION');
-    assert.equal(cuerpo['mensaje'], 'Revisa los datos');
-    assert.deepEqual(cuerpo['detalles'], [
-      { campo: 'nombre', codigo: 'VALIDACION', mensaje: 'Obligatorio' },
-    ]);
+describe('DomainError — pureza (ADR-002)', () => {
+  it('errors.ts no importa NestJS ni TypeORM: es código de dominio', () => {
+    const fuente = readFileSync(join(__dirname, 'errors.ts'), 'utf8');
+    assert.equal(/@nestjs|typeorm|HttpException|HttpStatus/.test(fuente), false);
   });
 
-  it('detalles vacío NO aparece en el cuerpo (documentado)', () => {
-    const error = ApiError.validacion('Solo mensaje', []);
-    const cuerpo = error.getResponse() as Record<string, unknown>;
-    assert.equal('detalles' in cuerpo, false);
-  });
-
-  it('data y tipo personalizado se propagan', () => {
-    const error = new ApiError(
-      HttpStatus.CONFLICT,
-      'CUSTOM',
-      'Mensaje',
-      undefined,
-      'https://example.com/tipo',
-      { retry_after: 30 },
-    );
-    const cuerpo = error.getResponse() as Record<string, unknown>;
-    assert.equal(cuerpo['tipo'], 'https://example.com/tipo');
-    assert.deepEqual(cuerpo['data'], { retry_after: 30 });
-    assert.equal(error.data?.['retry_after'], 30);
+  it('es un Error estándar con status, codigo, tipo, detalles y data', () => {
+    const e = new DomainError(422, 'VALIDACION', 'Revisa los datos', [
+      { campo: 'nombre', codigo: 'VALIDACION', mensaje: 'Obligatorio' },
+    ]);
+    assert.ok(e instanceof Error);
+    assert.equal(e.status, 422);
+    assert.equal(e.codigo, 'VALIDACION');
+    assert.equal(e.message, 'Revisa los datos');
+    assert.equal(e.tipo, 'https://agencia-viajes.local/errores/VALIDACION');
+    assert.deepEqual(e.detalles, [{ campo: 'nombre', codigo: 'VALIDACION', mensaje: 'Obligatorio' }]);
   });
 });
 
-describe('ApiError — factories', () => {
-  const casos: [() => ApiError, number, string][] = [
-    [() => ApiError.noAutenticado(), 401, 'NO_AUTENTICADO'],
-    [() => ApiError.sinPermiso(), 403, 'SIN_PERMISO'],
-    [() => ApiError.sinPermiso('editar tours'), 403, 'SIN_PERMISO'],
-    [() => ApiError.noEncontrado(), 404, 'NO_ENCONTRADO'],
-    [() => ApiError.noEncontrado('La reserva'), 404, 'NO_ENCONTRADO'],
-    [() => ApiError.transicionInvalida('No se puede'), 409, 'TRANSICION_INVALIDA'],
-    [() => ApiError.versionDesactualizada(), 409, 'VERSION_DESACTUALIZADA'],
-    [() => ApiError.setupYaCompletado(), 409, 'SETUP_YA_COMPLETADO'],
-    [() => ApiError.demasiadasSolicitudes(), 429, 'DEMASIADAS_SOLICITUDES'],
-    [() => ApiError.enlaceInvalido(), 404, 'ENLACE_INVALIDO'],
-    [() => ApiError.enlaceVencido(), 410, 'ENLACE_VENCIDO'],
-    [() => ApiError.enlaceVencido('+584121234567'), 410, 'ENLACE_VENCIDO'],
-    [() => ApiError.reservaExpirada(), 410, 'RESERVA_EXPIRADA'],
-    [() => ApiError.reservaExpirada('+584121234567'), 410, 'RESERVA_EXPIRADA'],
+describe('DomainError — factories', () => {
+  const casos: [() => DomainError, number, string][] = [
+    [() => DomainError.noAutenticado(), 401, 'NO_AUTENTICADO'],
+    [() => DomainError.sinPermiso(), 403, 'SIN_PERMISO'],
+    [() => DomainError.sinPermiso('editar tours'), 403, 'SIN_PERMISO'],
+    [() => DomainError.noEncontrado(), 404, 'NO_ENCONTRADO'],
+    [() => DomainError.noEncontrado('La reserva'), 404, 'NO_ENCONTRADO'],
+    [() => DomainError.transicionInvalida('No se puede'), 409, 'TRANSICION_INVALIDA'],
+    [() => DomainError.versionDesactualizada(), 409, 'VERSION_DESACTUALIZADA'],
+    [() => DomainError.setupYaCompletado(), 409, 'SETUP_YA_COMPLETADO'],
+    [() => DomainError.demasiadasSolicitudes(), 429, 'DEMASIADAS_SOLICITUDES'],
+    [() => DomainError.enlaceInvalido(), 404, 'ENLACE_INVALIDO'],
+    [() => DomainError.enlaceVencido(), 410, 'ENLACE_VENCIDO'],
+    [() => DomainError.enlaceVencido('+584121234567'), 410, 'ENLACE_VENCIDO'],
+    [() => DomainError.reservaExpirada(), 410, 'RESERVA_EXPIRADA'],
+    [() => DomainError.reservaExpirada('+584121234567'), 410, 'RESERVA_EXPIRADA'],
+    [() => DomainError.validacion('msg'), 422, 'VALIDACION'],
   ];
 
   for (const [factory, status, codigo] of casos) {
-    it(`${codigo} → HTTP ${status}`, () => {
+    it(`${codigo} → status ${status}`, () => {
       const error = factory();
-      assert.equal(error.getStatus(), status);
+      assert.equal(error.status, status);
       assert.equal(error.codigo, codigo);
-      assert.ok((error.getResponse() as Record<string, unknown>)['mensaje'], codigo);
+      assert.ok(error.message, codigo);
     });
   }
 
-  it('los mensajes con parámetros los interpolan en el cuerpo', () => {
-    // HttpException.message es 'Api Error' para respuestas objeto: el
-    // mensaje de dominio vive en getResponse().mensaje.
-    const mensaje = (e: ApiError) =>
-      (e.getResponse() as Record<string, unknown>)['mensaje'] as string;
-    assert.match(mensaje(ApiError.noEncontrado('La reserva')), /La reserva no encontrado/);
-    assert.match(mensaje(ApiError.sinPermiso('editar tours')), /editar tours/);
-    assert.match(mensaje(ApiError.enlaceVencido('+584121234567')), /\+584121234567/);
-    assert.match(mensaje(ApiError.noAutenticado('Custom')), /Custom/);
+  it('los mensajes con parámetros los interpolan', () => {
+    assert.match(DomainError.noEncontrado('La reserva').message, /La reserva no encontrado/);
+    assert.match(DomainError.sinPermiso('editar tours').message, /editar tours/);
+    assert.match(DomainError.enlaceVencido('+584121234567').message, /\+584121234567/);
+    assert.match(DomainError.noAutenticado('Custom').message, /Custom/);
   });
 
   it('demasiadasSolicitudes lleva retry_after en data sólo si se indica', () => {
-    const sinDato = ApiError.demasiadasSolicitudes();
-    assert.equal(sinDato.data, undefined);
-
-    const conDato = ApiError.demasiadasSolicitudes('Espera', 42);
-    assert.equal(conDato.data?.['retry_after'], 42);
-    const cuerpo = conDato.getResponse() as Record<string, unknown>;
-    assert.deepEqual(cuerpo['data'], { retry_after: 42 });
+    assert.equal(DomainError.demasiadasSolicitudes().data, undefined);
+    assert.equal(DomainError.demasiadasSolicitudes('Espera', 42).data?.['retry_after'], 42);
   });
 });

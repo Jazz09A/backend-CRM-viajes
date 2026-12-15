@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { v7 as uuidv7 } from 'uuid';
 import { Configuracion, Usuario } from '../../database/entities';
-import { ApiError } from '../../common/errors';
+import { DomainError } from '../../common/errors';
 import { hashPassword } from '../../common/crypto.util';
 import { AuthService } from '../auth/auth.service';
 import { AuditoriaService } from '../auditoria/auditoria.service';
@@ -69,17 +69,17 @@ export class SetupService {
           actualizado_en: new Date(),
         });
       } catch (error) {
-        if (esViolacionUnico(error)) throw ApiError.setupYaCompletado();
+        if (esViolacionUnico(error)) throw DomainError.setupYaCompletado();
         throw error;
       }
 
       // Defensa en profundidad: si ya hay un administrador activo, no se continúa.
       if (await this.haySuperadminActivo(repoUsuario)) {
-        throw ApiError.setupYaCompletado();
+        throw DomainError.setupYaCompletado();
       }
 
       if (await repoUsuario.findOne({ where: { correo } })) {
-        throw ApiError.validacion('Ya existe un usuario con ese correo', [
+        throw DomainError.validacion('Ya existe un usuario con ese correo', [
           { campo: 'correo', codigo: 'DUPLICADO', mensaje: 'Correo ya registrado' },
         ]);
       }

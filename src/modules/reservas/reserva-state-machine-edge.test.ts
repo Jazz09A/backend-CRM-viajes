@@ -18,6 +18,7 @@ import { ReservaStateMachine, type Actor } from './reserva-state-machine';
 import { CuposService } from '../cupos/cupos.service';
 import { hashToken } from '../../common/crypto.util';
 import type { ConfiguracionService } from '../configuracion/configuracion.service';
+import { RelojFijo } from '../../common/reloj';
 
 /**
  * Edge cases de la máquina de estados: transiciones prohibidas, eventos
@@ -28,6 +29,7 @@ import type { ConfiguracionService } from '../configuracion/configuracion.servic
 describe('ReservaStateMachine · edge cases', () => {
   let ds: DataSource;
   let sm: ReservaStateMachine;
+  const reloj = new RelojFijo(new Date());
   let fechaId = '';
   let secuencia = 0;
   const actor: Actor = { tipo: 'cliente', id: null };
@@ -112,7 +114,7 @@ describe('ReservaStateMachine · edge cases', () => {
     });
     await ds.initialize();
     const cupos = new CuposService(ds, repo(FechaTour), repo(CupoOpcion), repo(CupoMovimiento));
-    sm = new ReservaStateMachine(ds, repo(Reserva), repo(EnlaceReserva), repo(ReservaEstadoHistorial), cupos, config);
+    sm = new ReservaStateMachine(ds, repo(Reserva), repo(EnlaceReserva), repo(ReservaEstadoHistorial), cupos, config, reloj);
   });
 
   after(async () => {
@@ -120,6 +122,7 @@ describe('ReservaStateMachine · edge cases', () => {
   });
 
   beforeEach(async () => {
+    reloj.fijar(new Date());
     for (const t of [Voucher, OutboxEvento, CupoMovimiento, ReservaEstadoHistorial, CupoOpcion, EnlaceReserva, Reserva, Tarifa, FechaTour, Tour]) {
       await ds.getRepository(t).clear();
     }
@@ -148,9 +151,8 @@ describe('ReservaStateMachine · edge cases', () => {
       await assert.rejects(
         sm.transicionar(r.id, 'firmar', actor),
         (e: unknown) => {
-          const err = e as { codigo?: string; getResponse?: () => Record<string, unknown> };
-          const cuerpo = err.getResponse?.() ?? {};
-          return err.codigo === 'TRANSICION_INVALIDA' && String(cuerpo['mensaje']).includes('enlace_creado');
+          const err = e as { codigo?: string; message?: string };
+          return err.codigo === 'TRANSICION_INVALIDA' && String(err.message).includes('enlace_creado');
         },
       );
     });
@@ -310,11 +312,11 @@ describe('ReservaStateMachine · edge cases', () => {
 
     it('enlace vencido marca estado vencido y lanza ENLACE_VENCIDO con whatsapp', async () => {
       const r = await nuevaReserva();
-      await enlace(r.id, 'tok-venc', { expira_en: new Date(Date.now() - 1000) });
+      await enlace(r.id, 'tok-venc', { expira_en: new Date(reloj.ahora().getTime() + 3600_000) });
+      reloj.avanzar(2 * 3600_000); // reloj fijo: el enlace vence de forma determinista
       await assert.rejects(sm.resolverPorToken('tok-venc'), (e: unknown) => {
-        const err = e as { codigo?: string; getResponse?: () => Record<string, unknown> };
-        const cuerpo = err.getResponse?.() ?? {};
-        return err.codigo === 'ENLACE_VENCIDO' && String(cuerpo['mensaje']).includes('+584121234567');
+        const err = e as { codigo?: string; message?: string };
+        return err.codigo === 'ENLACE_VENCIDO' && String(err.message).includes('+584121234567');
       });
       const e = await repo(EnlaceReserva).findOneByOrFail({ reserva_id: r.id });
       assert.equal(e.estado, 'vencido'); // quedó marcado

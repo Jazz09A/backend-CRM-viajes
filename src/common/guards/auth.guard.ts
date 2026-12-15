@@ -2,7 +2,7 @@ import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import { FastifyRequest } from 'fastify';
-import { ApiError } from '../errors';
+import { ApiHttpException } from '../errors-http';
 import { UsuarioActual } from '../decorators/current-user.decorator';
 import { ROLES_KEY, Rol } from '../decorators/roles.decorator';
 
@@ -26,7 +26,7 @@ export class JwtAuthGuard implements CanActivate {
     const request = context.switchToHttp().getRequest<FastifyRequest>();
     const header = request.headers.authorization;
     const token = header?.startsWith('Bearer ') ? header.slice(7) : undefined;
-    if (!token) throw ApiError.noAutenticado();
+    if (!token) throw ApiHttpException.noAutenticado();
 
     try {
       const payload = await this.jwt.verifyAsync<{ sub: string; correo: string; roles: Rol[] }>(token);
@@ -38,7 +38,7 @@ export class JwtAuthGuard implements CanActivate {
       } satisfies UsuarioActual;
       return true;
     } catch {
-      throw ApiError.noAutenticado('Sesión inválida o expirada');
+      throw ApiHttpException.noAutenticado('Sesión inválida o expirada');
     }
   }
 }
@@ -58,7 +58,7 @@ export class RolesGuard implements CanActivate {
     const request = context.switchToHttp().getRequest<FastifyRequest>();
     const userRoles = request.user?.roles ?? [];
     const ok = roles.some((r) => userRoles.includes(r));
-    if (!ok) throw ApiError.sinPermiso(roles.join(' o '));
+    if (!ok) throw ApiHttpException.sinPermiso(roles.join(' o '));
     return true;
   }
 }

@@ -13,7 +13,7 @@
 import { createHash } from 'crypto';
 import { EntityManager } from 'typeorm';
 import { v7 as uuidv7 } from 'uuid';
-import { ApiError } from '../../common/errors';
+import { DomainError } from '../../common/errors';
 import {
   Configuracion,
   FechaTour,
@@ -29,7 +29,7 @@ import {
   Usuario,
 } from '../../database/entities';
 import type { CategoriaPasajero, TipoTour, UnidadPrecio } from '../../database/entities';
-import { esCampoComida, type CampoDef, type MomentoComida } from '../reservas/domain';
+import { type CampoDef, type MomentoComida, esCampoComida } from '../reservas/domain/tipos';
 
 // ---------------------------------------------------------------------------
 // Tipos del documento
@@ -592,7 +592,7 @@ export async function aplicarDocumentoTour(
   const creado = !fila;
 
   if ((doc.cenas?.length ?? 0) > 0 && (doc.tipo ?? 'full_day') === 'full_day') {
-    throw ApiError.validacion('Las cenas sólo aplican a fines de semana y multi día');
+    throw DomainError.validacion('Las cenas sólo aplican a fines de semana y multi día');
   }
 
   const datos: Partial<Tour> = {
@@ -1184,10 +1184,10 @@ export async function clonarDocumentoTour(
 ): Promise<{ tourId: string; documento: DocumentoTour }> {
   const repoTours = em.getRepository(Tour);
   const origen = await repoTours.findOne({ where: { id: origenId } });
-  if (!origen) throw ApiError.noEncontrado('Tour');
+  if (!origen) throw DomainError.noEncontrado('Tour');
 
   const docOrigen = await documentoDesdeTour(em, origenId);
-  if (!docOrigen) throw ApiError.noEncontrado('Tour');
+  if (!docOrigen) throw DomainError.noEncontrado('Tour');
 
   const doc: DocumentoTour = {
     ...docOrigen,
@@ -1209,7 +1209,7 @@ export async function clonarDocumentoTour(
     where: [{ clave: doc.clave }, { nombre: doc.nombre }],
   });
   if (ocupada) {
-    throw ApiError.validacion(`Ya existe un tour con esa clave o nombre: «${ocupada.nombre}»`, [
+    throw DomainError.validacion(`Ya existe un tour con esa clave o nombre: «${ocupada.nombre}»`, [
       { campo: 'clave', codigo: 'CLAVE_DUPLICADA', mensaje: 'Elige otra clave o nombre' },
     ]);
   }
@@ -1222,7 +1222,7 @@ export async function clonarDocumentoTour(
   const tourId = aplicado.tourId;
 
   const clon = await repoTours.findOne({ where: { id: tourId } });
-  if (!clon) throw ApiError.noEncontrado('Tour');
+  if (!clon) throw DomainError.noEncontrado('Tour');
   clon.imagenes = origen.imagenes ?? [];
   clon.requiere_autorizacion_menores = origen.requiere_autorizacion_menores;
   clon.documento_menores = origen.documento_menores;
