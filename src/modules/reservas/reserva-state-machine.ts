@@ -13,8 +13,13 @@ import {
   Voucher,
 } from '../../database/entities';
 import { ActorTipo } from '../../database/entities/soporte.entities';
-import { EstadoReserva } from '../../database/entities/reserva.entities';
 import { DomainError } from '../../common/errors';
+import {
+  esEvento,
+  estadoDestino,
+  puedeTransicionar,
+  type EventoReserva,
+} from './domain/reglas-estado';
 import { CuposService, OpcionCupo } from '../cupos/cupos.service';
 import { ConfiguracionService } from '../configuracion/configuracion.service';
 
@@ -29,25 +34,13 @@ export interface ContextoTransicion {
   datos?: Record<string, unknown>;
 }
 
-type EventoReserva =
-  | 'iniciar_registro'
-  | 'guardar_paso'
-  | 'confirmar_resumen'
-  | 'reabrir_edicion'
-  | 'firmar'
-  | 'cancelar'
-  | 'expirar'
-  | 'reactivar'
-  | 'completar'
-  | 'confirmar_pago';
+export type { EventoReserva } from './domain/reglas-estado';
 
-interface Regla {
-  desde: EstadoReserva[];
-  hacia: EstadoReserva;
-  /** Devuelve true si la transición es válida; lanza DomainError si no. */
-  guarda?: (reserva: Reserva, ctx: ContextoTransicion) => boolean | Promise<boolean>;
-  efectos?: (em: EntityManager, reserva: Reserva, ctx: ContextoTransicion) => Promise<void>;
-}
+type EfectoTransicion = (
+  em: EntityManager,
+  reserva: Reserva,
+  ctx: ContextoTransicion,
+) => Promise<void>;
 
 /**
  * Regla de oro (spec 2.1): ningún controlador cambia `reserva.estado`.
@@ -66,11 +59,8 @@ export class ReservaStateMachine {
     @Inject(RELOJ) private readonly reloj: Reloj,
   ) {}
 
-  private reglas: Record<EventoReserva, Regla> = {
-    iniciar_registro: {
-      desde: ['enlace_creado'],
-      hacia: 'en_registro',
-      efectos: async (em, r, ctx) => {
+  private efectos: Record<EventoReserva, EfectoTransicion> = {
+    iniciar_registro: async (em, r, ctx) => {
         // El cupo queda reservado desde que el cliente empieza: retiene el
         // del titular con la ventana de inactividad (corta). Si no hay
         // disponibilidad se continúa sin hold (el resumen lo validará).
@@ -83,22 +73,14 @@ export class ReservaStateMachine {
         r.paso_registro = 'titular';
         r.expira_en = await this.ventanaInactividad();
         await em.save(Reserva, r);
-      },
     },
-    guardar_paso: {
-      desde: ['en_registro'],
-      hacia: 'en_registro',
-      efectos: async (em, r) => {
+    guardar_paso: async (em, r) => {
         // La actividad del cliente refresca la ventana de inactividad.
         r.ultima_actividad_en = this.reloj.ahora();
         r.expira_en = await this.ventanaInactividad();
         await em.save(Reserva, r);
-      },
     },
-    confirmar_resumen: {
-      desde: ['en_registro'],
-      hacia: 'pendiente_firma',
-      efectos: async (em, r, ctx) => {
+    confirmar_resumen: async (em, r, ctx) => {
         // Toma el hold de cupos (D-03) — se ejecuta dentro de la tx.
         const n = Number(ctx.datos?.cupo_pasajeros ?? r.cupo_pasajeros ?? 1);
         const opciones = (ctx.datos?.cupo_opciones ?? r.cupo_opciones ?? []) as OpcionCupo[];
@@ -158,12 +140,8 @@ export class ReservaStateMachine {
         r.paso_registro = null;
         await em.save(Reserva, r);
         await this.outbox(em, 'reserva.resumen_confirmado', { reserva_id: r.id });
-      },
     },
-    reabrir_edicion: {
-      desde: ['pendiente_firma', 'pendiente_pago'],
-      hacia: 'en_registro',
-      efectos: async (em, r) => {
+    reabrir_edicion: async (em, r) => {
         // Invalida la firma vigente (T4); el hold se conserva y el plazo
         // vuelve a la ventana de inactividad mientras edita.
         const d = this.ds.options.type as string;
@@ -176,12 +154,8 @@ export class ReservaStateMachine {
         r.resumen_confirmado_en = null;
         r.expira_en = await this.ventanaInactividad();
         await em.save(Reserva, r);
-      },
     },
-    firmar: {
-      desde: ['pendiente_firma'],
-      hacia: 'confirmada',
-      efectos: async (em, r) => {
+    firmar: async (em, r) => {
         // El registro termina al firmar: no hay paso de pago en el flujo del
         // cliente (el pago se registra al crear el enlace). Igual que
         // `confirmar_pago`: hold → venta + código + voucher.
@@ -206,12 +180,8 @@ export class ReservaStateMachine {
         await this.outbox(em, 'reserva.firmada', { reserva_id: r.id });
         await this.outbox(em, 'voucher.generar', { voucher_id: voucher.id, reserva_id: r.id });
         await this.outbox(em, 'reserva.confirmada', { reserva_id: r.id });
-      },
     },
-    confirmar_pago: {
-      desde: ['pendiente_pago'],
-      hacia: 'confirmada',
-      efectos: async (em, r) => {
+    confirmar_pago: async (em, r) => {
         // Hold → venta + código VJ-AAAA-NNNNN (D-01) + voucher.
         if (r.cupo_estado === 'retenido') {
           r.cupo_estado = 'vendido';
@@ -233,12 +203,8 @@ export class ReservaStateMachine {
         );
         await this.outbox(em, 'voucher.generar', { voucher_id: voucher.id, reserva_id: r.id });
         await this.outbox(em, 'reserva.confirmada', { reserva_id: r.id });
-      },
     },
-    cancelar: {
-      desde: ['enlace_creado', 'en_registro', 'pendiente_firma', 'pendiente_pago', 'confirmada'],
-      hacia: 'cancelada',
-      efectos: async (em, r, ctx) => {
+    cancelar: async (em, r, ctx) => {
         if (r.cupo_estado === 'retenido' || r.cupo_estado === 'vendido') {
           await this.cupos.liberar(
             r.fecha_tour_id,
@@ -270,12 +236,8 @@ export class ReservaStateMachine {
           [bit(false), 'invalidado', r.id, bit(true)],
         );
         await this.outbox(em, 'reserva.cancelada', { reserva_id: r.id });
-      },
     },
-    expirar: {
-      desde: ['enlace_creado', 'en_registro', 'pendiente_firma', 'pendiente_pago'],
-      hacia: 'expirada',
-      efectos: async (em, r) => {
+    expirar: async (em, r) => {
         if (r.cupo_estado === 'retenido') {
           await this.cupos.liberar(r.fecha_tour_id, r.id, r.cupo_pasajeros, r.cupo_opciones, 'liberacion', undefined);
           r.cupo_estado = 'liberado';
@@ -286,23 +248,14 @@ export class ReservaStateMachine {
         // ver el estado real («tu reserva expiró») en vez de «enlace inválido».
         // La cancelación manual sí revoca los enlaces (ver transición cancelar).
         await em.save(Reserva, r);
-      },
     },
-    reactivar: {
-      desde: ['expirada'],
-      hacia: 'enlace_creado',
-      efectos: async (em, r) => {
+    reactivar: async (em, r) => {
         r.expira_en = null;
         r.cupo_estado = 'ninguno';
         await em.save(Reserva, r);
-      },
     },
-    completar: {
-      desde: ['confirmada'],
-      hacia: 'completada',
-      efectos: async (em, r) => {
+    completar: async (em, r) => {
         await em.save(Reserva, r);
-      },
     },
   };
 
@@ -316,8 +269,7 @@ export class ReservaStateMachine {
     actor: Actor,
     ctx: ContextoTransicion = {},
   ): Promise<Reserva> {
-    const regla = this.reglas[evento];
-    if (!regla) throw DomainError.transicionInvalida(`Evento desconocido: ${evento}`);
+    if (!esEvento(evento)) throw DomainError.transicionInvalida(`Evento desconocido: ${evento}`);
 
     return this.ds.transaction(async (em) => {
       const reserva = await em.findOne(Reserva, {
@@ -327,24 +279,20 @@ export class ReservaStateMachine {
       });
       if (!reserva) throw DomainError.noEncontrado('Reserva');
 
-      if (!regla.desde.includes(reserva.estado)) {
+      if (!puedeTransicionar(reserva.estado, evento)) {
         throw DomainError.transicionInvalida(
           `No se puede ${evento} una reserva en estado ${reserva.estado}`,
         );
       }
-      if (regla.guarda && !(await regla.guarda(reserva, ctx))) {
-        throw DomainError.transicionInvalida('Condición de transición no cumplida');
-      }
 
       const desde = reserva.estado;
-      const hacia = regla.hacia;
+      const hacia = estadoDestino(evento);
       reserva.estado = hacia;
       reserva.version += 1;
       reserva.actualizado_en = this.reloj.ahora();
       reserva.ultima_actividad_en = this.reloj.ahora();
 
-      if (regla.efectos) await regla.efectos(em, reserva, ctx);
-      else await em.save(Reserva, reserva);
+      await this.efectos[evento](em, reserva, ctx);
 
       await em.save(ReservaEstadoHistorial, {
         reserva_id: reserva.id,
