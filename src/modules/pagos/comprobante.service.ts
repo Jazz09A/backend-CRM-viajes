@@ -12,7 +12,7 @@ import {
 import { DomainError } from '../../common/errors';
 import { ArchivosService } from '../archivos/archivos.service';
 import { ConfiguracionService } from '../configuracion/configuracion.service';
-import { resumenPagoReserva } from '../reservas/domain';
+import { resumenPagoReserva } from '../reservas/domain/precio';
 import { VoucherPdfService } from '../vouchers/voucher-pdf.service';
 import { LOGO_ESCAPATE_DATA_URL } from '../vouchers/logo-escapate';
 import {

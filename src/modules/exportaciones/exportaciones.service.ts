@@ -14,13 +14,8 @@ import { descifrarONull } from '../../common/datos-sensibles';
 import { ArchivosService } from '../archivos/archivos.service';
 import { UsuarioActual } from '../../common/decorators/current-user.decorator';
 import { Rol } from '../../common/decorators/roles.decorator';
-import {
-  asignarRolesCobro,
-  esCampoComida,
-  horaLegible,
-  type CampoDef,
-  type MomentoComida,
-} from '../reservas/domain';
+import { type CampoDef, type MomentoComida, esCampoComida, horaLegible } from '../reservas/domain/tipos';
+import { asignarRolesCobro } from '../reservas/domain/precio';
 import { CATEGORIA_A_FE } from '../serializacion/serializers';
 
 const PERMISOS_POR_TIPO: Record<TipoExportacion, Rol[]> = {
