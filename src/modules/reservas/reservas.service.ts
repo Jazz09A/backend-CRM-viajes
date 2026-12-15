@@ -7,7 +7,7 @@ import { DomainError } from '../../common/errors';
 import { CuposService } from '../cupos/cupos.service';
 import { ReservaStateMachine } from './reserva-state-machine';
 import { RELOJ, Reloj } from '../../common/reloj';
-import { construirProgreso } from './progreso';
+import { construirProgreso } from './domain/progreso';
 import { CrearReservaDto } from './reservas.dto';
 
 @Injectable()

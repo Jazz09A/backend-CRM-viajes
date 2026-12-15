@@ -1,4 +1,16 @@
-import { Reserva, EstadoReserva, PasoRegistro } from '../../database/entities';
+import type { EstadoPagoReserva, EstadoReserva, PasoRegistro } from './tipos';
+
+/** Los únicos campos de la reserva que lee construirProgreso (estructural:
+ * cualquier objeto con esta forma sirve, incluida la entidad TypeORM). */
+export interface ReservaProgreso {
+  estado: EstadoReserva;
+  estado_pago: EstadoPagoReserva;
+  paso_registro?: PasoRegistro | null;
+  pasos_completados?: Record<string, string | null>;
+  expira_en?: Date | null;
+  version: number;
+  cancelacion_motivo?: string | null;
+}
 
 export interface PasoProgreso {
   clave: string;
@@ -8,7 +20,7 @@ export interface PasoProgreso {
 
 export interface Progreso {
   estado: EstadoReserva;
-  estado_pago: string;
+  estado_pago: EstadoPagoReserva;
   paso_actual: string;
   pasos: PasoProgreso[];
   siguiente_accion: string;
@@ -19,7 +31,7 @@ export interface Progreso {
 }
 
 /** Deriva el objeto `progreso` del contrato (spec 4.5). */
-export function construirProgreso(r: Reserva): Progreso {
+export function construirProgreso(r: ReservaProgreso): Progreso {
   const pasoActual = mapearPasoActual(r);
   const pasos: PasoProgreso[] = [];
 
@@ -57,7 +69,7 @@ export function construirProgreso(r: Reserva): Progreso {
   };
 }
 
-function mapearPasoActual(r: Reserva): string {
+function mapearPasoActual(r: ReservaProgreso): string {
   switch (r.estado) {
     case 'enlace_creado':
     case 'en_registro':
@@ -75,7 +87,7 @@ function mapearPasoActual(r: Reserva): string {
   }
 }
 
-function siguienteAccion(r: Reserva): string {
+function siguienteAccion(r: ReservaProgreso): string {
   switch (r.estado) {
     case 'en_registro':
       return `Completa el paso ${r.paso_registro ?? 'titular'}`;
@@ -98,7 +110,7 @@ function siguienteAccion(r: Reserva): string {
   }
 }
 
-function motivoCierre(r: Reserva) {
+function motivoCierre(r: ReservaProgreso) {
   if (r.estado === 'cancelada') return { motivo: 'cancelada', texto: r.cancelacion_motivo ?? undefined };
   if (r.estado === 'expirada') return { motivo: 'expirada' };
   if (r.estado === 'completada') return { motivo: 'completada' };
