@@ -66,7 +66,8 @@ import { CATEGORIAS, normalizarItinerario, RANGOS_EDAD } from '../catalogo/docum
 import type { OverridesClonarTour } from '../catalogo/documento';
 import { UsuariosService } from '../usuarios/usuarios.service';
 import { VouchersService } from '../vouchers/vouchers.service';
-import { asignarRolesCobro, calcularPrecioAdministrado, diasHastaCumpleanos } from '../reservas/domain';
+import { diasHastaCumpleanos } from '../reservas/domain/tipos';
+import { asignarRolesCobro, calcularPrecioAdministrado } from '../reservas/domain/precio';
 import {
   CATEGORIA_A_BE,
   CATEGORIA_A_FE,

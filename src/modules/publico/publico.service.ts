@@ -42,27 +42,9 @@ import { ArchivosService } from '../archivos/archivos.service';
 import { VouchersService } from '../vouchers/vouchers.service';
 import { EmailOtpService } from '../correo/otp.service';
 import type { AppConfig } from '../../config/configuration';
-import {
-  asignarRolesCobro,
-  calcularPrecioAdministrado,
-  categoriaPorEdad,
-  detectarOpcionesAgotadas,
-  edadEn,
-  errorValidacion,
-  esCampoComida,
-  esCampoPuntoSalida,
-  horaLegible,
-  validarCorreo,
-  validarDocumento,
-  validarDocumentosUnicos,
-  validarFechaNacimiento,
-  validarFormulario,
-  validarNombre,
-  validarTelefono,
-  type CampoDef,
-  type ContextoFormulario,
-  type Respuesta,
-} from '../reservas/domain';
+import { type CampoDef, type ContextoFormulario, type Respuesta, edadEn, esCampoComida, esCampoPuntoSalida, horaLegible } from '../reservas/domain/tipos';
+import { asignarRolesCobro, calcularPrecioAdministrado, categoriaPorEdad, detectarOpcionesAgotadas } from '../reservas/domain/precio';
+import { errorValidacion, validarCorreo, validarDocumento, validarDocumentosUnicos, validarFechaNacimiento, validarFormulario, validarNombre, validarTelefono } from '../reservas/domain/validadores';
 import {
   CATEGORIA_A_BE,
   CATEGORIA_A_FE,

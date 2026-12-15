@@ -29,7 +29,7 @@ import {
   Usuario,
 } from '../../database/entities';
 import type { CategoriaPasajero, TipoTour, UnidadPrecio } from '../../database/entities';
-import { esCampoComida, type CampoDef, type MomentoComida } from '../reservas/domain';
+import { type CampoDef, type MomentoComida, esCampoComida } from '../reservas/domain/tipos';
 
 // ---------------------------------------------------------------------------
 // Tipos del documento

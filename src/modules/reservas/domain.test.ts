@@ -1,39 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import {
-  addDecimals,
-  asignarRolesCobro,
-  calcularPrecio,
-  calcularPrecioAdministrado,
-  categoriaPorEdad,
-  detectarOpcionesAgotadas,
-  diasHastaCumpleanos,
-  edadEn,
-  errorValidacion,
-  esCampoComida,
-  esCampoPuntoSalida,
-  evaluarCondicion,
-  horaLegible,
-  isValidEmail,
-  isValidPhone,
-  multiplyDecimal,
-  resumenPagoReserva,
-  subtractDecimals,
-  toDecimalString,
-  validarCampo,
-  validarCorreo,
-  validarDocumento,
-  validarDocumentosUnicos,
-  validarFechaNacimiento,
-  validarFormulario,
-  validarNombre,
-  validarTelefono,
-  type CampoDef,
-  type ContextoFormulario,
-  type EntradaCalculo,
-  type PasajeroCalculo,
-  type Respuesta,
-} from './domain';
+import { type CampoDef, type ContextoFormulario, type Respuesta, diasHastaCumpleanos, edadEn, esCampoComida, esCampoPuntoSalida, horaLegible, isValidEmail, isValidPhone } from './domain/tipos';
+import { type EntradaCalculo, type PasajeroCalculo, addDecimals, asignarRolesCobro, calcularPrecio, calcularPrecioAdministrado, categoriaPorEdad, detectarOpcionesAgotadas, multiplyDecimal, resumenPagoReserva, subtractDecimals, toDecimalString } from './domain/precio';
+import { errorValidacion, evaluarCondicion, validarCampo, validarCorreo, validarDocumento, validarDocumentosUnicos, validarFechaNacimiento, validarFormulario, validarNombre, validarTelefono } from './domain/validadores';
 
 const campo = (parcial: Partial<CampoDef> & { id: string; tipo: string }): CampoDef => ({
   label: parcial.id,
