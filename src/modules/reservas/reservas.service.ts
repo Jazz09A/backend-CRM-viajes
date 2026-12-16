@@ -2,18 +2,22 @@ import { Inject, Injectable } from '@nestjs/common';
 import { randomBytes } from 'crypto';
 import type { Pasajero, Reserva } from '../../database/entities';
 import { DomainError } from '../../common/errors';
-import { CuposService } from '../cupos/cupos.service';
 import { ReservaStateMachine } from './reserva-state-machine';
 import { RELOJ, Reloj } from '../../common/reloj';
 import { construirProgreso } from './domain/progreso';
-import { RESERVA_REPO, type ReservaRepository } from './application/ports';
+import {
+  CUPO_GW,
+  RESERVA_REPO,
+  type CupoGateway,
+  type ReservaRepository,
+} from './application/ports';
 import type { CrearReservaDto } from './reservas.dto';
 
 @Injectable()
 export class ReservasService {
   constructor(
     @Inject(RESERVA_REPO) private readonly repo: ReservaRepository,
-    private readonly cupos: CuposService,
+    @Inject(CUPO_GW) private readonly cupos: CupoGateway,
     private readonly stateMachine: ReservaStateMachine,
     @Inject(RELOJ) private readonly reloj: Reloj,
   ) {}

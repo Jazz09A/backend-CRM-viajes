@@ -7,7 +7,6 @@ import { ph } from '../../common/sql.util';
 import { RELOJ, Reloj } from '../../common/reloj';
 import {
   EnlaceReserva,
-  OutboxEvento,
   Reserva,
   ReservaEstadoHistorial,
   Voucher,
@@ -20,8 +19,15 @@ import {
   puedeTransicionar,
   type EventoReserva,
 } from './domain/reglas-estado';
-import { CuposService, OpcionCupo } from '../cupos/cupos.service';
-import { ConfiguracionService } from '../configuracion/configuracion.service';
+import type { OpcionCupo } from '../cupos/cupos.service';
+import {
+  CONFIG_GW,
+  CUPO_GW,
+  OUTBOX_PORT,
+  type ConfiguracionGateway,
+  type CupoGateway,
+  type OutboxPort,
+} from './application/ports';
 
 export interface Actor {
   tipo: ActorTipo;
@@ -54,8 +60,9 @@ export class ReservaStateMachine {
     @InjectRepository(Reserva) private readonly reservas: Repository<Reserva>,
     @InjectRepository(EnlaceReserva) private readonly enlaces: Repository<EnlaceReserva>,
     @InjectRepository(ReservaEstadoHistorial) private readonly historial: Repository<ReservaEstadoHistorial>,
-    private readonly cupos: CuposService,
-    private readonly config: ConfiguracionService,
+    @Inject(CUPO_GW) private readonly cupos: CupoGateway,
+    @Inject(CONFIG_GW) private readonly config: ConfiguracionGateway,
+    @Inject(OUTBOX_PORT) private readonly outboxPort: OutboxPort,
     @Inject(RELOJ) private readonly reloj: Reloj,
   ) {}
 
@@ -139,7 +146,7 @@ export class ReservaStateMachine {
         r.expira_en = new Date(this.reloj.ahora().getTime() + holdHoras * 3600 * 1000);
         r.paso_registro = null;
         await em.save(Reserva, r);
-        await this.outbox(em, 'reserva.resumen_confirmado', { reserva_id: r.id });
+        await this.outboxPort.publicar(em, 'reserva.resumen_confirmado', { reserva_id: r.id });
     },
     reabrir_edicion: async (em, r) => {
         // Invalida la firma vigente (T4); el hold se conserva y el plazo
@@ -177,9 +184,9 @@ export class ReservaStateMachine {
             vigente: false,
           }),
         );
-        await this.outbox(em, 'reserva.firmada', { reserva_id: r.id });
-        await this.outbox(em, 'voucher.generar', { voucher_id: voucher.id, reserva_id: r.id });
-        await this.outbox(em, 'reserva.confirmada', { reserva_id: r.id });
+        await this.outboxPort.publicar(em, 'reserva.firmada', { reserva_id: r.id });
+        await this.outboxPort.publicar(em, 'voucher.generar', { voucher_id: voucher.id, reserva_id: r.id });
+        await this.outboxPort.publicar(em, 'reserva.confirmada', { reserva_id: r.id });
     },
     confirmar_pago: async (em, r) => {
         // Hold → venta + código VJ-AAAA-NNNNN (D-01) + voucher.
@@ -201,8 +208,8 @@ export class ReservaStateMachine {
             vigente: false,
           }),
         );
-        await this.outbox(em, 'voucher.generar', { voucher_id: voucher.id, reserva_id: r.id });
-        await this.outbox(em, 'reserva.confirmada', { reserva_id: r.id });
+        await this.outboxPort.publicar(em, 'voucher.generar', { voucher_id: voucher.id, reserva_id: r.id });
+        await this.outboxPort.publicar(em, 'reserva.confirmada', { reserva_id: r.id });
     },
     cancelar: async (em, r, ctx) => {
         if (r.cupo_estado === 'retenido' || r.cupo_estado === 'vendido') {
@@ -235,7 +242,7 @@ export class ReservaStateMachine {
           `UPDATE voucher SET vigente = ${ph(dV, 0)}, estado = ${ph(dV, 1)} WHERE reserva_id = ${ph(dV, 2)} AND vigente = ${ph(dV, 3)}`,
           [bit(false), 'invalidado', r.id, bit(true)],
         );
-        await this.outbox(em, 'reserva.cancelada', { reserva_id: r.id });
+        await this.outboxPort.publicar(em, 'reserva.cancelada', { reserva_id: r.id });
     },
     expirar: async (em, r) => {
         if (r.cupo_estado === 'retenido') {
@@ -445,16 +452,5 @@ export class ReservaStateMachine {
     const ultimo = Array.isArray(fila) ? fila[0]?.ultimo : fila?.ultimo;
     const n = typeof ultimo === 'number' ? ultimo : Number(ultimo ?? 1);
     return `VJ-${anio}-${String(n).padStart(5, '0')}`;
-  }
-
-  private async outbox(em: EntityManager, tipo: string, payload: Record<string, unknown>) {
-    await em.save(OutboxEvento, {
-      tipo,
-      payload,
-      estado: 'pendiente',
-      intentos: 0,
-      proximo_intento: this.reloj.ahora(),
-      creado_en: this.reloj.ahora(),
-    } as OutboxEvento);
   }
 }
