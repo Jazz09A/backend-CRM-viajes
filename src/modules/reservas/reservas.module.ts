@@ -15,6 +15,8 @@ import { ConfiguracionModule } from '../configuracion/configuracion.module';
 import { ReservasController } from './reservas.controller';
 import { ReservasService } from './reservas.service';
 import { ReservaStateMachine } from './reserva-state-machine';
+import { RESERVA_REPO } from './application/ports';
+import { TypeOrmReservaRepository } from './infrastructure/typeorm-reserva.repository';
 
 @Module({
   imports: [
@@ -32,7 +34,11 @@ import { ReservaStateMachine } from './reserva-state-machine';
     ConfiguracionModule,
   ],
   controllers: [ReservasController],
-  providers: [ReservasService, ReservaStateMachine],
+  providers: [
+    ReservasService,
+    ReservaStateMachine,
+    { provide: RESERVA_REPO, useClass: TypeOrmReservaRepository },
+  ],
   exports: [ReservasService, ReservaStateMachine],
 })
 export class ReservasModule {}
