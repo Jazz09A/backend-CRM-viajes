@@ -1,0 +1,83 @@
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import {
+  EnlaceReserva,
+  FechaTour,
+  Pasajero,
+  Reserva,
+  Tour,
+  TourFormVersion,
+} from '../../../database/entities';
+import type { FiltroListadoReservas, ReservaRepository } from '../application/ports';
+
+@Injectable()
+export class TypeOrmReservaRepository implements ReservaRepository {
+  constructor(
+    @InjectRepository(Reserva) private readonly reservas: Repository<Reserva>,
+    @InjectRepository(EnlaceReserva) private readonly enlaces: Repository<EnlaceReserva>,
+    @InjectRepository(Pasajero) private readonly pasajeros: Repository<Pasajero>,
+    @InjectRepository(FechaTour) private readonly fechas: Repository<FechaTour>,
+    @InjectRepository(Tour) private readonly tours: Repository<Tour>,
+    @InjectRepository(TourFormVersion) private readonly formVersions: Repository<TourFormVersion>,
+  ) {}
+
+  buscarReserva(id: string) {
+    return this.reservas.findOne({ where: { id } });
+  }
+
+  crearReserva(datos: Partial<Reserva>) {
+    return this.reservas.save(this.reservas.create(datos));
+  }
+
+  guardarReserva(reserva: Reserva) {
+    return this.reservas.save(reserva);
+  }
+
+  listarReservasAdmin(filtro: FiltroListadoReservas) {
+    const qb = this.reservas.createQueryBuilder('r')
+      .orderBy('r.creado_en', 'DESC')
+      .take(50);
+
+    if (filtro.fechaTourId) qb.andWhere('r.fecha_tour_id = :fid', { fid: filtro.fechaTourId });
+    if (filtro.estados) qb.andWhere('r.estado IN (:...estados)', { estados: filtro.estados });
+    if (filtro.estadosPago) qb.andWhere('r.estado_pago IN (:...eps)', { eps: filtro.estadosPago });
+    if (filtro.q) {
+      qb.andWhere(
+        `(r.ref_corta LIKE :q OR r.codigo LIKE :q OR r.referencia_interna LIKE :q)`,
+        { q: `%${filtro.q}%` },
+      );
+    }
+    return qb.getMany();
+  }
+
+  listarPasajeros(reservaId: string) {
+    return this.pasajeros.find({ where: { reserva_id: reservaId }, order: { orden: 'ASC' } });
+  }
+
+  listarEnlaces(reservaId: string) {
+    return this.enlaces.find({ where: { reserva_id: reservaId }, order: { creado_en: 'DESC' } });
+  }
+
+  async revocarEnlacesVigentes(reservaId: string, revocadoEn: Date, revocadoPor: string) {
+    await this.enlaces.update(
+      { reserva_id: reservaId, estado: 'vigente' },
+      { estado: 'revocado', revocado_en: revocadoEn, revocado_por: revocadoPor },
+    );
+  }
+
+  buscarFechaTour(id: string) {
+    return this.fechas.findOne({ where: { id } });
+  }
+
+  buscarTour(id: string) {
+    return this.tours.findOne({ where: { id } });
+  }
+
+  buscarFormVersionPublicada(tourId: string) {
+    return this.formVersions.findOne({
+      where: { tour_id: tourId, estado: 'publicada' },
+      order: { version: 'DESC' },
+    });
+  }
+}

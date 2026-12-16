@@ -1,24 +1,18 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
 import { randomBytes } from 'crypto';
-import { EnlaceReserva, FechaTour, Pasajero, Reserva, Tour, TourFormVersion } from '../../database/entities';
+import type { Pasajero, Reserva } from '../../database/entities';
 import { DomainError } from '../../common/errors';
 import { CuposService } from '../cupos/cupos.service';
 import { ReservaStateMachine } from './reserva-state-machine';
 import { RELOJ, Reloj } from '../../common/reloj';
 import { construirProgreso } from './domain/progreso';
-import { CrearReservaDto } from './reservas.dto';
+import { RESERVA_REPO, type ReservaRepository } from './application/ports';
+import type { CrearReservaDto } from './reservas.dto';
 
 @Injectable()
 export class ReservasService {
   constructor(
-    @InjectRepository(Reserva) private readonly reservas: Repository<Reserva>,
-    @InjectRepository(EnlaceReserva) private readonly enlaces: Repository<EnlaceReserva>,
-    @InjectRepository(Pasajero) private readonly pasajeros: Repository<Pasajero>,
-    @InjectRepository(FechaTour) private readonly fechas: Repository<FechaTour>,
-    @InjectRepository(Tour) private readonly tours: Repository<Tour>,
-    @InjectRepository(TourFormVersion) private readonly formVersions: Repository<TourFormVersion>,
+    @Inject(RESERVA_REPO) private readonly repo: ReservaRepository,
     private readonly cupos: CuposService,
     private readonly stateMachine: ReservaStateMachine,
     @Inject(RELOJ) private readonly reloj: Reloj,
@@ -26,7 +20,7 @@ export class ReservasService {
 
   /** POST /admin/reservas — crea reserva en enlace_creado + enlace (spec 6.5). */
   async crear(dto: CrearReservaDto, usuarioId: string) {
-    const fecha = await this.fechas.findOne({ where: { id: dto.fecha_tour_id } });
+    const fecha = await this.repo.buscarFechaTour(dto.fecha_tour_id);
     if (!fecha) throw DomainError.noEncontrado('Fecha');
     if (fecha.estado !== 'publicada') {
       throw DomainError.validacion('La fecha no está publicada', [
@@ -51,23 +45,18 @@ export class ReservasService {
     // La reserva congela la versión publicada del formulario: así el panel
     // puede traducir las respuestas (p. ej. «guatire_castillejo» →
     // «Emporium Nuevo Castillejo») con las opciones de esa versión.
-    const formVersion = await this.formVersions.findOne({
-      where: { tour_id: fecha.tour_id, estado: 'publicada' },
-      order: { version: 'DESC' },
-    });
+    const formVersion = await this.repo.buscarFormVersionPublicada(fecha.tour_id);
 
-    const reserva = await this.reservas.save(
-      this.reservas.create({
-        ref_corta: this.generarRefCorta(),
-        fecha_tour_id: fecha.id,
-        form_version_id: formVersion?.id ?? null,
-        referencia_interna: dto.referencia_interna ?? null,
-        estado: 'enlace_creado',
-        estado_pago: 'sin_pago',
-        creada_por: usuarioId,
-        ultima_actividad_en: this.reloj.ahora(),
-      }),
-    );
+    const reserva = await this.repo.crearReserva({
+      ref_corta: this.generarRefCorta(),
+      fecha_tour_id: fecha.id,
+      form_version_id: formVersion?.id ?? null,
+      referencia_interna: dto.referencia_interna ?? null,
+      estado: 'enlace_creado',
+      estado_pago: 'sin_pago',
+      creada_por: usuarioId,
+      ultima_actividad_en: this.reloj.ahora(),
+    });
 
     const { token, enlace } = await this.stateMachine.crearEnlace(reserva.id, usuarioId);
     const advertencias: string[] = [];
@@ -94,31 +83,23 @@ export class ReservasService {
     limite?: string;
     cursor?: string;
   }) {
-    const qb = this.reservas.createQueryBuilder('r')
-      .orderBy('r.creado_en', 'DESC')
-      .take(50);
-
-    if (query.fecha_tour_id) qb.andWhere('r.fecha_tour_id = :fid', { fid: query.fecha_tour_id });
-    if (query.estado) qb.andWhere('r.estado IN (:...estados)', { estados: query.estado.split(',') });
-    if (query.estado_pago) qb.andWhere('r.estado_pago IN (:...eps)', { eps: query.estado_pago.split(',') });
-    if (query.q) {
-      qb.andWhere(
-        `(r.ref_corta LIKE :q OR r.codigo LIKE :q OR r.referencia_interna LIKE :q)`,
-        { q: `%${query.q}%` },
-      );
-    }
-    const datos = await qb.getMany();
+    const datos = await this.repo.listarReservasAdmin({
+      fechaTourId: query.fecha_tour_id,
+      estados: query.estado?.split(','),
+      estadosPago: query.estado_pago?.split(','),
+      q: query.q,
+    });
     return { datos: datos.map((r) => this.resumenAdmin(r)), siguiente_cursor: null };
   }
 
   async detalle(id: string) {
-    const reserva = await this.reservas.findOne({ where: { id } });
+    const reserva = await this.repo.buscarReserva(id);
     if (!reserva) throw DomainError.noEncontrado('Reserva');
-    const [fecha, tour, pasajeros, enlaces] = await Promise.all([
-      this.fechas.findOne({ where: { id: reserva.fecha_tour_id } }),
-      this.tours.findOne({ where: { id: (await this.fechas.findOne({ where: { id: reserva.fecha_tour_id } }))?.tour_id ?? '' } }),
-      this.pasajeros.find({ where: { reserva_id: id }, order: { orden: 'ASC' } }),
-      this.enlaces.find({ where: { reserva_id: id }, order: { creado_en: 'DESC' } }),
+    const fecha = await this.repo.buscarFechaTour(reserva.fecha_tour_id);
+    const [tour, pasajeros, enlaces] = await Promise.all([
+      this.repo.buscarTour(fecha?.tour_id ?? ''),
+      this.repo.listarPasajeros(id),
+      this.repo.listarEnlaces(id),
     ]);
     return {
       ...reserva,
@@ -144,18 +125,15 @@ export class ReservasService {
   }
 
   async regenerarEnlace(id: string, usuarioId: string) {
-    const reserva = await this.reservas.findOne({ where: { id } });
+    const reserva = await this.repo.buscarReserva(id);
     if (!reserva) throw DomainError.noEncontrado('Reserva');
-    await this.enlaces.update(
-      { reserva_id: id, estado: 'vigente' },
-      { estado: 'revocado', revocado_en: this.reloj.ahora(), revocado_por: usuarioId },
-    );
+    await this.repo.revocarEnlacesVigentes(id, this.reloj.ahora(), usuarioId);
     const { token } = await this.stateMachine.crearEnlace(id, usuarioId);
     return { enlace: { token, url: `/r/${token}` }, whatsapp_url: this.whatsappUrl(token, id) };
   }
 
   async extenderHold(id: string, horas: number, _motivo: string, _usuarioId: string) {
-    const reserva = await this.reservas.findOne({ where: { id } });
+    const reserva = await this.repo.buscarReserva(id);
     if (!reserva) throw DomainError.noEncontrado('Reserva');
     if (reserva.cupo_estado !== 'retenido' || !reserva.expira_en) {
       throw DomainError.transicionInvalida('La reserva no tiene un hold activo');
@@ -163,7 +141,7 @@ export class ReservasService {
     const maxHoras = Math.min(horas, 72);
     reserva.expira_en = new Date(this.reloj.ahora().getTime() + maxHoras * 3600 * 1000);
     reserva.version += 1;
-    await this.reservas.save(reserva);
+    await this.repo.guardarReserva(reserva);
     return this.detalle(id);
   }
 
@@ -205,6 +183,6 @@ export class ReservasService {
 
   // Expuesto para el módulo público.
   async obtenerReserva(id: string) {
-    return this.reservas.findOne({ where: { id } });
+    return this.repo.buscarReserva(id);
   }
 }
