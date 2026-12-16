@@ -17,7 +17,8 @@ import {
 import { ReservaStateMachine, type Actor } from './reserva-state-machine';
 import { CuposService } from '../cupos/cupos.service';
 import { hashToken } from '../../common/crypto.util';
-import type { ConfiguracionService } from '../configuracion/configuracion.service';
+import type { ConfiguracionGateway } from './application/ports';
+import { TypeOrmOutboxPublisher } from './infrastructure/typeorm-outbox.publisher';
 import { RelojFijo } from '../../common/reloj';
 
 /**
@@ -47,7 +48,7 @@ describe('ReservaStateMachine · edge cases', () => {
     obtener: async (clave: string) => valoresConfig[clave] ?? null,
     obtenerOpcional: async (clave: string) =>
       clave in valoresConfig ? valoresConfig[clave] : undefined,
-  } as unknown as ConfiguracionService;
+  } as unknown as ConfiguracionGateway;
 
   const sembrar = async () => {
     const tour = await repo(Tour).save(
@@ -114,7 +115,7 @@ describe('ReservaStateMachine · edge cases', () => {
     });
     await ds.initialize();
     const cupos = new CuposService(ds, repo(FechaTour), repo(CupoOpcion), repo(CupoMovimiento));
-    sm = new ReservaStateMachine(ds, repo(Reserva), repo(EnlaceReserva), repo(ReservaEstadoHistorial), cupos, config, reloj);
+    sm = new ReservaStateMachine(ds, repo(Reserva), repo(EnlaceReserva), repo(ReservaEstadoHistorial), cupos, config, new TypeOrmOutboxPublisher(reloj), reloj);
   });
 
   after(async () => {

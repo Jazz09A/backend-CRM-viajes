@@ -17,7 +17,8 @@ import {
 } from '../../database/entities';
 import { ReservaStateMachine, type Actor } from '../reservas/reserva-state-machine';
 import { CuposService } from '../cupos/cupos.service';
-import type { ConfiguracionService } from '../configuracion/configuracion.service';
+import type { ConfiguracionGateway } from './application/ports';
+import { TypeOrmOutboxPublisher } from './infrastructure/typeorm-outbox.publisher';
 import { RelojFijo } from '../../common/reloj';
 
 /**
@@ -46,7 +47,7 @@ describe('ReservaStateMachine · cupo reservado tras iniciar el registro', () =>
     obtener: async (clave: string) => valoresConfig[clave] ?? null,
     obtenerOpcional: async (clave: string) =>
       clave in valoresConfig ? valoresConfig[clave] : undefined,
-  } as unknown as ConfiguracionService;
+  } as unknown as ConfiguracionGateway;
 
   const MIN = 60_000;
 
@@ -134,6 +135,7 @@ describe('ReservaStateMachine · cupo reservado tras iniciar el registro', () =>
     });
     await ds.initialize();
     const cupos = new CuposService(ds, repo(FechaTour), repo(CupoOpcion), repo(CupoMovimiento));
+    const reloj = new RelojFijo(new Date());
     sm = new ReservaStateMachine(
       ds,
       repo(Reserva),
@@ -141,7 +143,8 @@ describe('ReservaStateMachine · cupo reservado tras iniciar el registro', () =>
       repo(ReservaEstadoHistorial),
       cupos,
       config,
-      new RelojFijo(new Date()),
+      new TypeOrmOutboxPublisher(reloj),
+      reloj,
     );
   });
 

@@ -15,8 +15,11 @@ import { ConfiguracionModule } from '../configuracion/configuracion.module';
 import { ReservasController } from './reservas.controller';
 import { ReservasService } from './reservas.service';
 import { ReservaStateMachine } from './reserva-state-machine';
-import { RESERVA_REPO } from './application/ports';
+import { CONFIG_GW, CUPO_GW, OUTBOX_PORT, RESERVA_REPO } from './application/ports';
 import { TypeOrmReservaRepository } from './infrastructure/typeorm-reserva.repository';
+import { TypeOrmOutboxPublisher } from './infrastructure/typeorm-outbox.publisher';
+import { CuposGatewayAdapter } from './infrastructure/cupos-gateway.adapter';
+import { ConfiguracionGatewayAdapter } from './infrastructure/configuracion-gateway.adapter';
 
 @Module({
   imports: [
@@ -38,6 +41,9 @@ import { TypeOrmReservaRepository } from './infrastructure/typeorm-reserva.repos
     ReservasService,
     ReservaStateMachine,
     { provide: RESERVA_REPO, useClass: TypeOrmReservaRepository },
+    { provide: CUPO_GW, useClass: CuposGatewayAdapter },
+    { provide: CONFIG_GW, useClass: ConfiguracionGatewayAdapter },
+    { provide: OUTBOX_PORT, useClass: TypeOrmOutboxPublisher },
   ],
   exports: [ReservasService, ReservaStateMachine],
 })
