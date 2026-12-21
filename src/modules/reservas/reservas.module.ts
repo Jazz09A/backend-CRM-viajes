@@ -3,7 +3,9 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import {
   EnlaceReserva,
   FechaTour,
+  Firma,
   Pasajero,
+  PlantillaTerminosVersion,
   Reserva,
   ReservaEstadoHistorial,
   Tarifa,
@@ -49,6 +51,8 @@ import { ConfiguracionGatewayAdapter } from './infrastructure/configuracion-gate
       ReservaEstadoHistorial,
       Voucher,
       Tarifa,
+      Firma,
+      PlantillaTerminosVersion,
     ]),
     CuposModule,
     ConfiguracionModule,

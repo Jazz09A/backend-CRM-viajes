@@ -3,6 +3,7 @@ import type { Cliente } from '../../../database/entities';
 export const CLIENTE_GW = 'CLIENTE_GW';
 export const PUBLICO_ARCHIVO_GW = 'PUBLICO_ARCHIVO_GW';
 export const CORREO_ESTADO = 'CORREO_ESTADO';
+export const VOUCHER_GW = 'VOUCHER_GW';
 
 /** Tabla `cliente` (dedup por `documento_idx`, clave del agregado cross-reserva). */
 export interface ClienteGateway {
@@ -27,4 +28,9 @@ export interface ArchivoGateway {
 /** Sólo lectura del flag de correo (el UC no envía, sólo consulta). */
 export interface CorreoEstado {
   readonly habilitado: boolean;
+}
+
+/** Disparo asíncrono del voucher tras la firma (outbox/jobs). */
+export interface VoucherGateway {
+  procesarPendienteEnSegundoPlano(reservaId: string): Promise<void>;
 }

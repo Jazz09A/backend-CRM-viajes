@@ -169,6 +169,7 @@ describe('PublicoService.guardarTitular — herencia de correo verificado', () =
       {} as never,
       {} as never,
       {} as never,
+      {} as never,
       new RelojFijo(new Date()),
     );
   });

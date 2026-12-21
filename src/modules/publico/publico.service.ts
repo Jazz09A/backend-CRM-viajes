@@ -37,6 +37,7 @@ import { ReservaStateMachine } from '../reservas/reserva-state-machine';
 import { IniciarRegistroUC } from './application/iniciar-registro';
 import { GuardarTitularUC } from './application/guardar-titular';
 import { ConfirmarResumenUC } from './application/confirmar-resumen';
+import { FirmarUC } from './application/firmar';
 import { ConfiguracionService } from '../configuracion/configuracion.service';
 import { CuposService } from '../cupos/cupos.service';
 import { PagosService } from '../pagos/pagos.service';
@@ -131,6 +132,7 @@ export class PublicoService {
     private readonly iniciarRegistroUC: IniciarRegistroUC,
     private readonly guardarTitularUC: GuardarTitularUC,
     private readonly confirmarResumenUC: ConfirmarResumenUC,
+    private readonly firmarUC: FirmarUC,
     @Inject(RELOJ) private readonly reloj: Reloj,
   ) {}
 
@@ -1508,6 +1510,13 @@ export class PublicoService {
   }
 
   async firmar(token: string, body: Record<string, unknown>, ip?: string, userAgent?: string, idem?: string) {
+    if (this.config.get('caFlags', { infer: true })?.UC_PUBLICO_FIRMAR) {
+      return this.firmarUC.ejecutar(token, body, ip, userAgent, idem);
+    }
+    return this.firmarLegacy(token, body, ip, userAgent, idem);
+  }
+
+  private async firmarLegacy(token: string, body: Record<string, unknown>, ip?: string, userAgent?: string, idem?: string) {
     const { reserva } = await this.stateMachine.resolverPorToken(token);
 
     // Idempotencia (spec §8.2): un reintento con la misma clave devuelve la

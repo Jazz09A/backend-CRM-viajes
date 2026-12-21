@@ -1,7 +1,9 @@
 import type {
   EnlaceReserva,
   FechaTour,
+  Firma,
   Pasajero,
+  PlantillaTerminosVersion,
   Reserva,
   ReservaEstadoHistorial,
   Tarifa,
@@ -53,6 +55,9 @@ export interface ReservaRepository {
   listarTitularesPorDocumentoIdx(documentoIdx: string): Promise<Pasajero[]>;
   listarTarifas(fechaTourId: string): Promise<Tarifa[]>;
   buscarReservaPorCorreoVerificado(reservaIds: string[], correo: string): Promise<Reserva | null>;
+  buscarFirmaVigente(reservaId: string): Promise<Firma | null>;
+  crearFirma(datos: Partial<Firma>): Promise<Firma>;
+  buscarTerminosVersion(id: string): Promise<PlantillaTerminosVersion | null>;
   listarEnlaces(reservaId: string): Promise<EnlaceReserva[]>;
   revocarEnlacesVigentes(reservaId: string, revocadoEn: Date, revocadoPor: string): Promise<void>;
   crearEnlace(datos: Partial<EnlaceReserva>): Promise<EnlaceReserva>;

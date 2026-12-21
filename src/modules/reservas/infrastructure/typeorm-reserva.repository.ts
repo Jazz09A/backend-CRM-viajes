@@ -4,7 +4,9 @@ import { Repository } from 'typeorm';
 import {
   EnlaceReserva,
   FechaTour,
+  Firma,
   Pasajero,
+  PlantillaTerminosVersion,
   Reserva,
   Tarifa,
   Tour,
@@ -23,6 +25,8 @@ export class TypeOrmReservaRepository implements ReservaRepository {
     @InjectRepository(Tour) private readonly tours: Repository<Tour>,
     @InjectRepository(TourFormVersion) private readonly formVersions: Repository<TourFormVersion>,
     @InjectRepository(Tarifa) private readonly tarifas: Repository<Tarifa>,
+    @InjectRepository(Firma) private readonly firmas: Repository<Firma>,
+    @InjectRepository(PlantillaTerminosVersion) private readonly terminosVersions: Repository<PlantillaTerminosVersion>,
   ) {}
 
   buscarReserva(id: string) {
@@ -88,6 +92,21 @@ export class TypeOrmReservaRepository implements ReservaRepository {
   buscarReservaPorCorreoVerificado(reservaIds: string[], correo: string) {
     if (!reservaIds.length) return Promise.resolve(null);
     return this.reservas.findOne({ where: { id: In(reservaIds), correo_verificado: correo } });
+  }
+
+  buscarFirmaVigente(reservaId: string) {
+    return this.firmas.findOne({
+      where: { reserva_id: reservaId, vigente: true },
+      order: { creado_en: 'DESC' },
+    });
+  }
+
+  crearFirma(datos: Partial<Firma>) {
+    return this.firmas.save(this.firmas.create(datos));
+  }
+
+  buscarTerminosVersion(id: string) {
+    return this.terminosVersions.findOne({ where: { id } });
   }
 
   listarEnlaces(reservaId: string) {

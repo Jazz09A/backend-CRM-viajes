@@ -37,8 +37,10 @@ import { OtpLimiteGuard } from './otp-limite.guard';
 import { IniciarRegistroUC } from './application/iniciar-registro';
 import { GuardarTitularUC } from './application/guardar-titular';
 import { ConfirmarResumenUC } from './application/confirmar-resumen';
+import { FirmarUC } from './application/firmar';
 import { CONTEXTO_GW, IDEMPOTENCIA_GW, type ContextoGateway, type IdempotenciaGateway } from './application/contexto';
 import { TypeOrmContextoGateway, TypeOrmIdempotenciaGateway } from './infrastructure/typeorm-contexto.gateway';
+import { VouchersService } from '../vouchers/vouchers.service';
 import { ReservaStateMachine } from '../reservas/reserva-state-machine';
 import { EmailOtpService } from '../correo/otp.service';
 import {
@@ -51,9 +53,11 @@ import {
   CLIENTE_GW,
   CORREO_ESTADO,
   PUBLICO_ARCHIVO_GW,
+  VOUCHER_GW,
   type ArchivoGateway,
   type ClienteGateway,
   type CorreoEstado,
+  type VoucherGateway,
 } from './application/ports';
 import { PublicoArchivoGateway, TypeOrmClienteGateway } from './infrastructure/publico.gateways';
 import { RELOJ, type Reloj } from '../../common/reloj';
@@ -131,6 +135,21 @@ import { RELOJ, type Reloj } from '../../common/reloj';
         reloj: Reloj,
       ) => new ConfirmarResumenUC(ctxGw, repo, idem, sm, config, reloj),
       inject: [CONTEXTO_GW, RESERVA_REPO, IDEMPOTENCIA_GW, ReservaStateMachine, CONFIG_GW, RELOJ],
+    },
+    { provide: VOUCHER_GW, useExisting: VouchersService },
+    {
+      provide: FirmarUC,
+      useFactory: (
+        ctxGw: ContextoGateway,
+        repo: ReservaRepository,
+        idem: IdempotenciaGateway,
+        sm: ReservaStateMachine,
+        config: ConfiguracionGateway,
+        archivos: ArchivoGateway,
+        vouchers: VoucherGateway,
+        reloj: Reloj,
+      ) => new FirmarUC(ctxGw, repo, idem, sm, config, archivos, vouchers, reloj),
+      inject: [CONTEXTO_GW, RESERVA_REPO, IDEMPOTENCIA_GW, ReservaStateMachine, CONFIG_GW, PUBLICO_ARCHIVO_GW, VOUCHER_GW, RELOJ],
     },
   ],
 })

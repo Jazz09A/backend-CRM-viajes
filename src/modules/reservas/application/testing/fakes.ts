@@ -1,7 +1,9 @@
 import type {
   EnlaceReserva,
   FechaTour,
+  Firma,
   Pasajero,
+  PlantillaTerminosVersion,
   Reserva,
   ReservaEstadoHistorial,
   Tarifa,
@@ -77,6 +79,23 @@ export class RepoFake implements ReservaRepository {
     return Promise.resolve(
       [...this.reservas.values()].find((r) => ids.has(r.id) && r.correo_verificado === correo) ?? null,
     );
+  }
+  firmas: Firma[] = [];
+  buscarFirmaVigente(reservaId: string) {
+    return Promise.resolve(
+      [...this.firmas]
+        .filter((f) => f.reserva_id === reservaId && f.vigente)
+        .sort((a, b) => (b.creado_en?.getTime() ?? 0) - (a.creado_en?.getTime() ?? 0))[0] ?? null,
+    );
+  }
+  crearFirma(datos: Partial<Firma>) {
+    const f = { id: `f-${this.firmas.length + 1}`, ...datos } as Firma;
+    this.firmas.push(f);
+    return Promise.resolve(f);
+  }
+  terminosVersions: PlantillaTerminosVersion[] = [];
+  buscarTerminosVersion(id: string) {
+    return Promise.resolve(this.terminosVersions.find((v) => v.id === id) ?? null);
   }
   listarEnlaces(_reservaId: string) {
     return Promise.resolve(this.enlaces);

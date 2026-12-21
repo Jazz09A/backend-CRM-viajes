@@ -1,5 +1,5 @@
 import type { Cliente } from '../../../../database/entities';
-import type { ArchivoGateway, ClienteGateway, CorreoEstado } from '../ports';
+import type { ArchivoGateway, ClienteGateway, CorreoEstado, VoucherGateway } from '../ports';
 import type { ContextoFlujo, ContextoGateway, IdempotenciaGateway } from '../contexto';
 
 export class ClienteFake implements ClienteGateway {
@@ -43,6 +43,14 @@ export class ContextoFake implements ContextoGateway {
   ctx!: ContextoFlujo;
   cargar() {
     return Promise.resolve(this.ctx);
+  }
+}
+
+export class VoucherFake implements VoucherGateway {
+  procesadas: string[] = [];
+  procesarPendienteEnSegundoPlano(reservaId: string) {
+    this.procesadas.push(reservaId);
+    return Promise.resolve();
   }
 }
 
