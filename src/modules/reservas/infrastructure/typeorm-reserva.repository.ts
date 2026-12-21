@@ -6,9 +6,11 @@ import {
   FechaTour,
   Pasajero,
   Reserva,
+  Tarifa,
   Tour,
   TourFormVersion,
 } from '../../../database/entities';
+import { In } from 'typeorm';
 import type { FiltroListadoReservas, ReservaRepository } from '../application/ports';
 
 @Injectable()
@@ -20,6 +22,7 @@ export class TypeOrmReservaRepository implements ReservaRepository {
     @InjectRepository(FechaTour) private readonly fechas: Repository<FechaTour>,
     @InjectRepository(Tour) private readonly tours: Repository<Tour>,
     @InjectRepository(TourFormVersion) private readonly formVersions: Repository<TourFormVersion>,
+    @InjectRepository(Tarifa) private readonly tarifas: Repository<Tarifa>,
   ) {}
 
   buscarReserva(id: string) {
@@ -61,6 +64,26 @@ export class TypeOrmReservaRepository implements ReservaRepository {
 
   crearPasajero(datos: Partial<Pasajero>) {
     return this.pasajeros.save(this.pasajeros.create(datos));
+  }
+
+  guardarPasajero(pasajero: Pasajero) {
+    return this.pasajeros.save(pasajero);
+  }
+
+  listarTitularesPorDocumentoIdx(documentoIdx: string) {
+    return this.pasajeros.find({
+      where: { documento_idx: documentoIdx, es_titular: true },
+      take: 50,
+    });
+  }
+
+  listarTarifas(fechaTourId: string) {
+    return this.tarifas.find({ where: { fecha_tour_id: fechaTourId } });
+  }
+
+  buscarReservaPorCorreoVerificado(reservaIds: string[], correo: string) {
+    if (!reservaIds.length) return Promise.resolve(null);
+    return this.reservas.findOne({ where: { id: In(reservaIds), correo_verificado: correo } });
   }
 
   listarEnlaces(reservaId: string) {

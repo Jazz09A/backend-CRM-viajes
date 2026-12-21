@@ -35,8 +35,24 @@ import { PublicoService } from './publico.service';
 import { EnlaceAuthGuard } from './enlace-auth.guard';
 import { OtpLimiteGuard } from './otp-limite.guard';
 import { IniciarRegistroUC } from './application/iniciar-registro';
+import { GuardarTitularUC } from './application/guardar-titular';
 import { ReservaStateMachine } from '../reservas/reserva-state-machine';
-import { RESERVA_REPO, type ReservaRepository } from '../reservas/application/ports';
+import { EmailOtpService } from '../correo/otp.service';
+import {
+  CONFIG_GW,
+  RESERVA_REPO,
+  type ConfiguracionGateway,
+  type ReservaRepository,
+} from '../reservas/application/ports';
+import {
+  CLIENTE_GW,
+  CORREO_ESTADO,
+  PUBLICO_ARCHIVO_GW,
+  type ArchivoGateway,
+  type ClienteGateway,
+  type CorreoEstado,
+} from './application/ports';
+import { PublicoArchivoGateway, TypeOrmClienteGateway } from './infrastructure/publico.gateways';
 import { RELOJ, type Reloj } from '../../common/reloj';
 
 @Module({
@@ -77,11 +93,27 @@ import { RELOJ, type Reloj } from '../../common/reloj';
     PublicoService,
     EnlaceAuthGuard,
     OtpLimiteGuard,
+    { provide: CLIENTE_GW, useClass: TypeOrmClienteGateway },
+    { provide: PUBLICO_ARCHIVO_GW, useClass: PublicoArchivoGateway },
+    { provide: CORREO_ESTADO, useExisting: EmailOtpService },
     {
       provide: IniciarRegistroUC,
       useFactory: (repo: ReservaRepository, sm: ReservaStateMachine, reloj: Reloj) =>
         new IniciarRegistroUC(repo, sm, reloj),
       inject: [RESERVA_REPO, ReservaStateMachine, RELOJ],
+    },
+    {
+      provide: GuardarTitularUC,
+      useFactory: (
+        repo: ReservaRepository,
+        sm: ReservaStateMachine,
+        clientes: ClienteGateway,
+        archivos: ArchivoGateway,
+        config: ConfiguracionGateway,
+        correo: CorreoEstado,
+        reloj: Reloj,
+      ) => new GuardarTitularUC(repo, sm, clientes, archivos, config, correo, reloj),
+      inject: [RESERVA_REPO, ReservaStateMachine, CLIENTE_GW, PUBLICO_ARCHIVO_GW, CONFIG_GW, CORREO_ESTADO, RELOJ],
     },
   ],
 })

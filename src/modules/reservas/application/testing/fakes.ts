@@ -4,6 +4,7 @@ import type {
   Pasajero,
   Reserva,
   ReservaEstadoHistorial,
+  Tarifa,
   Tour,
   TourFormVersion,
   Voucher,
@@ -44,7 +45,7 @@ export class RepoFake implements ReservaRepository {
     return Promise.resolve([...this.reservas.values()]);
   }
   listarPasajeros(_reservaId: string) {
-    return Promise.resolve(this.pasajeros);
+    return Promise.resolve([...this.pasajeros]);
   }
   buscarTitular(reservaId: string) {
     return Promise.resolve(
@@ -55,6 +56,24 @@ export class RepoFake implements ReservaRepository {
     const p = { id: `p-${this.pasajeros.length + 1}`, ...datos } as Pasajero;
     this.pasajeros.push(p);
     return Promise.resolve(p);
+  }
+  guardarPasajero(pasajero: Pasajero) {
+    return Promise.resolve(pasajero);
+  }
+  listarTitularesPorDocumentoIdx(documentoIdx: string) {
+    return Promise.resolve(
+      this.pasajeros.filter((p) => p.documento_idx === documentoIdx && p.es_titular),
+    );
+  }
+  tarifas: Tarifa[] = [];
+  listarTarifas(fechaTourId: string) {
+    return Promise.resolve(this.tarifas.filter((t) => t.fecha_tour_id === fechaTourId));
+  }
+  buscarReservaPorCorreoVerificado(reservaIds: string[], correo: string) {
+    const ids = new Set(reservaIds);
+    return Promise.resolve(
+      [...this.reservas.values()].find((r) => ids.has(r.id) && r.correo_verificado === correo) ?? null,
+    );
   }
   listarEnlaces(_reservaId: string) {
     return Promise.resolve(this.enlaces);
@@ -145,6 +164,10 @@ export class SmFake {
   resolverPorToken(_token: string) {
     if (!this.resolucion) return Promise.reject(new Error('resolucion no configurada'));
     return Promise.resolve(this.resolucion);
+  }
+  ventana = new Date('2027-01-01T00:00:00Z');
+  ventanaInactividad() {
+    return Promise.resolve(this.ventana);
   }
   transicionar(id: string, evento: string, actor: unknown, ctx?: unknown) {
     if (this.errorEnTransicion) return Promise.reject(this.errorEnTransicion);

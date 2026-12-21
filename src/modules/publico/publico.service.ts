@@ -35,6 +35,7 @@ import { sha256Hex, verificarEnlaceVoucher } from '../../common/crypto.util';
 import { cifrarTexto, descifrarONull, indiceDocumento, ultimos4 } from '../../common/datos-sensibles';
 import { ReservaStateMachine } from '../reservas/reserva-state-machine';
 import { IniciarRegistroUC } from './application/iniciar-registro';
+import { GuardarTitularUC } from './application/guardar-titular';
 import { ConfiguracionService } from '../configuracion/configuracion.service';
 import { CuposService } from '../cupos/cupos.service';
 import { PagosService } from '../pagos/pagos.service';
@@ -127,6 +128,7 @@ export class PublicoService {
     private readonly correo: EmailOtpService,
     private readonly comprobanteService: ComprobanteService,
     private readonly iniciarRegistroUC: IniciarRegistroUC,
+    private readonly guardarTitularUC: GuardarTitularUC,
     @Inject(RELOJ) private readonly reloj: Reloj,
   ) {}
 
@@ -647,6 +649,13 @@ export class PublicoService {
   }
 
   async guardarTitular(token: string, body: Record<string, unknown>, version?: number) {
+    if (this.config.get('caFlags', { infer: true })?.UC_PUBLICO_TITULAR) {
+      return this.guardarTitularUC.ejecutar(token, body, version);
+    }
+    return this.guardarTitularLegacy(token, body, version);
+  }
+
+  private async guardarTitularLegacy(token: string, body: Record<string, unknown>, version?: number) {
     const { reserva } = await this.stateMachine.resolverPorToken(token);
     const ctx = await this.cargarContexto(reserva.id);
     this.validarAbierta(ctx);
