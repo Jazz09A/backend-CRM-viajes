@@ -3,10 +3,21 @@ import type {
   FechaTour,
   Pasajero,
   Reserva,
+  ReservaEstadoHistorial,
   Tour,
   TourFormVersion,
+  Voucher,
 } from '../../../../database/entities';
-import type { CupoGateway, FiltroListadoReservas, ReservaRepository } from '../ports';
+import type {
+  ConfiguracionGateway,
+  CupoGateway,
+  FiltroListadoReservas,
+  HandleTx,
+  OutboxPort,
+  ReservaRepository,
+  ReservaTxRepo,
+  UnidadTrabajo,
+} from '../ports';
 
 export class RepoFake implements ReservaRepository {
   reservas = new Map<string, Reserva>();
@@ -41,6 +52,17 @@ export class RepoFake implements ReservaRepository {
   revocarEnlacesVigentes(reservaId: string, en: Date, por: string) {
     this.revocados.push({ reservaId, en, por });
     return Promise.resolve();
+  }
+  crearEnlace(datos: Partial<EnlaceReserva>) {
+    const e = { id: `e-${this.enlaces.length + 1}`, ...datos } as EnlaceReserva;
+    this.enlaces.push(e);
+    return Promise.resolve(e);
+  }
+  buscarEnlacePorHash(hash: string) {
+    return Promise.resolve(this.enlaces.find((e) => e.token_hash === hash) ?? null);
+  }
+  guardarEnlace(enlace: EnlaceReserva) {
+    return Promise.resolve(enlace);
   }
   buscarFechaTour(id: string) {
     return Promise.resolve(this.fechas.get(id) ?? null);
@@ -80,6 +102,24 @@ export class CuposFake implements CupoGateway {
   }
 }
 
+export class ConfigFake implements ConfiguracionGateway {
+  valores: Record<string, unknown> = {};
+  obtener(clave: string) {
+    return Promise.resolve(this.valores[clave] ?? null);
+  }
+  obtenerOpcional(clave: string) {
+    return Promise.resolve(clave in this.valores ? this.valores[clave] : undefined);
+  }
+}
+
+export class OutboxFake implements OutboxPort {
+  eventos: { tipo: string; payload: Record<string, unknown> }[] = [];
+  publicar(_tx: HandleTx, tipo: string, payload: Record<string, unknown>) {
+    this.eventos.push({ tipo, payload });
+    return Promise.resolve();
+  }
+}
+
 export class SmFake {
   enlacesCreados: string[] = [];
   transiciones: { id: string; evento: string; actor: unknown; ctx: unknown }[] = [];
@@ -95,6 +135,60 @@ export class SmFake {
     if (this.errorEnTransicion) return Promise.reject(this.errorEnTransicion);
     this.transiciones.push({ id, evento, actor, ctx });
     return Promise.resolve({ id, estado: 'cancelada' } as Reserva);
+  }
+}
+
+/** Repo con alcance de tx: comparte el estado de un RepoFake existente. */
+export class TxRepoFake implements ReservaTxRepo {
+  constructor(private readonly repo: RepoFake) {}
+
+  firmasInvalidadas: { reservaId: string; en: Date; motivo: string }[] = [];
+  enlacesRevocados: { reservaId: string; en: Date }[] = [];
+  vouchersInvalidados: string[] = [];
+  vouchersCreados: Voucher[] = [];
+  historial: Partial<ReservaEstadoHistorial>[] = [];
+  contador = 0;
+
+  buscarBloqueada(id: string) {
+    return this.repo.buscarReserva(id);
+  }
+  guardarReserva(reserva: Reserva) {
+    return this.repo.guardarReserva(reserva);
+  }
+  registrarHistorial(datos: Partial<ReservaEstadoHistorial>) {
+    this.historial.push(datos);
+    return Promise.resolve();
+  }
+  invalidarFirmas(reservaId: string, en: Date, motivo: string) {
+    this.firmasInvalidadas.push({ reservaId, en, motivo });
+    return Promise.resolve();
+  }
+  revocarEnlaces(reservaId: string, en: Date) {
+    this.enlacesRevocados.push({ reservaId, en });
+    return Promise.resolve();
+  }
+  invalidarVouchers(reservaId: string) {
+    this.vouchersInvalidados.push(reservaId);
+    return Promise.resolve();
+  }
+  crearVoucher(datos: Partial<Voucher>) {
+    const v = { id: `v-${this.vouchersCreados.length + 1}`, ...datos } as Voucher;
+    this.vouchersCreados.push(v);
+    return Promise.resolve(v);
+  }
+  siguienteCodigo() {
+    this.contador += 1;
+    return Promise.resolve(this.contador);
+  }
+}
+
+export class UnidadTrabajoFake implements UnidadTrabajo {
+  constructor(
+    readonly repo: RepoFake,
+    readonly tx: TxRepoFake = new TxRepoFake(repo),
+  ) {}
+  ejecutar<T>(fn: (tx: HandleTx, repo: ReservaTxRepo) => Promise<T>): Promise<T> {
+    return fn({}, this.tx);
   }
 }
 
