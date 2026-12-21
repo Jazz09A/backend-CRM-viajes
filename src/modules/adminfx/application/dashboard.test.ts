@@ -34,8 +34,8 @@ describe('DashboardUC', () => {
     ];
     gw.confirmar = [reservaDe({ id: 'r9', ref_corta: 'ABC123' })];
     gw.expiran = [
-      reservaDe({ id: 'r7', ref_corta: 'EXP001', estado: 'en_registro', expira_en: '2026-12-16T00:00:00Z' }),
-      reservaDe({ id: 'r8', ref_corta: 'EXP002', estado: 'confirmada', expira_en: '2026-12-16T00:00:00Z' }), // cerrada: fuera
+      reservaDe({ id: 'r7', ref_corta: 'EXP001', estado: 'en_registro', expira_en: new Date('2026-12-16T00:00:00Z') }),
+      reservaDe({ id: 'r8', ref_corta: 'EXP002', estado: 'confirmada', expira_en: new Date('2026-12-16T00:00:00Z') }), // cerrada: fuera
     ];
 
     const uc = new DashboardUC(gw, RELOJ);
