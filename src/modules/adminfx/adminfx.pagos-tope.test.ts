@@ -110,6 +110,8 @@ describe('AdminFxService · tope de abonos', () => {
           recibos.push(id);
         },
       } as never,
+      {} as never,
+      {} as never,
     );
   });
 

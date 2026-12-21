@@ -1,6 +1,10 @@
 import { Module } from '@nestjs/common';
 import { AdminFxController } from './adminfx.controller';
 import { AdminFxService } from './adminfx.service';
+import { DashboardUC } from './application/dashboard';
+import { DASHBOARD_GW, type DashboardGateway } from './application/ports';
+import { TypeOrmDashboardGateway } from './infrastructure/typeorm-dashboard.gateway';
+import { RELOJ, type Reloj } from '../../common/reloj';
 import { ConfiguracionModule } from '../configuracion/configuracion.module';
 import { CatalogoModule } from '../catalogo/catalogo.module';
 import { CuposModule } from '../cupos/cupos.module';
@@ -26,6 +30,14 @@ import { VouchersModule } from '../vouchers/vouchers.module';
     VouchersModule,
   ],
   controllers: [AdminFxController],
-  providers: [AdminFxService],
+  providers: [
+    AdminFxService,
+    { provide: DASHBOARD_GW, useClass: TypeOrmDashboardGateway },
+    {
+      provide: DashboardUC,
+      useFactory: (gw: DashboardGateway, reloj: Reloj) => new DashboardUC(gw, reloj),
+      inject: [DASHBOARD_GW, RELOJ],
+    },
+  ],
 })
 export class AdminFxModule {}
