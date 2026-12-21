@@ -6,12 +6,13 @@ import {
   FechaTour,
   Pasajero,
   Reserva,
+  Tarifa,
   Tour,
   TourFormVersion,
 } from '../../../database/entities';
 import { TypeOrmReservaRepository } from './typeorm-reserva.repository';
 
-const ENTIDADES = [Reserva, EnlaceReserva, Pasajero, FechaTour, Tour, TourFormVersion];
+const ENTIDADES = [Reserva, EnlaceReserva, Pasajero, FechaTour, Tour, TourFormVersion, Tarifa];
 
 describe('TypeOrmReservaRepository', () => {
   let ds: DataSource;
@@ -34,6 +35,7 @@ describe('TypeOrmReservaRepository', () => {
       tabla(FechaTour),
       tabla(Tour),
       tabla(TourFormVersion),
+      tabla(Tarifa),
     );
   });
 

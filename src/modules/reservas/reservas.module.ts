@@ -6,6 +6,7 @@ import {
   Pasajero,
   Reserva,
   ReservaEstadoHistorial,
+  Tarifa,
   Tour,
   TourFormVersion,
   Voucher,
@@ -47,6 +48,7 @@ import { ConfiguracionGatewayAdapter } from './infrastructure/configuracion-gate
       TourFormVersion,
       ReservaEstadoHistorial,
       Voucher,
+      Tarifa,
     ]),
     CuposModule,
     ConfiguracionModule,
@@ -96,6 +98,6 @@ import { ConfiguracionGatewayAdapter } from './infrastructure/configuracion-gate
       inject: [RESERVA_REPO, RELOJ],
     },
   ],
-  exports: [ReservasService, ReservaStateMachine, RESERVA_REPO],
+  exports: [ReservasService, ReservaStateMachine, RESERVA_REPO, CONFIG_GW],
 })
 export class ReservasModule {}
