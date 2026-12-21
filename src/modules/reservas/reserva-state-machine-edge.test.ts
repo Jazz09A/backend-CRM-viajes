@@ -14,7 +14,8 @@ import {
   Voucher,
   TODAS_ENTIDADES,
 } from '../../database/entities';
-import { ReservaStateMachine, type Actor } from './reserva-state-machine';
+import { type Actor } from './reserva-state-machine';
+import { ReservaStateMachineLegacy } from './infrastructure/reserva-state-machine.legacy';
 import { CuposService } from '../cupos/cupos.service';
 import { hashToken } from '../../common/crypto.util';
 import type { ConfiguracionGateway } from './application/ports';
@@ -29,7 +30,7 @@ import { RelojFijo } from '../../common/reloj';
  */
 describe('ReservaStateMachine · edge cases', () => {
   let ds: DataSource;
-  let sm: ReservaStateMachine;
+  let sm: ReservaStateMachineLegacy;
   const reloj = new RelojFijo(new Date());
   let fechaId = '';
   let secuencia = 0;
@@ -115,7 +116,7 @@ describe('ReservaStateMachine · edge cases', () => {
     });
     await ds.initialize();
     const cupos = new CuposService(ds, repo(FechaTour), repo(CupoOpcion), repo(CupoMovimiento));
-    sm = new ReservaStateMachine(ds, repo(Reserva), repo(EnlaceReserva), repo(ReservaEstadoHistorial), cupos, config, new TypeOrmOutboxPublisher(reloj), reloj);
+    sm = new ReservaStateMachineLegacy(ds, repo(Reserva), repo(EnlaceReserva), repo(ReservaEstadoHistorial), cupos, config, new TypeOrmOutboxPublisher(reloj), reloj);
   });
 
   after(async () => {

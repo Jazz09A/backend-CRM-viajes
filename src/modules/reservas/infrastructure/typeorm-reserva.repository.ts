@@ -66,6 +66,18 @@ export class TypeOrmReservaRepository implements ReservaRepository {
     );
   }
 
+  crearEnlace(datos: Partial<EnlaceReserva>) {
+    return this.enlaces.save(this.enlaces.create(datos));
+  }
+
+  buscarEnlacePorHash(hash: string) {
+    return this.enlaces.findOne({ where: { token_hash: hash } });
+  }
+
+  guardarEnlace(enlace: EnlaceReserva) {
+    return this.enlaces.save(enlace);
+  }
+
   buscarFechaTour(id: string) {
     return this.fechas.findOne({ where: { id } });
   }

@@ -3,18 +3,33 @@ import type {
   FechaTour,
   Pasajero,
   Reserva,
+  ReservaEstadoHistorial,
   Tour,
   TourFormVersion,
+  Voucher,
 } from '../../../database/entities';
+import type { ActorTipo } from '../../../database/entities/soporte.entities';
 import type { OpcionCupo } from '../../cupos/cupos.service';
 
 export const RESERVA_REPO = 'RESERVA_REPO';
 export const CUPO_GW = 'CUPO_GW';
 export const CONFIG_GW = 'CONFIG_GW';
 export const OUTBOX_PORT = 'OUTBOX_PORT';
+export const UNIDAD_TRABAJO = 'UNIDAD_TRABAJO';
 
 /** Handle opaco de la transacción en curso: lo produce y lo consume el adaptador (hoy EntityManager). */
 export type HandleTx = unknown;
+
+export interface Actor {
+  tipo: ActorTipo;
+  id?: string | null;
+}
+
+export interface ContextoTransicion {
+  requestId?: string;
+  motivo?: string;
+  datos?: Record<string, unknown>;
+}
 
 export interface FiltroListadoReservas {
   fechaTourId?: string;
@@ -32,6 +47,9 @@ export interface ReservaRepository {
   listarPasajeros(reservaId: string): Promise<Pasajero[]>;
   listarEnlaces(reservaId: string): Promise<EnlaceReserva[]>;
   revocarEnlacesVigentes(reservaId: string, revocadoEn: Date, revocadoPor: string): Promise<void>;
+  crearEnlace(datos: Partial<EnlaceReserva>): Promise<EnlaceReserva>;
+  buscarEnlacePorHash(hash: string): Promise<EnlaceReserva | null>;
+  guardarEnlace(enlace: EnlaceReserva): Promise<EnlaceReserva>;
   buscarFechaTour(id: string): Promise<FechaTour | null>;
   buscarTour(id: string): Promise<Tour | null>;
   buscarFormVersionPublicada(tourId: string): Promise<TourFormVersion | null>;
@@ -74,4 +92,21 @@ export interface ConfiguracionGateway {
 
 export interface OutboxPort {
   publicar(tx: HandleTx, tipo: string, payload: Record<string, unknown>): Promise<void>;
+}
+
+/** Escrituras del agregado reserva que solo existen dentro de una transacción. */
+export interface ReservaTxRepo {
+  buscarBloqueada(id: string): Promise<Reserva | null>;
+  guardarReserva(reserva: Reserva): Promise<Reserva>;
+  registrarHistorial(datos: Partial<ReservaEstadoHistorial>): Promise<void>;
+  invalidarFirmas(reservaId: string, invalidadaEn: Date, motivo: string): Promise<void>;
+  revocarEnlaces(reservaId: string, revocadoEn: Date): Promise<void>;
+  invalidarVouchers(reservaId: string): Promise<void>;
+  crearVoucher(datos: Partial<Voucher>): Promise<Voucher>;
+  siguienteCodigo(anio: number): Promise<number>;
+}
+
+/** Orquesta la transacción: la regla recibe un repo con alcance de tx y el handle opaco. */
+export interface UnidadTrabajo {
+  ejecutar<T>(fn: (tx: HandleTx, repo: ReservaTxRepo) => Promise<T>): Promise<T>;
 }
