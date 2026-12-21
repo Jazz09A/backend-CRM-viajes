@@ -38,6 +38,7 @@ import { IniciarRegistroUC } from './application/iniciar-registro';
 import { GuardarTitularUC } from './application/guardar-titular';
 import { ConfirmarResumenUC } from './application/confirmar-resumen';
 import { FirmarUC } from './application/firmar';
+import { ReportarPagoUC } from './application/reportar-pago';
 import { ConfiguracionService } from '../configuracion/configuracion.service';
 import { CuposService } from '../cupos/cupos.service';
 import { PagosService } from '../pagos/pagos.service';
@@ -133,6 +134,7 @@ export class PublicoService {
     private readonly guardarTitularUC: GuardarTitularUC,
     private readonly confirmarResumenUC: ConfirmarResumenUC,
     private readonly firmarUC: FirmarUC,
+    private readonly reportarPagoUC: ReportarPagoUC,
     @Inject(RELOJ) private readonly reloj: Reloj,
   ) {}
 
@@ -1755,6 +1757,9 @@ export class PublicoService {
   }
 
   async reportarPago(token: string, body: Record<string, unknown>, _idem?: string) {
+    if (this.config.get('caFlags', { infer: true })?.UC_PUBLICO_PAGO) {
+      return this.reportarPagoUC.ejecutar(token, body, _idem);
+    }
     const { reserva } = await this.stateMachine.resolverPorToken(token);
     const ctx = await this.cargarContexto(reserva.id);
     this.validarAbierta(ctx);
