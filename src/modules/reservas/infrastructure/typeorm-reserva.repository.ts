@@ -70,6 +70,10 @@ export class TypeOrmReservaRepository implements ReservaRepository {
     return this.pasajeros.save(pasajero);
   }
 
+  async guardarPasajeros(pasajeros: Pasajero[]) {
+    await this.pasajeros.save(pasajeros);
+  }
+
   listarTitularesPorDocumentoIdx(documentoIdx: string) {
     return this.pasajeros.find({
       where: { documento_idx: documentoIdx, es_titular: true },

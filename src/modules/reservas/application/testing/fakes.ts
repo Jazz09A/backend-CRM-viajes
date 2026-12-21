@@ -60,6 +60,9 @@ export class RepoFake implements ReservaRepository {
   guardarPasajero(pasajero: Pasajero) {
     return Promise.resolve(pasajero);
   }
+  guardarPasajeros(_pasajeros: Pasajero[]) {
+    return Promise.resolve();
+  }
   listarTitularesPorDocumentoIdx(documentoIdx: string) {
     return Promise.resolve(
       this.pasajeros.filter((p) => p.documento_idx === documentoIdx && p.es_titular),

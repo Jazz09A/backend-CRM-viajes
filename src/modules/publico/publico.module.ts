@@ -36,6 +36,9 @@ import { EnlaceAuthGuard } from './enlace-auth.guard';
 import { OtpLimiteGuard } from './otp-limite.guard';
 import { IniciarRegistroUC } from './application/iniciar-registro';
 import { GuardarTitularUC } from './application/guardar-titular';
+import { ConfirmarResumenUC } from './application/confirmar-resumen';
+import { CONTEXTO_GW, IDEMPOTENCIA_GW, type ContextoGateway, type IdempotenciaGateway } from './application/contexto';
+import { TypeOrmContextoGateway, TypeOrmIdempotenciaGateway } from './infrastructure/typeorm-contexto.gateway';
 import { ReservaStateMachine } from '../reservas/reserva-state-machine';
 import { EmailOtpService } from '../correo/otp.service';
 import {
@@ -102,6 +105,8 @@ import { RELOJ, type Reloj } from '../../common/reloj';
         new IniciarRegistroUC(repo, sm, reloj),
       inject: [RESERVA_REPO, ReservaStateMachine, RELOJ],
     },
+    { provide: CONTEXTO_GW, useClass: TypeOrmContextoGateway },
+    { provide: IDEMPOTENCIA_GW, useClass: TypeOrmIdempotenciaGateway },
     {
       provide: GuardarTitularUC,
       useFactory: (
@@ -114,6 +119,18 @@ import { RELOJ, type Reloj } from '../../common/reloj';
         reloj: Reloj,
       ) => new GuardarTitularUC(repo, sm, clientes, archivos, config, correo, reloj),
       inject: [RESERVA_REPO, ReservaStateMachine, CLIENTE_GW, PUBLICO_ARCHIVO_GW, CONFIG_GW, CORREO_ESTADO, RELOJ],
+    },
+    {
+      provide: ConfirmarResumenUC,
+      useFactory: (
+        ctxGw: ContextoGateway,
+        repo: ReservaRepository,
+        idem: IdempotenciaGateway,
+        sm: ReservaStateMachine,
+        config: ConfiguracionGateway,
+        reloj: Reloj,
+      ) => new ConfirmarResumenUC(ctxGw, repo, idem, sm, config, reloj),
+      inject: [CONTEXTO_GW, RESERVA_REPO, IDEMPOTENCIA_GW, ReservaStateMachine, CONFIG_GW, RELOJ],
     },
   ],
 })

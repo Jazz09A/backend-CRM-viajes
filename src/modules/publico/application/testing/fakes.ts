@@ -1,5 +1,6 @@
 import type { Cliente } from '../../../../database/entities';
 import type { ArchivoGateway, ClienteGateway, CorreoEstado } from '../ports';
+import type { ContextoFlujo, ContextoGateway, IdempotenciaGateway } from '../contexto';
 
 export class ClienteFake implements ClienteGateway {
   clientes: Cliente[] = [];
@@ -36,4 +37,22 @@ export class ArchivoFake implements ArchivoGateway {
 
 export class CorreoEstadoFake implements CorreoEstado {
   constructor(public habilitado = false) {}
+}
+
+export class ContextoFake implements ContextoGateway {
+  ctx!: ContextoFlujo;
+  cargar() {
+    return Promise.resolve(this.ctx);
+  }
+}
+
+export class IdempotenciaFake implements IdempotenciaGateway {
+  store = new Map<string, Record<string, unknown>>();
+  respuesta(claveAmbito: string) {
+    return Promise.resolve(this.store.get(claveAmbito) ?? null);
+  }
+  guardar(claveAmbito: string, _reservaId: string, _endpoint: string, respuesta: Record<string, unknown>) {
+    if (!this.store.has(claveAmbito)) this.store.set(claveAmbito, respuesta);
+    return Promise.resolve();
+  }
 }
