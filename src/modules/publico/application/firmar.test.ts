@@ -45,7 +45,7 @@ const ctxDe = (reserva: Reserva): ContextoFlujo =>
     config: new Map<string, unknown>(),
     politica: null,
     tasa: null,
-  }) as ContextoFlujo;
+  }) as unknown as ContextoFlujo;
 
 const versionDe = (): PlantillaTerminosVersion =>
   ({ id: 'tv-1', contenido: 'Texto de términos', hash_sha256: 'hash-version', estado: 'publicada' }) as PlantillaTerminosVersion;
