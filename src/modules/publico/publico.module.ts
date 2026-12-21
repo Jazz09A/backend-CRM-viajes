@@ -38,6 +38,8 @@ import { IniciarRegistroUC } from './application/iniciar-registro';
 import { GuardarTitularUC } from './application/guardar-titular';
 import { ConfirmarResumenUC } from './application/confirmar-resumen';
 import { FirmarUC } from './application/firmar';
+import { ReportarPagoUC } from './application/reportar-pago';
+import { TypeOrmPagoGateway } from './infrastructure/typeorm-pago.gateway';
 import { CONTEXTO_GW, IDEMPOTENCIA_GW, type ContextoGateway, type IdempotenciaGateway } from './application/contexto';
 import { TypeOrmContextoGateway, TypeOrmIdempotenciaGateway } from './infrastructure/typeorm-contexto.gateway';
 import { VouchersService } from '../vouchers/vouchers.service';
@@ -54,9 +56,11 @@ import {
   CORREO_ESTADO,
   PUBLICO_ARCHIVO_GW,
   VOUCHER_GW,
+  PAGO_GW,
   type ArchivoGateway,
   type ClienteGateway,
   type CorreoEstado,
+  type PagoGateway,
   type VoucherGateway,
 } from './application/ports';
 import { PublicoArchivoGateway, TypeOrmClienteGateway } from './infrastructure/publico.gateways';
@@ -150,6 +154,19 @@ import { RELOJ, type Reloj } from '../../common/reloj';
         reloj: Reloj,
       ) => new FirmarUC(ctxGw, repo, idem, sm, config, archivos, vouchers, reloj),
       inject: [CONTEXTO_GW, RESERVA_REPO, IDEMPOTENCIA_GW, ReservaStateMachine, CONFIG_GW, PUBLICO_ARCHIVO_GW, VOUCHER_GW, RELOJ],
+    },
+    { provide: PAGO_GW, useClass: TypeOrmPagoGateway },
+    {
+      provide: ReportarPagoUC,
+      useFactory: (
+        ctxGw: ContextoGateway,
+        sm: ReservaStateMachine,
+        config: ConfiguracionGateway,
+        archivos: ArchivoGateway,
+        pagos: PagoGateway,
+        reloj: Reloj,
+      ) => new ReportarPagoUC(ctxGw, sm, config, archivos, pagos, reloj),
+      inject: [CONTEXTO_GW, ReservaStateMachine, CONFIG_GW, PUBLICO_ARCHIVO_GW, PAGO_GW, RELOJ],
     },
   ],
 })

@@ -1,5 +1,5 @@
-import type { Cliente } from '../../../../database/entities';
-import type { ArchivoGateway, ClienteGateway, CorreoEstado, VoucherGateway } from '../ports';
+import type { Cliente, MetodoPago, Pago } from '../../../../database/entities';
+import type { ArchivoGateway, ClienteGateway, CorreoEstado, PagoGateway, VoucherGateway } from '../ports';
 import type { ContextoFlujo, ContextoGateway, IdempotenciaGateway } from '../contexto';
 
 export class ClienteFake implements ClienteGateway {
@@ -50,6 +50,41 @@ export class VoucherFake implements VoucherGateway {
   procesadas: string[] = [];
   procesarPendienteEnSegundoPlano(reservaId: string) {
     this.procesadas.push(reservaId);
+    return Promise.resolve();
+  }
+}
+
+export class PagoFake implements PagoGateway {
+  metodos: MetodoPago[] = [];
+  pagos: Pago[] = [];
+  recalculadas: string[] = [];
+  comprobantes: string[] = [];
+  fallarComprobante = false;
+  private seq = 0;
+
+  buscarMetodoActivo(clave: string) {
+    return Promise.resolve(this.metodos.find((m) => m.clave === clave && m.activo) ?? null);
+  }
+  buscarPagoDuplicado(metodoClave: string, referenciaNorm: string, excluirReservaId: string) {
+    const claves = new Set(this.metodos.filter((m) => m.clave === metodoClave).map((m) => m.id));
+    return Promise.resolve(
+      this.pagos.find(
+        (p) => claves.has(p.metodo_id) && p.referencia_norm === referenciaNorm && p.reserva_id !== excluirReservaId && p.estado !== 'anulado',
+      ) ?? null,
+    );
+  }
+  crearPago(datos: Partial<Pago>) {
+    const pago = { id: `pago-${++this.seq}`, ...datos } as Pago;
+    this.pagos.push(pago);
+    return Promise.resolve(pago);
+  }
+  recalcularEstadoPago(reservaId: string) {
+    this.recalculadas.push(reservaId);
+    return Promise.resolve();
+  }
+  generarComprobanteEnSegundoPlano(pagoId: string) {
+    if (this.fallarComprobante) return Promise.reject(new Error('pdf caído'));
+    this.comprobantes.push(pagoId);
     return Promise.resolve();
   }
 }
