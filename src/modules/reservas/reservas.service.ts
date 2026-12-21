@@ -8,6 +8,8 @@ import { RELOJ, Reloj } from '../../common/reloj';
 import { detalleReserva, whatsappUrl } from './application/detalle-reserva';
 import { CrearReservaUC, generarRefCorta } from './application/crear-reserva';
 import { CancelarReservaUC } from './application/cancelar-reserva';
+import { RegenerarEnlaceUC } from './application/regenerar-enlace';
+import { ExtenderHoldUC } from './application/extender-hold';
 import {
   CUPO_GW,
   RESERVA_REPO,
@@ -25,6 +27,8 @@ export class ReservasService {
     @Inject(RELOJ) private readonly reloj: Reloj,
     private readonly crearUC: CrearReservaUC,
     private readonly cancelarUC: CancelarReservaUC,
+    private readonly regenerarEnlaceUC: RegenerarEnlaceUC,
+    private readonly extenderHoldUC: ExtenderHoldUC,
     private readonly config: ConfigService<AppConfig, true>,
   ) {}
 
@@ -129,7 +133,14 @@ export class ReservasService {
     return this.detalle(id);
   }
 
-  async regenerarEnlace(id: string, usuarioId: string) {
+  regenerarEnlace(id: string, usuarioId: string) {
+    if (this.config.get('caFlags', { infer: true }).UC_RESERVAS_ENLACES) {
+      return this.regenerarEnlaceUC.ejecutar(id, usuarioId);
+    }
+    return this.regenerarEnlaceLegacy(id, usuarioId);
+  }
+
+  private async regenerarEnlaceLegacy(id: string, usuarioId: string) {
     const reserva = await this.repo.buscarReserva(id);
     if (!reserva) throw DomainError.noEncontrado('Reserva');
     await this.repo.revocarEnlacesVigentes(id, this.reloj.ahora(), usuarioId);
@@ -137,7 +148,14 @@ export class ReservasService {
     return { enlace: { token, url: `/r/${token}` }, whatsapp_url: whatsappUrl(token, id) };
   }
 
-  async extenderHold(id: string, horas: number, _motivo: string, _usuarioId: string) {
+  extenderHold(id: string, horas: number, motivo: string, usuarioId: string) {
+    if (this.config.get('caFlags', { infer: true }).UC_RESERVAS_ENLACES) {
+      return this.extenderHoldUC.ejecutar(id, horas, motivo, usuarioId);
+    }
+    return this.extenderHoldLegacy(id, horas, motivo, usuarioId);
+  }
+
+  private async extenderHoldLegacy(id: string, horas: number, _motivo: string, _usuarioId: string) {
     const reserva = await this.repo.buscarReserva(id);
     if (!reserva) throw DomainError.noEncontrado('Reserva');
     if (reserva.cupo_estado !== 'retenido' || !reserva.expira_en) {
