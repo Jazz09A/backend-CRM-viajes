@@ -7,6 +7,7 @@ import { ReservaStateMachine } from './reserva-state-machine';
 import { RELOJ, Reloj } from '../../common/reloj';
 import { detalleReserva, whatsappUrl } from './application/detalle-reserva';
 import { CrearReservaUC, generarRefCorta } from './application/crear-reserva';
+import { CancelarReservaUC } from './application/cancelar-reserva';
 import {
   CUPO_GW,
   RESERVA_REPO,
@@ -23,6 +24,7 @@ export class ReservasService {
     private readonly stateMachine: ReservaStateMachine,
     @Inject(RELOJ) private readonly reloj: Reloj,
     private readonly crearUC: CrearReservaUC,
+    private readonly cancelarUC: CancelarReservaUC,
     private readonly config: ConfigService<AppConfig, true>,
   ) {}
 
@@ -111,7 +113,10 @@ export class ReservasService {
     return detalleReserva(this.repo, id);
   }
 
-  async cancelar(id: string, dto: { origen: 'cliente' | 'agencia' | 'fuerza_mayor'; motivo: string; forzar?: boolean }, usuarioId: string) {
+  cancelar(id: string, dto: { origen: 'cliente' | 'agencia' | 'fuerza_mayor'; motivo: string; forzar?: boolean }, usuarioId: string) {
+    if (this.config.get('caFlags', { infer: true }).UC_RESERVAS_CANCELAR) {
+      return this.cancelarUC.ejecutar(id, dto, usuarioId);
+    }
     return this.stateMachine.transicionar(id, 'cancelar', { tipo: 'usuario', id: usuarioId }, {
       motivo: dto.motivo,
       datos: { origen: dto.origen },

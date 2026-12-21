@@ -8,6 +8,7 @@ import { ReservasService } from '../reservas.service';
 import type { ReservaStateMachine } from '../reserva-state-machine';
 import type { Reserva, Tour, TourFormVersion } from '../../../database/entities';
 import { CrearReservaUC } from './crear-reserva';
+import { CancelarReservaUC } from './cancelar-reserva';
 import { AHORA, CuposFake, fechaPublicada, RepoFake, SmFake } from './testing/fakes';
 
 /**
@@ -20,6 +21,7 @@ const armar = (flags: Record<string, boolean> = {}) => {
   const sm = new SmFake();
   const reloj = new RelojFijo(AHORA);
   const crearUC = new CrearReservaUC(repo, cupos, sm, reloj);
+  const cancelarUC = new CancelarReservaUC(sm);
   const config = { get: () => flags } as unknown as ConfigService<AppConfig, true>;
   const service = new ReservasService(
     repo,
@@ -27,6 +29,7 @@ const armar = (flags: Record<string, boolean> = {}) => {
     sm as unknown as ReservaStateMachine,
     reloj,
     crearUC,
+    cancelarUC,
     config,
   );
   repo.tours.set('t-1', { id: 't-1', nombre: 'Tour' } as Tour);

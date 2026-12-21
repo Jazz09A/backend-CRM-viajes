@@ -17,6 +17,7 @@ import { ReservasService } from './reservas.service';
 import { ReservaStateMachine } from './reserva-state-machine';
 import { RELOJ, type Reloj } from '../../common/reloj';
 import { CrearReservaUC } from './application/crear-reserva';
+import { CancelarReservaUC } from './application/cancelar-reserva';
 import { CONFIG_GW, CUPO_GW, OUTBOX_PORT, RESERVA_REPO } from './application/ports';
 import type { CupoGateway, ReservaRepository } from './application/ports';
 import { TypeOrmReservaRepository } from './infrastructure/typeorm-reserva.repository';
@@ -52,6 +53,11 @@ import { ConfiguracionGatewayAdapter } from './infrastructure/configuracion-gate
       useFactory: (repo: ReservaRepository, cupos: CupoGateway, sm: ReservaStateMachine, reloj: Reloj) =>
         new CrearReservaUC(repo, cupos, sm, reloj),
       inject: [RESERVA_REPO, CUPO_GW, ReservaStateMachine, RELOJ],
+    },
+    {
+      provide: CancelarReservaUC,
+      useFactory: (sm: ReservaStateMachine) => new CancelarReservaUC(sm),
+      inject: [ReservaStateMachine],
     },
   ],
   exports: [ReservasService, ReservaStateMachine],
