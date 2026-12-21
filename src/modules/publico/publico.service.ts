@@ -36,6 +36,7 @@ import { cifrarTexto, descifrarONull, indiceDocumento, ultimos4 } from '../../co
 import { ReservaStateMachine } from '../reservas/reserva-state-machine';
 import { IniciarRegistroUC } from './application/iniciar-registro';
 import { GuardarTitularUC } from './application/guardar-titular';
+import { ConfirmarResumenUC } from './application/confirmar-resumen';
 import { ConfiguracionService } from '../configuracion/configuracion.service';
 import { CuposService } from '../cupos/cupos.service';
 import { PagosService } from '../pagos/pagos.service';
@@ -129,6 +130,7 @@ export class PublicoService {
     private readonly comprobanteService: ComprobanteService,
     private readonly iniciarRegistroUC: IniciarRegistroUC,
     private readonly guardarTitularUC: GuardarTitularUC,
+    private readonly confirmarResumenUC: ConfirmarResumenUC,
     @Inject(RELOJ) private readonly reloj: Reloj,
   ) {}
 
@@ -1378,6 +1380,13 @@ export class PublicoService {
   }
 
   async confirmarResumen(token: string, body: { version?: number; total_visto_usd?: string; acepta_politica?: boolean }, idem?: string) {
+    if (this.config.get('caFlags', { infer: true })?.UC_PUBLICO_RESUMEN) {
+      return this.confirmarResumenUC.ejecutar(token, body, idem);
+    }
+    return this.confirmarResumenLegacy(token, body, idem);
+  }
+
+  private async confirmarResumenLegacy(token: string, body: { version?: number; total_visto_usd?: string; acepta_politica?: boolean }, idem?: string) {
     const { reserva } = await this.stateMachine.resolverPorToken(token);
 
     // Idempotencia (spec §8.2): un reintento con la misma clave devuelve la

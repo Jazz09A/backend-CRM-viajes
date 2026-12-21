@@ -49,6 +49,7 @@ export interface ReservaRepository {
   buscarTitular(reservaId: string): Promise<Pasajero | null>;
   crearPasajero(datos: Partial<Pasajero>): Promise<Pasajero>;
   guardarPasajero(pasajero: Pasajero): Promise<Pasajero>;
+  guardarPasajeros(pasajeros: Pasajero[]): Promise<void>;
   listarTitularesPorDocumentoIdx(documentoIdx: string): Promise<Pasajero[]>;
   listarTarifas(fechaTourId: string): Promise<Tarifa[]>;
   buscarReservaPorCorreoVerificado(reservaIds: string[], correo: string): Promise<Reserva | null>;

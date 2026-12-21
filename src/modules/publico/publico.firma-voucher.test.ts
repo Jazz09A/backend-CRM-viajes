@@ -92,6 +92,7 @@ function fixture(opts: { firmaExistente?: boolean } = {}) {
     {} as never,
     {} as never,
     {} as never,
+    {} as never,
     new RelojFijo(new Date()),
   );
 
