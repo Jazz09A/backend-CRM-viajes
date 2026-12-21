@@ -1,5 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import type { MetodoPago } from '../../../database/entities';
+import type { ReservaStateMachine } from '../../reservas/reserva-state-machine';
 import { ReportarPagoUC } from './reportar-pago';
 import { RelojFijo } from '../../../common/reloj';
 import { DomainError } from '../../../common/errors';
@@ -42,10 +44,10 @@ function armar(ctx: ContextoFlujo) {
     const archivos = new ArchivoFake();
     const pagos = new PagoFake();
     pagos.metodos.push(
-        { id: 'met-1', clave: 'card', activo: true, solo_operador: false, orden: 1 },
-        { id: 'met-2', clave: 'usdt', activo: true, solo_operador: false, orden: 2 },
+        { id: 'met-1', clave: 'card', activo: true, solo_operador: false, orden: 1 } as MetodoPago,
+        { id: 'met-2', clave: 'usdt', activo: true, solo_operador: false, orden: 2 } as MetodoPago,
     );
-    const uc = new ReportarPagoUC(ctxGw, sm, config, archivos, pagos, RELOJ);
+    const uc = new ReportarPagoUC(ctxGw, sm as unknown as ReservaStateMachine, config, archivos, pagos, RELOJ);
     return { uc, pagos, archivos, sm };
 }
 
