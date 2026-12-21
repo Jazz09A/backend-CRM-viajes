@@ -34,6 +34,10 @@ import { PublicoController } from './publico.controller';
 import { PublicoService } from './publico.service';
 import { EnlaceAuthGuard } from './enlace-auth.guard';
 import { OtpLimiteGuard } from './otp-limite.guard';
+import { IniciarRegistroUC } from './application/iniciar-registro';
+import { ReservaStateMachine } from '../reservas/reserva-state-machine';
+import { RESERVA_REPO, type ReservaRepository } from '../reservas/application/ports';
+import { RELOJ, type Reloj } from '../../common/reloj';
 
 @Module({
   imports: [
@@ -69,6 +73,16 @@ import { OtpLimiteGuard } from './otp-limite.guard';
     CorreoModule,
   ],
   controllers: [PublicoController],
-  providers: [PublicoService, EnlaceAuthGuard, OtpLimiteGuard],
+  providers: [
+    PublicoService,
+    EnlaceAuthGuard,
+    OtpLimiteGuard,
+    {
+      provide: IniciarRegistroUC,
+      useFactory: (repo: ReservaRepository, sm: ReservaStateMachine, reloj: Reloj) =>
+        new IniciarRegistroUC(repo, sm, reloj),
+      inject: [RESERVA_REPO, ReservaStateMachine, RELOJ],
+    },
+  ],
 })
 export class PublicoModule {}

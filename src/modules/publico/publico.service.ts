@@ -34,6 +34,7 @@ import { RELOJ, Reloj } from '../../common/reloj';
 import { sha256Hex, verificarEnlaceVoucher } from '../../common/crypto.util';
 import { cifrarTexto, descifrarONull, indiceDocumento, ultimos4 } from '../../common/datos-sensibles';
 import { ReservaStateMachine } from '../reservas/reserva-state-machine';
+import { IniciarRegistroUC } from './application/iniciar-registro';
 import { ConfiguracionService } from '../configuracion/configuracion.service';
 import { CuposService } from '../cupos/cupos.service';
 import { PagosService } from '../pagos/pagos.service';
@@ -125,6 +126,7 @@ export class PublicoService {
     private readonly vouchersService: VouchersService,
     private readonly correo: EmailOtpService,
     private readonly comprobanteService: ComprobanteService,
+    private readonly iniciarRegistroUC: IniciarRegistroUC,
     @Inject(RELOJ) private readonly reloj: Reloj,
   ) {}
 
@@ -601,6 +603,13 @@ export class PublicoService {
   // -------------------------------------------------------------------------
 
   async iniciar(token: string, body: { acepta_aviso_privacidad?: boolean }) {
+    if (this.config.get('caFlags', { infer: true })?.UC_PUBLICO_INICIAR) {
+      return this.iniciarRegistroUC.ejecutar(token, body);
+    }
+    return this.iniciarLegacy(token, body);
+  }
+
+  private async iniciarLegacy(token: string, body: { acepta_aviso_privacidad?: boolean }) {
     const { reserva, enlace } = await this.stateMachine.resolverPorToken(token);
     if (reserva.estado !== 'enlace_creado') {
       return { reserva_id: reserva.id, ya_iniciada: true };

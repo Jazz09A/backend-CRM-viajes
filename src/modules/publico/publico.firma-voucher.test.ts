@@ -90,6 +90,7 @@ function fixture(opts: { firmaExistente?: boolean } = {}) {
     vouchersService as never,
     { habilitado: true } as never,
     {} as never,
+    {} as never,
     new RelojFijo(new Date()),
   );
 

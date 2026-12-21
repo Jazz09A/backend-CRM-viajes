@@ -46,6 +46,16 @@ export class RepoFake implements ReservaRepository {
   listarPasajeros(_reservaId: string) {
     return Promise.resolve(this.pasajeros);
   }
+  buscarTitular(reservaId: string) {
+    return Promise.resolve(
+      this.pasajeros.find((p) => p.reserva_id === reservaId && p.es_titular) ?? null,
+    );
+  }
+  crearPasajero(datos: Partial<Pasajero>) {
+    const p = { id: `p-${this.pasajeros.length + 1}`, ...datos } as Pasajero;
+    this.pasajeros.push(p);
+    return Promise.resolve(p);
+  }
   listarEnlaces(_reservaId: string) {
     return Promise.resolve(this.enlaces);
   }
@@ -124,12 +134,17 @@ export class SmFake {
   enlacesCreados: string[] = [];
   transiciones: { id: string; evento: string; actor: unknown; ctx: unknown }[] = [];
   errorEnTransicion?: Error;
+  resolucion?: { reserva: Reserva; enlace: EnlaceReserva };
   crearEnlace(reservaId: string) {
     this.enlacesCreados.push(reservaId);
     return Promise.resolve({
       token: 'tok-abc',
       enlace: { expira_en: new Date('2027-01-01T00:00:00Z') } as EnlaceReserva,
     });
+  }
+  resolverPorToken(_token: string) {
+    if (!this.resolucion) return Promise.reject(new Error('resolucion no configurada'));
+    return Promise.resolve(this.resolucion);
   }
   transicionar(id: string, evento: string, actor: unknown, ctx?: unknown) {
     if (this.errorEnTransicion) return Promise.reject(this.errorEnTransicion);
