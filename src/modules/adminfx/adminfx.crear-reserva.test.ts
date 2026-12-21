@@ -132,6 +132,8 @@ describe('AdminFxService.crearReserva (cargos iniciales)', () => {
       {} as never,
       {} as never,
       { generarEnSegundoPlano: async () => undefined } as never,
+      {} as never,
+      {} as never,
     );
   });
 

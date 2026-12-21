@@ -1,4 +1,5 @@
 import { Injectable, HttpStatus } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, IsNull, Repository } from 'typeorm';
 import { createHash } from 'crypto';
@@ -48,6 +49,8 @@ import {
 import { patronBusqueda } from '../../common/sql.util';
 import { CacheTtl } from '../../common/cache-ttl';
 import { ArchivosService } from '../archivos/archivos.service';
+import type { AppConfig } from '../../config/configuration';
+import { DashboardUC } from './application/dashboard';
 import { ReservasService } from '../reservas/reservas.service';
 import { ReservaStateMachine } from '../reservas/reserva-state-machine';
 import { PagosService } from '../pagos/pagos.service';
@@ -165,6 +168,8 @@ export class AdminFxService {
     private readonly archivosService: ArchivosService,
     private readonly vouchersService: VouchersService,
     private readonly comprobanteService: ComprobanteService,
+    private readonly config: ConfigService<AppConfig, true>,
+    private readonly dashboardUC: DashboardUC,
   ) {}
 
   private readonly cacheEstatico = new CacheTtl();
@@ -606,6 +611,9 @@ export class AdminFxService {
   // =========================================================================
 
   async dashboard() {
+    if (this.config.get('caFlags', { infer: true })?.UC_ADMIN_DASHBOARD) {
+      return this.dashboardUC.ejecutar();
+    }
     const ahora = new Date();
     const inicioMes = new Date(ahora.getFullYear(), ahora.getMonth(), 1);
     const inicio12 = new Date(ahora.getFullYear(), ahora.getMonth() - 11, 1);
