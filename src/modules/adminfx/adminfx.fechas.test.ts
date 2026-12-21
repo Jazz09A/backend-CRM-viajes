@@ -110,6 +110,7 @@ describe('AdminFxService.guardarFecha / publicarFecha', () => {
       {} as never,
       {} as never,
       {} as never,
+      { get: () => undefined } as never,
       {} as never,
       {} as never,
     );
