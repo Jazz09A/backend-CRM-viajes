@@ -1,0 +1,77 @@
+import type {
+  EnlaceReserva,
+  FechaTour,
+  Pasajero,
+  Reserva,
+  Tour,
+  TourFormVersion,
+} from '../../../database/entities';
+import type { OpcionCupo } from '../../cupos/cupos.service';
+
+export const RESERVA_REPO = 'RESERVA_REPO';
+export const CUPO_GW = 'CUPO_GW';
+export const CONFIG_GW = 'CONFIG_GW';
+export const OUTBOX_PORT = 'OUTBOX_PORT';
+
+/** Handle opaco de la transacción en curso: lo produce y lo consume el adaptador (hoy EntityManager). */
+export type HandleTx = unknown;
+
+export interface FiltroListadoReservas {
+  fechaTourId?: string;
+  estados?: string[];
+  estadosPago?: string[];
+  q?: string;
+}
+
+/** Agregado reserva (reserva + pasajeros + enlaces) y las lecturas de catálogo que consume. */
+export interface ReservaRepository {
+  buscarReserva(id: string): Promise<Reserva | null>;
+  crearReserva(datos: Partial<Reserva>): Promise<Reserva>;
+  guardarReserva(reserva: Reserva): Promise<Reserva>;
+  listarReservasAdmin(filtro: FiltroListadoReservas): Promise<Reserva[]>;
+  listarPasajeros(reservaId: string): Promise<Pasajero[]>;
+  listarEnlaces(reservaId: string): Promise<EnlaceReserva[]>;
+  revocarEnlacesVigentes(reservaId: string, revocadoEn: Date, revocadoPor: string): Promise<void>;
+  buscarFechaTour(id: string): Promise<FechaTour | null>;
+  buscarTour(id: string): Promise<Tour | null>;
+  buscarFormVersionPublicada(tourId: string): Promise<TourFormVersion | null>;
+}
+
+export interface DisponibilidadCupo {
+  cupos_total: number;
+  sobrecupo_autorizado: number;
+  retenidos: number;
+  vendidos: number;
+  disponible: number;
+}
+
+export interface CupoGateway {
+  disponibilidad(fechaId: string): Promise<DisponibilidadCupo>;
+  retener(
+    fechaId: string,
+    reservaId: string,
+    n: number,
+    opciones?: OpcionCupo[],
+    tipo?: 'hold' | 'ajuste_hold' | 'venta',
+    requestId?: string,
+  ): Promise<boolean>;
+  liberar(
+    fechaId: string,
+    reservaId: string,
+    n: number,
+    opciones?: OpcionCupo[],
+    tipo?: 'liberacion' | 'venta_liberada',
+    requestId?: string,
+    deVendidos?: boolean,
+  ): Promise<void>;
+  vender(fechaId: string, n: number): Promise<void>;
+}
+
+export interface ConfiguracionGateway {
+  obtener(clave: string): Promise<unknown>;
+  obtenerOpcional(clave: string): Promise<unknown>;
+}
+
+export interface OutboxPort {
+  publicar(tx: HandleTx, tipo: string, payload: Record<string, unknown>): Promise<void>;
+}
