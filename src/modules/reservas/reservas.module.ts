@@ -15,7 +15,10 @@ import { ConfiguracionModule } from '../configuracion/configuracion.module';
 import { ReservasController } from './reservas.controller';
 import { ReservasService } from './reservas.service';
 import { ReservaStateMachine } from './reserva-state-machine';
+import { RELOJ, type Reloj } from '../../common/reloj';
+import { CrearReservaUC } from './application/crear-reserva';
 import { CONFIG_GW, CUPO_GW, OUTBOX_PORT, RESERVA_REPO } from './application/ports';
+import type { CupoGateway, ReservaRepository } from './application/ports';
 import { TypeOrmReservaRepository } from './infrastructure/typeorm-reserva.repository';
 import { TypeOrmOutboxPublisher } from './infrastructure/typeorm-outbox.publisher';
 import { CuposGatewayAdapter } from './infrastructure/cupos-gateway.adapter';
@@ -44,6 +47,12 @@ import { ConfiguracionGatewayAdapter } from './infrastructure/configuracion-gate
     { provide: CUPO_GW, useClass: CuposGatewayAdapter },
     { provide: CONFIG_GW, useClass: ConfiguracionGatewayAdapter },
     { provide: OUTBOX_PORT, useClass: TypeOrmOutboxPublisher },
+    {
+      provide: CrearReservaUC,
+      useFactory: (repo: ReservaRepository, cupos: CupoGateway, sm: ReservaStateMachine, reloj: Reloj) =>
+        new CrearReservaUC(repo, cupos, sm, reloj),
+      inject: [RESERVA_REPO, CUPO_GW, ReservaStateMachine, RELOJ],
+    },
   ],
   exports: [ReservasService, ReservaStateMachine],
 })

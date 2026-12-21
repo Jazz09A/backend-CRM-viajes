@@ -1,135 +1,34 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import type { ConfigService } from '@nestjs/config';
+import type { AppConfig } from '../../../config/configuration';
 import { DomainError } from '../../../common/errors';
 import { RelojFijo } from '../../../common/reloj';
 import { ReservasService } from '../reservas.service';
 import type { ReservaStateMachine } from '../reserva-state-machine';
-import type {
-  CupoGateway,
-  FiltroListadoReservas,
-  ReservaRepository,
-} from './ports';
-import type {
-  EnlaceReserva,
-  FechaTour,
-  Pasajero,
-  Reserva,
-  Tour,
-  TourFormVersion,
-} from '../../../database/entities';
+import type { Reserva, Tour, TourFormVersion } from '../../../database/entities';
+import { CrearReservaUC } from './crear-reserva';
+import { AHORA, CuposFake, fechaPublicada, RepoFake, SmFake } from './testing/fakes';
 
 /**
  * Primer caso de uso sin BD: el service se ejerce únicamente a través de los
  * puertos fakeados a mano. No se importa typeorm ni se monta DataSource.
  */
-class RepoFake implements ReservaRepository {
-  reservas = new Map<string, Reserva>();
-  fechas = new Map<string, FechaTour>();
-  tours = new Map<string, Tour>();
-  formVersions: TourFormVersion[] = [];
-  pasajeros: Pasajero[] = [];
-  enlaces: EnlaceReserva[] = [];
-  revocados: { reservaId: string; en: Date; por: string }[] = [];
-
-  buscarReserva(id: string) {
-    return Promise.resolve(this.reservas.get(id) ?? null);
-  }
-  crearReserva(datos: Partial<Reserva>) {
-    const r = { id: `r-${this.reservas.size + 1}`, version: 1, ...datos } as Reserva;
-    this.reservas.set(r.id, r);
-    return Promise.resolve(r);
-  }
-  guardarReserva(reserva: Reserva) {
-    this.reservas.set(reserva.id, reserva);
-    return Promise.resolve(reserva);
-  }
-  listarReservasAdmin(_filtro: FiltroListadoReservas) {
-    return Promise.resolve([...this.reservas.values()]);
-  }
-  listarPasajeros(_reservaId: string) {
-    return Promise.resolve(this.pasajeros);
-  }
-  listarEnlaces(_reservaId: string) {
-    return Promise.resolve(this.enlaces);
-  }
-  revocarEnlacesVigentes(reservaId: string, en: Date, por: string) {
-    this.revocados.push({ reservaId, en, por });
-    return Promise.resolve();
-  }
-  buscarFechaTour(id: string) {
-    return Promise.resolve(this.fechas.get(id) ?? null);
-  }
-  buscarTour(id: string) {
-    return Promise.resolve(this.tours.get(id) ?? null);
-  }
-  buscarFormVersionPublicada(tourId: string) {
-    const pub = this.formVersions
-      .filter((v) => v.tour_id === tourId && v.estado === 'publicada')
-      .sort((a, b) => b.version - a.version);
-    return Promise.resolve(pub[0] ?? null);
-  }
-}
-
-class CuposFake implements CupoGateway {
-  disponible = 5;
-  retenciones: { fechaId: string; n: number }[] = [];
-  disponibilidad() {
-    return Promise.resolve({
-      cupos_total: 10,
-      sobrecupo_autorizado: 0,
-      retenidos: 10 - this.disponible,
-      vendidos: 0,
-      disponible: this.disponible,
-    });
-  }
-  retener(fechaId: string, _reservaId: string, n: number) {
-    this.retenciones.push({ fechaId, n });
-    return Promise.resolve(true);
-  }
-  liberar() {
-    return Promise.resolve();
-  }
-  vender() {
-    return Promise.resolve();
-  }
-}
-
-class SmFake {
-  enlacesCreados: string[] = [];
-  transiciones: { id: string; evento: string; actor: unknown }[] = [];
-  crearEnlace(reservaId: string) {
-    this.enlacesCreados.push(reservaId);
-    return Promise.resolve({
-      token: 'tok-abc',
-      enlace: { expira_en: new Date('2027-01-01T00:00:00Z') } as EnlaceReserva,
-    });
-  }
-  transicionar(id: string, evento: string, actor: unknown) {
-    this.transiciones.push({ id, evento, actor });
-    return Promise.resolve({ id, estado: 'cancelada' } as Reserva);
-  }
-}
-
-const AHORA = new Date('2026-12-15T10:00:00');
-
-const fechaPublicada = (parcial: Partial<FechaTour> = {}): FechaTour =>
-  ({
-    id: 'ft-1',
-    tour_id: 't-1',
-    fecha_salida: '2026-12-20',
-    hora_salida: '06:00',
-    estado: 'publicada',
-    corte_venta_horas: 12,
-    cupos_total: 10,
-    ...parcial,
-  }) as FechaTour;
-
-const armar = () => {
+const armar = (flags: Record<string, boolean> = {}) => {
   const repo = new RepoFake();
   const cupos = new CuposFake();
   const sm = new SmFake();
   const reloj = new RelojFijo(AHORA);
-  const service = new ReservasService(repo, cupos, sm as unknown as ReservaStateMachine, reloj);
+  const crearUC = new CrearReservaUC(repo, cupos, sm, reloj);
+  const config = { get: () => flags } as unknown as ConfigService<AppConfig, true>;
+  const service = new ReservasService(
+    repo,
+    cupos,
+    sm as unknown as ReservaStateMachine,
+    reloj,
+    crearUC,
+    config,
+  );
   repo.tours.set('t-1', { id: 't-1', nombre: 'Tour' } as Tour);
   return { repo, cupos, sm, reloj, service };
 };
@@ -145,6 +44,17 @@ describe('UC reservas sin BD (puertos fakeados)', () => {
     assert.equal(res.reserva.estado, 'enlace_creado');
     assert.equal(res.reserva.form_version_id, 'fv-2');
     assert.equal(res.enlace.token, 'tok-abc');
+    assert.equal(res.enlace.url, '/r/tok-abc');
+    assert.deepEqual(sm.enlacesCreados, [res.reserva.id]);
+  });
+
+  it('crear despacha al caso de uso cuando el flag CA_UC_RESERVAS_CREAR está activo', async () => {
+    const { repo, sm, service } = armar({ UC_RESERVAS_CREAR: true });
+    repo.fechas.set('ft-1', fechaPublicada());
+
+    const res = await service.crear({ fecha_tour_id: 'ft-1' }, 'u-1');
+
+    assert.equal(res.reserva.estado, 'enlace_creado');
     assert.equal(res.enlace.url, '/r/tok-abc');
     assert.deepEqual(sm.enlacesCreados, [res.reserva.id]);
   });

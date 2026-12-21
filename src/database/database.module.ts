@@ -28,6 +28,7 @@ import { TODAS_ENTIDADES } from './entities';
           dataEncryptionKey: cs.get('dataEncryptionKey', { infer: true }),
           dataIndexHmacKey: cs.get('dataIndexHmacKey', { infer: true }),
           nodeEnv: cs.get('nodeEnv', { infer: true }),
+          caFlags: cs.get('caFlags', { infer: true }),
           storageDriver: cs.get('storageDriver', { infer: true }),
           storageLocalDir: cs.get('storageLocalDir', { infer: true }),
           s3Endpoint: cs.get('s3Endpoint', { infer: true }),
