@@ -82,7 +82,8 @@ export class CuposFake implements CupoGateway {
 
 export class SmFake {
   enlacesCreados: string[] = [];
-  transiciones: { id: string; evento: string; actor: unknown }[] = [];
+  transiciones: { id: string; evento: string; actor: unknown; ctx: unknown }[] = [];
+  errorEnTransicion?: Error;
   crearEnlace(reservaId: string) {
     this.enlacesCreados.push(reservaId);
     return Promise.resolve({
@@ -90,8 +91,9 @@ export class SmFake {
       enlace: { expira_en: new Date('2027-01-01T00:00:00Z') } as EnlaceReserva,
     });
   }
-  transicionar(id: string, evento: string, actor: unknown) {
-    this.transiciones.push({ id, evento, actor });
+  transicionar(id: string, evento: string, actor: unknown, ctx?: unknown) {
+    if (this.errorEnTransicion) return Promise.reject(this.errorEnTransicion);
+    this.transiciones.push({ id, evento, actor, ctx });
     return Promise.resolve({ id, estado: 'cancelada' } as Reserva);
   }
 }
