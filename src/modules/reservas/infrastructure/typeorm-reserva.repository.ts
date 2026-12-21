@@ -55,6 +55,14 @@ export class TypeOrmReservaRepository implements ReservaRepository {
     return this.pasajeros.find({ where: { reserva_id: reservaId }, order: { orden: 'ASC' } });
   }
 
+  buscarTitular(reservaId: string) {
+    return this.pasajeros.findOne({ where: { reserva_id: reservaId, es_titular: true } });
+  }
+
+  crearPasajero(datos: Partial<Pasajero>) {
+    return this.pasajeros.save(this.pasajeros.create(datos));
+  }
+
   listarEnlaces(reservaId: string) {
     return this.enlaces.find({ where: { reserva_id: reservaId }, order: { creado_en: 'DESC' } });
   }

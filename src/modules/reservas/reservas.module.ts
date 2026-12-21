@@ -96,6 +96,6 @@ import { ConfiguracionGatewayAdapter } from './infrastructure/configuracion-gate
       inject: [RESERVA_REPO, RELOJ],
     },
   ],
-  exports: [ReservasService, ReservaStateMachine],
+  exports: [ReservasService, ReservaStateMachine, RESERVA_REPO],
 })
 export class ReservasModule {}
