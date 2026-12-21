@@ -51,6 +51,7 @@ import { CacheTtl } from '../../common/cache-ttl';
 import { ArchivosService } from '../archivos/archivos.service';
 import type { AppConfig } from '../../config/configuration';
 import { DashboardUC } from './application/dashboard';
+import { CrearReservaAdminUC } from './application/crear-reserva-admin';
 import { ReservasService } from '../reservas/reservas.service';
 import { ReservaStateMachine } from '../reservas/reserva-state-machine';
 import { PagosService } from '../pagos/pagos.service';
@@ -170,6 +171,7 @@ export class AdminFxService {
     private readonly comprobanteService: ComprobanteService,
     private readonly config: ConfigService<AppConfig, true>,
     private readonly dashboardUC: DashboardUC,
+    private readonly crearReservaAdminUC: CrearReservaAdminUC,
   ) {}
 
   private readonly cacheEstatico = new CacheTtl();
@@ -836,6 +838,9 @@ export class AdminFxService {
     },
     usuarioId: string,
   ) {
+    if (this.config.get('caFlags', { infer: true })?.UC_ADMIN_RESERVA) {
+      return this.crearReservaAdminUC.ejecutar(body, usuarioId);
+    }
     const lineas = Array.isArray(body.lineas) ? body.lineas : [];
     const ajustes = Array.isArray(body.ajustes) ? body.ajustes : [];
     const motivoAlta = 'Alta de reserva con cargos iniciales';
