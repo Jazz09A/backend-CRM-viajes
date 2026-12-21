@@ -1,10 +1,11 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { EmailOtpStore } from './otp.store';
 import { DomainError } from '../../common/errors';
 import { MetricsService } from '../metrics/metrics.service';
 import { createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import type { AppConfig } from '../../config/configuration';
+import { CORREO_PORT, type CorreoPort, type EnvioCorreo, type ResultadoEnvio } from './application/ports';
 
 const OTP_TTL_MS = 10 * 60 * 1000; // 10 min
 const COOLDOWN_MS = 60 * 1000; // 60 s
@@ -12,21 +13,6 @@ const MAX_ATTEMPTS = 5;
 const MAX_REQUESTS_PER_HOUR = 5;
 const VERIFICATION_TTL_MS = 30 * 60 * 1000; // 30 min
 const RESEND_API_URL = 'https://api.resend.com/emails';
-
-interface CorreoAdjunto {
-  filename: string;
-  content: string; // base64
-}
-
-interface EnvioCorreo {
-  to: string;
-  subject: string;
-  /** Alias o id del template publicado en Resend. */
-  templateId: string;
-  /** Variables del template (nombres case-sensitive, UPPER_SNAKE). */
-  variables: Record<string, string>;
-  attachments?: CorreoAdjunto[];
-}
 
 export interface SendVoucherRequest {
   to: string;
@@ -58,6 +44,7 @@ export class EmailOtpService {
     private readonly config: ConfigService<AppConfig, true>,
     private readonly store: EmailOtpStore,
     private readonly metrics: MetricsService,
+    @Inject(CORREO_PORT) private readonly correo: CorreoPort,
   ) {}
 
   private get secreto(): string {
@@ -126,9 +113,12 @@ export class EmailOtpService {
    */
   private async enviarCorreo(
     envio: EnvioCorreo,
-  ): Promise<{ enviado: boolean; msgId?: string }> {
+  ): Promise<ResultadoEnvio> {
     this.asegurarHabilitado();
     if (this.devEcho) return { enviado: false };
+    if (this.config.get('caFlags', { infer: true })?.CORREO_PORT) {
+      return this.correo.enviar(envio);
+    }
 
     const apiKey = this.config.get('resendApiKey', { infer: true });
     const from = this.config.get('mailFrom', { infer: true });
