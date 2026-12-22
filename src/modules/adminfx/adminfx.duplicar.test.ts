@@ -153,6 +153,8 @@ describe('AdminFxService.duplicarTour', () => {
       { get: () => undefined } as never,
       {} as never,
       {} as never,
+      {} as never,
+      {} as never,
     );
   });
 

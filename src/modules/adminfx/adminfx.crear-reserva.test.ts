@@ -135,6 +135,8 @@ describe('AdminFxService.crearReserva (cargos iniciales)', () => {
       { get: () => undefined } as never,
       {} as never,
       {} as never,
+      {} as never,
+      {} as never,
     );
   });
 
