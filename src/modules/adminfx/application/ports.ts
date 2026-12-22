@@ -2,16 +2,20 @@ import type {
   AuditLog,
   FechaTour,
   MetodoPago,
+  Pago,
   PlantillaTerminosVersion,
   Reserva,
   Tarifa,
+  TasaCambio,
   Tour,
   TourFormVersion,
+  Usuario,
 } from '../../../database/entities';
 
 export const DASHBOARD_GW = 'DASHBOARD_GW';
 export const RESERVA_ADMIN_OPS = 'RESERVA_ADMIN_OPS';
 export const CATALOGO_ADMIN_OPS = 'CATALOGO_ADMIN_OPS';
+export const PAGOS_ADMIN_OPS = 'PAGOS_ADMIN_OPS';
 
 export interface ResumenEstadoRow {
   estado: string;
@@ -160,4 +164,54 @@ export interface CatalogoAdminOps {
   maxVersionForm(tourId: string): Promise<number>;
   guardarVersionForm(v: TourFormVersion): Promise<TourFormVersion>;
   crearVersionForm(datos: Partial<TourFormVersion>): Promise<TourFormVersion>;
+}
+
+/** Precarga en batch del contexto que `reservaFe` necesita por fila. */
+export interface PrecargaReservas {
+  fechas: Map<string, FechaTour>;
+  tours: Map<string, Tour>;
+  pasajeros: Map<string, unknown[]>;
+  firmas: Map<string, unknown>;
+  vouchers: Map<string, unknown>;
+  ajustes: Map<string, unknown[]>;
+  lineas: Map<string, unknown[]>;
+  promos: Map<string, unknown>;
+}
+
+export interface DatosReembolso {
+  monto_usd: number;
+  metodo: string;
+  motivo: string;
+  fecha: string;
+}
+
+/** Ops de pagos del panel: lecturas directas + helpers delegados al service. */
+export interface PagosAdminOps {
+  listarPagos(f: Record<string, string | undefined>): Promise<{
+    rows: Pago[];
+    total: number;
+    limite: number;
+    cursor: number;
+  }>;
+  buscarPago(id: string): Promise<Pago | null>;
+  buscarReserva(id: string): Promise<Reserva | null>;
+  reservasPorIds(ids: string[]): Promise<Reserva[]>;
+  buscarMetodo(clave: string, soloActivos?: boolean): Promise<MetodoPago | null>;
+  buscarUsuario(id: string): Promise<Usuario | null>;
+  tasaVigente(): Promise<TasaCambio | null>;
+  buscarPagoDuplicado(metodoClave: string, refNorm: string, excluirReservaId: string): Promise<Pago | null>;
+  crearPago(datos: Partial<Pago>): Promise<Pago>;
+  // helpers delegados (reservaFe/pagoFe/recibo/precarga)
+  clavesMetodo(): Promise<Map<string, string>>;
+  pagoFe(p: Pago, claves?: Map<string, string>): Promise<Record<string, unknown>>;
+  reservaFe(r: Reserva, opts?: { pre?: PrecargaReservas }): Promise<Record<string, unknown>>;
+  precargarReservas(reservas: Reserva[]): Promise<PrecargaReservas>;
+  generarRecibo(pagoId: string): Promise<void>;
+  urlRecibo(pagoId: string): Promise<unknown>;
+  // servicios de dominio
+  anularPago(id: string, motivo: string, usuarioId: string): Promise<void>;
+  recalcularEstadoPago(reservaId: string): Promise<void>;
+  registrarReembolso(id: string, datos: DatosReembolso, usuarioId: string): Promise<unknown>;
+  confirmarPagoTransicion(reservaId: string, usuarioId: string, motivo: string): Promise<void>;
+  procesarVoucher(reservaId: string): Promise<void>;
 }

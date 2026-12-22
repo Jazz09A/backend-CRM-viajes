@@ -54,6 +54,7 @@ import { DashboardUC } from './application/dashboard';
 import { CrearReservaAdminUC } from './application/crear-reserva-admin';
 import { CrudToursUC } from './application/crud-tours';
 import { CrudFechasUC } from './application/crud-fechas';
+import { PagosAdminUC } from './application/pagos-admin';
 import { ReservasService } from '../reservas/reservas.service';
 import { ReservaStateMachine } from '../reservas/reserva-state-machine';
 import { PagosService } from '../pagos/pagos.service';
@@ -118,7 +119,7 @@ export interface PrecargaTours {
   terminosPorPlantilla: Map<string, PlantillaTerminosVersion>;
 }
 
-interface PrecargaReservas {
+export interface PrecargaReservas {
   fechas: Map<string, FechaTour>;
   tours: Map<string, Tour>;
   pasajeros: Map<string, Pasajero[]>;
@@ -176,6 +177,7 @@ export class AdminFxService {
     private readonly crearReservaAdminUC: CrearReservaAdminUC,
     private readonly crudToursUC: CrudToursUC,
     private readonly crudFechasUC: CrudFechasUC,
+    private readonly pagosAdminUC: PagosAdminUC,
   ) {}
 
   private readonly cacheEstatico = new CacheTtl();
@@ -261,7 +263,7 @@ export class AdminFxService {
   }
 
   /** Precarga en batch (IN) de todo el contexto que `reservaFe` necesita por fila. */
-  private async precargarReservas(reservas: Reserva[]): Promise<PrecargaReservas> {
+  async precargarReservas(reservas: Reserva[]): Promise<PrecargaReservas> {
     const ids = reservas.map((r) => r.id);
     const fechaIds = [...new Set(reservas.map((r) => r.fecha_tour_id).filter(Boolean))];
     const [fechas, pasajeros, firmas, vouchers, ajustes, lineas] = await Promise.all([
@@ -486,12 +488,12 @@ export class AdminFxService {
     return Promise.all(lista.map(async (p) => this.pagoFe(p, claves)));
   }
 
-  private async clavesMetodo(): Promise<Map<string, string>> {
+  async clavesMetodo(): Promise<Map<string, string>> {
     const todos = await this.metodos.find();
     return new Map(todos.map((m) => [m.id, m.clave]));
   }
 
-  private async pagoFe(p: Pago, claves?: Map<string, string>): Promise<Record<string, unknown>> {
+  async pagoFe(p: Pago, claves?: Map<string, string>): Promise<Record<string, unknown>> {
     const mapa = claves ?? (await this.clavesMetodo());
     const fe = pagoPublico(p, mapa.get(p.metodo_id) ?? 'transferencia');
     if (p.comprobante_archivo_id) {
@@ -1450,6 +1452,9 @@ export class AdminFxService {
   // =========================================================================
 
   async pagos(f: Record<string, string | undefined>) {
+    if (this.config.get('caFlags', { infer: true })?.UC_ADMIN_PAGOS) {
+      return this.pagosAdminUC.listar(f);
+    }
     const qb = this.pagoRepo.createQueryBuilder('p').orderBy('p.creado_en', 'ASC');
     if (f.estado) qb.andWhere('p.estado IN (:...est)', { est: f.estado.split(',') });
     if (f.reserva_id) qb.andWhere('p.reserva_id = :rid', { rid: f.reserva_id });
@@ -1478,6 +1483,9 @@ export class AdminFxService {
   }
 
   async pagoDetalle(id: string) {
+    if (this.config.get('caFlags', { infer: true })?.UC_ADMIN_PAGOS) {
+      return this.pagosAdminUC.detalle(id);
+    }
     const p = await this.pagoRepo.findOne({ where: { id } });
     if (!p) throw DomainError.noEncontrado('Pago');
     const fe = await this.pagoFe(p);
@@ -1489,6 +1497,9 @@ export class AdminFxService {
 
   /** Comprobante de pago en PDF: lo genera si aún no existe. */
   async reciboPago(id: string) {
+    if (this.config.get('caFlags', { infer: true })?.UC_ADMIN_PAGOS) {
+      return this.pagosAdminUC.recibo(id);
+    }
     const p = await this.pagoRepo.findOne({ where: { id } });
     if (!p) throw DomainError.noEncontrado('Pago');
     return this.comprobanteService.urlRecibo(id);
@@ -1499,6 +1510,9 @@ export class AdminFxService {
    * nace aprobado al registrarse. Sólo queda **anular** (con motivo).
    */
   async validarPago(id: string, body: { accion: string; motivo?: string }, usuarioId: string) {
+    if (this.config.get('caFlags', { infer: true })?.UC_ADMIN_PAGOS) {
+      return this.pagosAdminUC.validar(id, body, usuarioId);
+    }
     if (body.accion !== 'anular') {
       throw DomainError.validacion('Los pagos ya no se aprueban ni se rechazan: se registran aprobados. Sólo queda anularlos.');
     }
@@ -1509,7 +1523,7 @@ export class AdminFxService {
   }
 
   /** Comprobante del abono: nunca debe tumbar el registro del pago. */
-  private async generarRecibo(pagoId: string): Promise<void> {
+  async generarRecibo(pagoId: string): Promise<void> {
     try {
       await this.comprobanteService.generarEnSegundoPlano(pagoId);
     } catch {
@@ -1555,6 +1569,9 @@ export class AdminFxService {
   }
 
   async registrarPagoEfectivo(id: string, body: { monto: string; referencia?: string; nota?: string }, usuarioId: string) {
+    if (this.config.get('caFlags', { infer: true })?.UC_ADMIN_PAGOS) {
+      return this.pagosAdminUC.registrarEfectivo(id, body, usuarioId);
+    }
     const reserva = await this.reservaRepo.findOne({ where: { id } });
     if (!reserva) throw DomainError.noEncontrado('Reserva');
     const efectivo = await this.metodos.findOne({ where: { clave: 'efectivo' } });
@@ -1619,6 +1636,9 @@ export class AdminFxService {
     },
     usuarioId: string,
   ) {
+    if (this.config.get('caFlags', { infer: true })?.UC_ADMIN_PAGOS) {
+      return this.pagosAdminUC.registrarPagoReserva(id, body, usuarioId);
+    }
     const reserva = await this.reservaRepo.findOne({ where: { id } });
     if (!reserva) throw DomainError.noEncontrado('Reserva');
 
@@ -1710,6 +1730,9 @@ export class AdminFxService {
   }
 
   async reembolsar(id: string, body: { monto: string; metodo: string; motivo: string }, usuarioId: string) {
+    if (this.config.get('caFlags', { infer: true })?.UC_ADMIN_PAGOS) {
+      return this.pagosAdminUC.reembolsar(id, body, usuarioId);
+    }
     const p = await this.pagoRepo.findOne({ where: { id } });
     if (!p) throw DomainError.noEncontrado('Pago');
     await this.pagosService.registrarReembolso(

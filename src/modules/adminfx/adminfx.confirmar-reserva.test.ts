@@ -125,6 +125,7 @@ describe('AdminFxService.confirmarReserva', () => {
       {} as never,
       {} as never,
       {} as never,
+      {} as never,
     );
   });
 
