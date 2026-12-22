@@ -95,6 +95,8 @@ describe('AdminFxService.guardarTour (cenas)', () => {
       { get: () => undefined } as never,
       {} as never,
       {} as never,
+      {} as never,
+      {} as never,
     );
   });
 

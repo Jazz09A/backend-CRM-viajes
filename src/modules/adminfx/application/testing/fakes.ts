@@ -1,5 +1,5 @@
-import type { FechaTour, MetodoPago, Reserva, Tour } from '../../../../database/entities';
-import type { DashboardGateway, PagoAprobadoRow, PagoAlta, ReservaAdminOps, RespuestaCrearReserva, ResumenEstadoRow } from '../ports';
+import type { FechaTour, MetodoPago, PlantillaTerminosVersion, Reserva, Tarifa, Tour, TourFormVersion } from '../../../../database/entities';
+import type { CatalogoAdminOps, DashboardGateway, PagoAprobadoRow, PagoAlta, ReservaAdminOps, RespuestaCrearReserva, ResumenEstadoRow } from '../ports';
 
 export class DashboardFake implements DashboardGateway {
   resumen: ResumenEstadoRow[] = [];
@@ -74,5 +74,198 @@ export class ReservaAdminOpsFake implements ReservaAdminOps {
   }
   buscarMetodoActivo(clave: string) {
     return Promise.resolve(this.metodos.find((m) => m.clave === clave && m.activo) ?? null);
+  }
+}
+
+export class CatalogoAdminOpsFake implements CatalogoAdminOps {
+  tours: Tour[] = [];
+  fechas: FechaTour[] = [];
+  tarifas: Tarifa[] = [];
+  terminosVersiones: PlantillaTerminosVersion[] = [];
+  versionesForm: TourFormVersion[] = [];
+  llamadas: { op: string; args: unknown[] }[] = [];
+  cacheLimpios = 0;
+  errorCambiarEstado?: { response?: { detalles?: { mensaje?: string }[] } };
+  private seq = 0;
+
+  private reg(op: string, args: unknown[] = []) {
+    this.llamadas.push({ op, args });
+  }
+
+  listarTours() {
+    this.reg('listarTours');
+    return Promise.resolve({ datos: this.tours, total: this.tours.length, siguiente_cursor: null });
+  }
+  buscarTour(id: string) {
+    return Promise.resolve(this.tours.find((t) => t.id === id) ?? null);
+  }
+  buscarTourOrFail(id: string) {
+    const t = this.tours.find((x) => x.id === id);
+    if (!t) return Promise.reject(new Error('not found'));
+    return Promise.resolve(t);
+  }
+  guardarTourEntidad(tour: Tour) {
+    const i = this.tours.findIndex((t) => t.id === tour.id);
+    if (i >= 0) this.tours[i] = tour;
+    return Promise.resolve(tour);
+  }
+  crearTourEntidad(datos: Partial<Tour>) {
+    const t = { id: `tour-${++this.seq}`, ...datos } as Tour;
+    this.tours.push(t);
+    return Promise.resolve(t);
+  }
+  buscarTerminosVersion(id: string) {
+    return Promise.resolve(this.terminosVersiones.find((v) => v.id === id) ?? null);
+  }
+  precargarTours() {
+    this.reg('precargarTours');
+    return Promise.resolve({ puntos: [], puntosPorTour: new Map(), versionesForm: new Map(), terminosPorPlantilla: new Map() });
+  }
+  tourFe(t: Tour) {
+    this.reg('tourFe', [t.id]);
+    return Promise.resolve({ id: t.id, nombre: t.nombre });
+  }
+  statsSalidasPorTour() {
+    this.reg('statsSalidasPorTour');
+    return Promise.resolve(new Map());
+  }
+  duplicarCatalogo(id: string) {
+    this.reg('duplicarCatalogo', [id]);
+    return Promise.resolve({ tour: { id: 'tour-clon' } as Tour });
+  }
+  documentoCatalogo(id: string) {
+    this.reg('documentoCatalogo', [id]);
+    return Promise.resolve({ tour_id: id });
+  }
+  guardarDocumentoCatalogo(id: string | null) {
+    this.reg('guardarDocumentoCatalogo', [id]);
+    return Promise.resolve({ tour: { id: id ?? 'tour-nuevo' } as Tour, documento: {} });
+  }
+  cambiarEstadoTourSvc(id: string, estado: string) {
+    this.reg('cambiarEstadoTourSvc', [id, estado]);
+    if (this.errorCambiarEstado) return Promise.reject(this.errorCambiarEstado);
+    return Promise.resolve();
+  }
+  formularioPlantillaCatalogo(tourId: string) {
+    this.reg('formularioPlantillaCatalogo', [tourId]);
+    return Promise.resolve({});
+  }
+  publicarFormularioSvc(tourId: string) {
+    this.reg('publicarFormularioSvc', [tourId]);
+    return Promise.resolve({ version: { version: 3, estado: 'publicada' }, impacto: {} } as never);
+  }
+  requisitosSvc() {
+    return Promise.resolve([{ ok: true }, { ok: true }]);
+  }
+  guardarPuntosCatalogo(tourId: string) {
+    this.reg('guardarPuntosCatalogo', [tourId]);
+    return Promise.resolve();
+  }
+  exportarCatalogoSvc() {
+    this.reg('exportarCatalogoSvc');
+    return Promise.resolve({ tours: [] });
+  }
+  auditar(datos: unknown) {
+    this.reg('auditar', [datos]);
+    return Promise.resolve();
+  }
+  limpiarCacheForm() {
+    this.cacheLimpios++;
+  }
+  fechasDeTour(tourId: string) {
+    return Promise.resolve(this.fechas.filter((f) => f.tour_id === tourId));
+  }
+  fechasTodas() {
+    return Promise.resolve(this.fechas);
+  }
+  fechasConCupos(fechas: FechaTour[]) {
+    this.reg('fechasConCupos');
+    return Promise.resolve(fechas.map((f) => ({ id: f.id })));
+  }
+  buscarFecha(id: string) {
+    return Promise.resolve(this.fechas.find((f) => f.id === id) ?? null);
+  }
+  buscarFechaOrFail(id: string) {
+    const f = this.fechas.find((x) => x.id === id);
+    if (!f) return Promise.reject(new Error('not found'));
+    return Promise.resolve(f);
+  }
+  guardarFechaEntidad(fecha: FechaTour) {
+    const i = this.fechas.findIndex((f) => f.id === fecha.id);
+    if (i >= 0) this.fechas[i] = fecha;
+    return Promise.resolve(fecha);
+  }
+  crearFechaEntidad(datos: Partial<FechaTour>) {
+    const f = { id: `fecha-${++this.seq}`, ...datos } as FechaTour;
+    this.fechas.push(f);
+    return Promise.resolve(f);
+  }
+  fechaFe(f: FechaTour) {
+    this.reg('fechaFe', [f.id]);
+    return Promise.resolve({ id: f.id });
+  }
+  contarTarifas(fechaId: string) {
+    return Promise.resolve(this.tarifas.filter((t) => t.fecha_tour_id === fechaId).length);
+  }
+  copiarMatrizTarifas(tourId: string, fechaId: string) {
+    this.reg('copiarMatrizTarifas', [tourId, fechaId]);
+    return Promise.resolve();
+  }
+  cambiarEstadoFechaSvc(id: string, accion: string, usuarioId: string, motivo?: string) {
+    this.reg('cambiarEstadoFechaSvc', [id, accion, usuarioId, motivo]);
+    return Promise.resolve();
+  }
+  sobrecupoSvc(id: string) {
+    this.reg('sobrecupoSvc', [id]);
+    return Promise.resolve();
+  }
+  fechasMasivoCatalogo(tourId: string) {
+    this.reg('fechasMasivoCatalogo', [tourId]);
+    return Promise.resolve({ fechas: [], creadas: 0, actualizadas: 0, tarifas_creadas: 0 });
+  }
+  tarifasDeFechas(fechaIds: string[]) {
+    const s = new Set(fechaIds);
+    return Promise.resolve(this.tarifas.filter((t) => s.has(t.fecha_tour_id)));
+  }
+  buscarTarifa(id: string) {
+    return Promise.resolve(this.tarifas.find((t) => t.id === id) ?? null);
+  }
+  guardarTarifaEntidad(t: Tarifa) {
+    const i = this.tarifas.findIndex((x) => x.id === t.id);
+    if (i >= 0) this.tarifas[i] = t;
+    return Promise.resolve(t);
+  }
+  crearTarifaEntidad(datos: Partial<Tarifa>) {
+    const t = { id: `tarifa-${++this.seq}`, ...datos } as Tarifa;
+    this.tarifas.push(t);
+    return Promise.resolve(t);
+  }
+  eliminarTarifaEntidad(id: string) {
+    this.tarifas = this.tarifas.filter((t) => t.id !== id);
+    return Promise.resolve();
+  }
+  ultimasVersionesForm() {
+    const m = new Map<string, TourFormVersion>();
+    for (const v of this.versionesForm) if (!m.has(v.tour_id)) m.set(v.tour_id, v);
+    return Promise.resolve(m);
+  }
+  versionesFormDeTour(tourId: string) {
+    return Promise.resolve(this.versionesForm.filter((v) => v.tour_id === tourId));
+  }
+  buscarVersionBorrador(tourId: string) {
+    return Promise.resolve(this.versionesForm.find((v) => v.tour_id === tourId && v.estado === 'borrador') ?? null);
+  }
+  maxVersionForm(tourId: string) {
+    return Promise.resolve(Math.max(0, ...this.versionesForm.filter((v) => v.tour_id === tourId).map((v) => v.version)));
+  }
+  guardarVersionForm(v: TourFormVersion) {
+    const i = this.versionesForm.findIndex((x) => x.id === v.id);
+    if (i >= 0) this.versionesForm[i] = v;
+    return Promise.resolve(v);
+  }
+  crearVersionForm(datos: Partial<TourFormVersion>) {
+    const v = { id: `fv-${++this.seq}`, ...datos } as TourFormVersion;
+    this.versionesForm.push(v);
+    return Promise.resolve(v);
   }
 }

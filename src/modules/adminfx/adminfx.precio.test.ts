@@ -101,6 +101,8 @@ describe('AdminFxService.guardarPrecio (pagos registrados)', () => {
       { get: () => undefined } as never,
       {} as never,
       {} as never,
+      {} as never,
+      {} as never,
     );
   });
 
