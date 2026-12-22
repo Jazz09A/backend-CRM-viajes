@@ -1,5 +1,5 @@
-import type { FechaTour, MetodoPago, PlantillaTerminosVersion, Reserva, Tarifa, Tour, TourFormVersion } from '../../../../database/entities';
-import type { CatalogoAdminOps, DashboardGateway, PagoAprobadoRow, PagoAlta, ReservaAdminOps, RespuestaCrearReserva, ResumenEstadoRow } from '../ports';
+import type { FechaTour, MetodoPago, Pago, PlantillaTerminosVersion, Reserva, Tarifa, TasaCambio, Tour, TourFormVersion, Usuario } from '../../../../database/entities';
+import type { CatalogoAdminOps, DashboardGateway, DatosReembolso, PagoAprobadoRow, PagoAlta, PagosAdminOps, ReservaAdminOps, RespuestaCrearReserva, ResumenEstadoRow } from '../ports';
 
 export class DashboardFake implements DashboardGateway {
   resumen: ResumenEstadoRow[] = [];
@@ -267,5 +267,119 @@ export class CatalogoAdminOpsFake implements CatalogoAdminOps {
     const v = { id: `fv-${++this.seq}`, ...datos } as TourFormVersion;
     this.versionesForm.push(v);
     return Promise.resolve(v);
+  }
+}
+
+export class PagosAdminOpsFake implements PagosAdminOps {
+  pagos: Pago[] = [];
+  reservas: Reserva[] = [];
+  metodos: MetodoPago[] = [{ id: 'met-ef', clave: 'efectivo', activo: true } as MetodoPago];
+  usuarios: Usuario[] = [{ id: 'u-1', nombre: 'Operadora' } as Usuario];
+  tasa: TasaCambio | null = { tasa: '50' } as TasaCambio;
+  llamadas: { op: string; args: unknown[] }[] = [];
+  recibosGenerados: string[] = [];
+  confirmaciones: string[] = [];
+  vouchers: string[] = [];
+  anulaciones: string[] = [];
+  reembolsos: { id: string; datos: DatosReembolso }[] = [];
+  creados: Partial<Pago>[] = [];
+  private seq = 0;
+
+  private reg(op: string, args: unknown[] = []) {
+    this.llamadas.push({ op, args });
+  }
+
+  listarPagos() {
+    return Promise.resolve({ rows: this.pagos, total: this.pagos.length, limite: 20, cursor: 0 });
+  }
+  buscarPago(id: string) {
+    return Promise.resolve(this.pagos.find((p) => p.id === id) ?? null);
+  }
+  buscarReserva(id: string) {
+    return Promise.resolve(this.reservas.find((r) => r.id === id) ?? null);
+  }
+  reservasPorIds(ids: string[]) {
+    const s = new Set(ids);
+    return Promise.resolve(this.reservas.filter((r) => s.has(r.id)));
+  }
+  buscarMetodo(clave: string, soloActivos = false) {
+    return Promise.resolve(this.metodos.find((m) => m.clave === clave && (!soloActivos || m.activo)) ?? null);
+  }
+  buscarUsuario(id: string) {
+    return Promise.resolve(this.usuarios.find((u) => u.id === id) ?? null);
+  }
+  tasaVigente() {
+    return Promise.resolve(this.tasa);
+  }
+  buscarPagoDuplicado(metodoClave: string, refNorm: string, excluirReservaId: string) {
+    return Promise.resolve(
+      this.pagos.find((p) => p.referencia_norm === refNorm && p.reserva_id !== excluirReservaId && p.estado !== 'anulado') ?? null,
+    );
+  }
+  crearPago(datos: Partial<Pago>) {
+    const p = { id: `pago-${++this.seq}`, ...datos } as Pago;
+    this.pagos.push(p);
+    this.creados.push(datos);
+    return Promise.resolve(p);
+  }
+  clavesMetodo() {
+    return Promise.resolve(new Map<string, string>());
+  }
+  pagoFe(p: Pago) {
+    this.reg('pagoFe', [p.id]);
+    return Promise.resolve({ id: p.id });
+  }
+  reservaFe(r: Reserva) {
+    this.reg('reservaFe', [r.id]);
+    return Promise.resolve({ id: r.id, saldo_usd: '0.00' });
+  }
+  precargarReservas(reservas: Reserva[]) {
+    this.reg('precargarReservas', [reservas.length]);
+    return Promise.resolve({
+      fechas: new Map(),
+      tours: new Map(),
+      pasajeros: new Map(),
+      firmas: new Map(),
+      vouchers: new Map(),
+      ajustes: new Map(),
+      lineas: new Map(),
+      promos: new Map(),
+    });
+  }
+  generarRecibo(pagoId: string) {
+    this.recibosGenerados.push(pagoId);
+    return Promise.resolve();
+  }
+  urlRecibo(pagoId: string) {
+    this.reg('urlRecibo', [pagoId]);
+    return Promise.resolve({ url: `https://recibo/${pagoId}`, expira_en: new Date('2027-01-01') });
+  }
+  anularPago(id: string, motivo: string, usuarioId: string) {
+    this.reg('anularPago', [id, motivo, usuarioId]);
+    this.anulaciones.push(id);
+    return Promise.resolve();
+  }
+  recalcularEstadoPago(reservaId: string) {
+    this.reg('recalcularEstadoPago', [reservaId]);
+    const r = this.reservas.find((x) => x.id === reservaId);
+    if (r) {
+      const suma = this.pagos
+        .filter((p) => p.reserva_id === reservaId && p.estado === 'aprobado')
+        .reduce((acc, p) => acc + Number(p.monto_usd_equivalente ?? 0), 0);
+      r.aprobado_usd = suma.toFixed(2);
+    }
+    return Promise.resolve();
+  }
+  registrarReembolso(id: string, datos: DatosReembolso) {
+    this.reembolsos.push({ id, datos });
+    return Promise.resolve();
+  }
+  confirmarPagoTransicion(reservaId: string) {
+    this.confirmaciones.push(reservaId);
+    return Promise.resolve();
+  }
+  procesarVoucher(reservaId: string) {
+    this.vouchers.push(reservaId);
+    return Promise.resolve();
   }
 }
