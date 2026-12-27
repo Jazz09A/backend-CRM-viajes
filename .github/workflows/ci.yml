@@ -38,6 +38,12 @@ jobs:
       - name: Lint
         run: pnpm lint
 
+      # Guardrails arquitectónicos (CA-601): las reglas del §8 del plan ya
+      # pasan en 'error' (0 violaciones al introducirlo) — gate directo,
+      # sin periodo warn.
+      - name: Dependency cruiser
+        run: pnpm depcruiser
+
       - name: Typecheck
         run: pnpm typecheck
 
