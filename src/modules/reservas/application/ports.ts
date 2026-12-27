@@ -6,6 +6,7 @@ import type {
   PlantillaTerminosVersion,
   Reserva,
   ReservaEstadoHistorial,
+  TasaCambio,
   Tarifa,
   Tour,
   TourFormVersion,
@@ -102,6 +103,8 @@ export interface CupoGateway {
 export interface ConfiguracionGateway {
   obtener(clave: string): Promise<unknown>;
   obtenerOpcional(clave: string): Promise<unknown>;
+  listar(): Promise<Record<string, unknown>>;
+  tasaVigente(): Promise<TasaCambio | null>;
 }
 
 /** Escrituras del agregado reserva que solo existen dentro de una transacción. */
