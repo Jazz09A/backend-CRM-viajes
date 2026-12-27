@@ -22,7 +22,6 @@
 import { existsSync, readFileSync } from 'fs';
 import { resolve } from 'path';
 import { DataSource, EntityManager } from 'typeorm';
-import { v7 as uuidv7 } from 'uuid';
 
 // El script corre fuera de Nest: cargar .env para que las claves de
 // cifrado coincidan con las del servidor.
@@ -293,4 +292,3 @@ if (require.main === module) {
   });
 }
 
-export { uuidv7 };
