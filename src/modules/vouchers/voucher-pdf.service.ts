@@ -3,16 +3,12 @@ import { chromium, type Browser } from 'playwright';
 
 const PDF_TIMEOUT_MS = 20_000;
 
-// Contenedores: /dev/shm chico tumba el renderer; single-process baja la RAM
-// (instancias Koyeb chicas: el OOM-killer mata al hijo sin stderr).
-const LAUNCH_ARGS = [
-  '--no-sandbox',
-  '--disable-setuid-sandbox',
-  '--disable-dev-shm-usage',
-  '--disable-gpu',
-  '--no-zygote',
-  '--single-process',
-];
+// Contenedores: /dev/shm chico tumba el renderer (Target crashed).
+// single-process se probó: inestable (cuelga el render) — no usar.
+const LAUNCH_ARGS = ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--disable-gpu'];
+
+// Freno duro por voucher: un render colgado no debe frenar la cola del outbox.
+const JOB_TIMEOUT_MS = 30_000;
 
 /**
  * Servicio de generación de PDFs usando Playwright.
@@ -28,6 +24,23 @@ export class VoucherPdfService implements OnModuleDestroy {
   private browserPromise: Promise<Browser> | null = null;
 
   async generarPdf(html: string): Promise<Buffer> {
+    let timer: NodeJS.Timeout | undefined;
+    const limite = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        const zombie = this.browserPromise;
+        this.browserPromise = null;
+        void zombie?.then((b) => b.close()).catch(() => {});
+        reject(new Error(`Timeout generando PDF (${JOB_TIMEOUT_MS / 1000} s)`));
+      }, JOB_TIMEOUT_MS);
+    });
+    try {
+      return await Promise.race([this.renderizar(html), limite]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  private async renderizar(html: string): Promise<Buffer> {
     let browser: Browser;
     try {
       browser = await this.obtenerBrowser();
