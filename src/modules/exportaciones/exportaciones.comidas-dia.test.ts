@@ -14,6 +14,7 @@ import {
 } from '../../database/entities';
 import { cifrarTexto } from '../../common/datos-sensibles';
 import { ExportacionesService } from './exportaciones.service';
+import { OutboxLegacy } from '../../common/infrastructure/outbox.legacy';
 
 /**
  * Comidas por día en las exportaciones: el manifiesto y la cocina agregan
@@ -93,6 +94,8 @@ describe('ExportacionesService · comidas por día', () => {
       ds.getRepository(Exportacion),
       {} as never,
       {} as never,
+      {} as never,
+      new OutboxLegacy(ds),
     );
 
     const tour = await ds.getRepository(Tour).save(

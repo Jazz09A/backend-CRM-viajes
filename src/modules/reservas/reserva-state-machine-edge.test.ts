@@ -19,7 +19,7 @@ import { ReservaStateMachineLegacy } from './infrastructure/reserva-state-machin
 import { CuposService } from '../cupos/cupos.service';
 import { hashToken } from '../../common/crypto.util';
 import type { ConfiguracionGateway } from './application/ports';
-import { TypeOrmOutboxPublisher } from './infrastructure/typeorm-outbox.publisher';
+import { TypeOrmOutboxPublisher } from '../../common/infrastructure/typeorm-outbox.publisher';
 import { RelojFijo } from '../../common/reloj';
 
 /**
@@ -116,7 +116,7 @@ describe('ReservaStateMachine · edge cases', () => {
     });
     await ds.initialize();
     const cupos = new CuposService(ds, repo(FechaTour), repo(CupoOpcion), repo(CupoMovimiento));
-    sm = new ReservaStateMachineLegacy(ds, repo(Reserva), repo(EnlaceReserva), repo(ReservaEstadoHistorial), cupos, config, new TypeOrmOutboxPublisher(reloj), reloj);
+    sm = new ReservaStateMachineLegacy(ds, repo(Reserva), repo(EnlaceReserva), repo(ReservaEstadoHistorial), cupos, config, new TypeOrmOutboxPublisher(ds, reloj), reloj);
   });
 
   after(async () => {

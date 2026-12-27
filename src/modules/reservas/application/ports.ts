@@ -13,15 +13,16 @@ import type {
 } from '../../../database/entities';
 import type { ActorTipo } from '../../../database/entities/soporte.entities';
 import type { OpcionCupo } from '../../cupos/cupos.service';
+import type { HandleTx } from '../../../common/outbox.port';
 
 export const RESERVA_REPO = 'RESERVA_REPO';
 export const CUPO_GW = 'CUPO_GW';
 export const CONFIG_GW = 'CONFIG_GW';
-export const OUTBOX_PORT = 'OUTBOX_PORT';
 export const UNIDAD_TRABAJO = 'UNIDAD_TRABAJO';
 
-/** Handle opaco de la transacción en curso: lo produce y lo consume el adaptador (hoy EntityManager). */
-export type HandleTx = unknown;
+// Puerto unificado del outbox: definición canónica en common (CA-316).
+export { OUTBOX_PORT } from '../../../common/outbox.port';
+export type { HandleTx, OutboxPort } from '../../../common/outbox.port';
 
 export interface Actor {
   tipo: ActorTipo;
@@ -101,10 +102,6 @@ export interface CupoGateway {
 export interface ConfiguracionGateway {
   obtener(clave: string): Promise<unknown>;
   obtenerOpcional(clave: string): Promise<unknown>;
-}
-
-export interface OutboxPort {
-  publicar(tx: HandleTx, tipo: string, payload: Record<string, unknown>): Promise<void>;
 }
 
 /** Escrituras del agregado reserva que solo existen dentro de una transacción. */
