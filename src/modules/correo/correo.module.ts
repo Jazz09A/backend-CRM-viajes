@@ -14,6 +14,7 @@ import { ResendCorreoAdapter } from './infrastructure/resend-correo.adapter';
     ConfigModule,
     TypeOrmModule.forFeature([EmailOtp, EmailVerificacion, EmailLog]),
   ],
+  // Enlace puerto → adaptador
   providers: [EmailOtpStore, EmailOtpService, { provide: CORREO_PORT, useClass: ResendCorreoAdapter }],
   exports: [EmailOtpService, EmailOtpStore],
 })

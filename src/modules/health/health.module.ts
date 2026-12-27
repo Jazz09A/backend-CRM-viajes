@@ -5,6 +5,7 @@ import { TypeOrmSaludAdapter } from './infrastructure/typeorm-salud.adapter';
 
 @Module({
   controllers: [HealthController],
+  // Enlace puerto → adaptador
   providers: [{ provide: SALUD_PORT, useClass: TypeOrmSaludAdapter }],
 })
 export class HealthModule {}

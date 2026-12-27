@@ -5,6 +5,7 @@ import { OutboxLegacy } from './infrastructure/outbox.legacy';
 
 @Global()
 @Module({
+  // Enlace puerto → adaptador (global); OutboxLegacy es el camino flag-off
   providers: [OutboxLegacy, { provide: OUTBOX_PORT, useClass: TypeOrmOutboxPublisher }],
   exports: [OUTBOX_PORT, OutboxLegacy],
 })
