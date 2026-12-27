@@ -104,17 +104,23 @@ import { RELOJ, type Reloj } from '../../common/reloj';
     PublicoService,
     EnlaceAuthGuard,
     OtpLimiteGuard,
+
+    // Enlace puerto → adaptador (composition root)
     { provide: CLIENTE_GW, useClass: TypeOrmClienteGateway },
     { provide: PUBLICO_ARCHIVO_GW, useClass: PublicoArchivoGateway },
     { provide: CORREO_ESTADO, useExisting: EmailOtpService },
+    { provide: CONTEXTO_GW, useClass: TypeOrmContextoGateway },
+    { provide: IDEMPOTENCIA_GW, useClass: TypeOrmIdempotenciaGateway },
+    { provide: VOUCHER_GW, useExisting: VouchersService },
+    { provide: PAGO_GW, useClass: TypeOrmPagoGateway },
+
+    // Casos de uso
     {
       provide: IniciarRegistroUC,
       useFactory: (repo: ReservaRepository, sm: ReservaStateMachine, reloj: Reloj) =>
         new IniciarRegistroUC(repo, sm, reloj),
       inject: [RESERVA_REPO, ReservaStateMachine, RELOJ],
     },
-    { provide: CONTEXTO_GW, useClass: TypeOrmContextoGateway },
-    { provide: IDEMPOTENCIA_GW, useClass: TypeOrmIdempotenciaGateway },
     {
       provide: GuardarTitularUC,
       useFactory: (
@@ -140,7 +146,6 @@ import { RELOJ, type Reloj } from '../../common/reloj';
       ) => new ConfirmarResumenUC(ctxGw, repo, idem, sm, config, reloj),
       inject: [CONTEXTO_GW, RESERVA_REPO, IDEMPOTENCIA_GW, ReservaStateMachine, CONFIG_GW, RELOJ],
     },
-    { provide: VOUCHER_GW, useExisting: VouchersService },
     {
       provide: FirmarUC,
       useFactory: (
@@ -155,7 +160,6 @@ import { RELOJ, type Reloj } from '../../common/reloj';
       ) => new FirmarUC(ctxGw, repo, idem, sm, config, archivos, vouchers, reloj),
       inject: [CONTEXTO_GW, RESERVA_REPO, IDEMPOTENCIA_GW, ReservaStateMachine, CONFIG_GW, PUBLICO_ARCHIVO_GW, VOUCHER_GW, RELOJ],
     },
-    { provide: PAGO_GW, useClass: TypeOrmPagoGateway },
     {
       provide: ReportarPagoUC,
       useFactory: (

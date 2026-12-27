@@ -9,6 +9,7 @@ import { TypeOrmReportesRepository } from './infrastructure/typeorm-reportes.rep
   controllers: [ReportesController],
   providers: [
     ReportesService,
+    // Enlace puerto → adaptador
     { provide: REPORTES_REPO, useClass: TypeOrmReportesRepository },
     {
       provide: ReportesUC,

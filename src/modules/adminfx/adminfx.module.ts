@@ -39,19 +39,24 @@ import { VouchersModule } from '../vouchers/vouchers.module';
   controllers: [AdminFxController],
   providers: [
     AdminFxService,
+
+    // Enlace puerto → adaptador (composition root)
     { provide: DASHBOARD_GW, useClass: TypeOrmDashboardGateway },
+    { provide: RESERVA_ADMIN_OPS, useClass: LazyReservaAdminOps },
+    { provide: CATALOGO_ADMIN_OPS, useClass: LazyCatalogoAdminOps },
+    { provide: PAGOS_ADMIN_OPS, useClass: LazyPagosAdminOps },
+
+    // Casos de uso
     {
       provide: DashboardUC,
       useFactory: (gw: DashboardGateway, reloj: Reloj) => new DashboardUC(gw, reloj),
       inject: [DASHBOARD_GW, RELOJ],
     },
-    { provide: RESERVA_ADMIN_OPS, useClass: LazyReservaAdminOps },
     {
       provide: CrearReservaAdminUC,
       useFactory: (ops: LazyReservaAdminOps) => new CrearReservaAdminUC(ops),
       inject: [RESERVA_ADMIN_OPS],
     },
-    { provide: CATALOGO_ADMIN_OPS, useClass: LazyCatalogoAdminOps },
     {
       provide: CrudToursUC,
       useFactory: (ops: LazyCatalogoAdminOps) => new CrudToursUC(ops),
@@ -62,7 +67,6 @@ import { VouchersModule } from '../vouchers/vouchers.module';
       useFactory: (ops: LazyCatalogoAdminOps) => new CrudFechasUC(ops),
       inject: [CATALOGO_ADMIN_OPS],
     },
-    { provide: PAGOS_ADMIN_OPS, useClass: LazyPagosAdminOps },
     {
       provide: PagosAdminUC,
       useFactory: (ops: LazyPagosAdminOps) => new PagosAdminUC(ops),

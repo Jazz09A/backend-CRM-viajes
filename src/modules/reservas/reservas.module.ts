@@ -61,10 +61,14 @@ import { ConfiguracionGatewayAdapter } from './infrastructure/configuracion-gate
     ReservasService,
     ReservaStateMachine,
     ReservaStateMachineLegacy,
+
+    // Enlace puerto → adaptador (composition root)
     { provide: RESERVA_REPO, useClass: TypeOrmReservaRepository },
     { provide: CUPO_GW, useClass: CuposGatewayAdapter },
     { provide: CONFIG_GW, useClass: ConfiguracionGatewayAdapter },
     { provide: UNIDAD_TRABAJO, useClass: TypeOrmUnidadTrabajo },
+
+    // Casos de uso
     {
       provide: MotorTransiciones,
       useFactory: (
