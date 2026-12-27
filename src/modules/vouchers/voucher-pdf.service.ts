@@ -52,7 +52,7 @@ export class VoucherPdfService implements OnModuleDestroy {
   private obtenerBrowser(): Promise<Browser> {
     if (!this.browserPromise) {
       this.browserPromise = chromium
-        .launch({ headless: true, args: LAUNCH_ARGS })
+        .launch({ headless: true, args: LAUNCH_ARGS, logger: this.pwLogger })
         .then((browser) => {
           browser.on('disconnected', () => {
             this.browserPromise = null;
@@ -66,6 +66,17 @@ export class VoucherPdfService implements OnModuleDestroy {
     }
     return this.browserPromise;
   }
+
+  // Reenvía stdout/stderr del proceso Chromium al log: diagnóstico de Target crashed.
+  private readonly pwLogger = {
+    isEnabled: (name: string) => name === 'browser',
+    log: (name: string, severity: string, message: string | Error) => {
+      const line = `Chromium: ${String(message).trimEnd()}`;
+      if (severity === 'error') this.logger.error(line);
+      else if (severity === 'warning') this.logger.warn(line);
+      else this.logger.verbose(line);
+    },
+  };
 
   async onModuleDestroy() {
     const browser = this.browserPromise ? await this.browserPromise.catch(() => null) : null;
