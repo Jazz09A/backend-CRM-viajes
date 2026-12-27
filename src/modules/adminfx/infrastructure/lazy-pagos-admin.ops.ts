@@ -1,11 +1,14 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
+import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { MetodoPago, Pago, Reserva, Usuario } from '../../../database/entities';
+import type { AppConfig } from '../../../config/configuration';
 import type { DatosReembolso, PagosAdminOps, PrecargaReservas } from '../application/ports';
 import { AdminFxService } from '../adminfx.service';
 import { ConfiguracionService } from '../../configuracion/configuracion.service';
+import { CONFIG_GW, type ConfiguracionGateway } from '../../reservas/application/ports';
 import { PagosService } from '../../pagos/pagos.service';
 import { ComprobanteService } from '../../pagos/comprobante.service';
 import { ReservaStateMachine } from '../../reservas/reserva-state-machine';
@@ -20,6 +23,8 @@ export class LazyPagosAdminOps implements PagosAdminOps {
     @InjectRepository(MetodoPago) private readonly metodos: Repository<MetodoPago>,
     @InjectRepository(Usuario) private readonly usuarios: Repository<Usuario>,
     private readonly configService: ConfiguracionService,
+    @Inject(CONFIG_GW) private readonly configGw: ConfiguracionGateway,
+    private readonly appConfig: ConfigService<AppConfig, true>,
     private readonly pagosService: PagosService,
     private readonly comprobanteService: ComprobanteService,
     private readonly stateMachine: ReservaStateMachine,
@@ -65,7 +70,9 @@ export class LazyPagosAdminOps implements PagosAdminOps {
   }
 
   tasaVigente() {
-    return this.configService.tasaVigente();
+    return this.appConfig.get('caFlags', { infer: true })?.CONFIG_GW
+      ? this.configGw.tasaVigente()
+      : this.configService.tasaVigente();
   }
 
   buscarPagoDuplicado(metodoClave: string, refNorm: string, excluirReservaId: string) {
