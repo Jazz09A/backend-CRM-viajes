@@ -3,8 +3,16 @@ import { chromium, type Browser } from 'playwright';
 
 const PDF_TIMEOUT_MS = 20_000;
 
-// Contenedores: /dev/shm chico tumba el renderer (Target crashed).
-const LAUNCH_ARGS = ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--disable-gpu'];
+// Contenedores: /dev/shm chico tumba el renderer; single-process baja la RAM
+// (instancias Koyeb chicas: el OOM-killer mata al hijo sin stderr).
+const LAUNCH_ARGS = [
+  '--no-sandbox',
+  '--disable-setuid-sandbox',
+  '--disable-dev-shm-usage',
+  '--disable-gpu',
+  '--no-zygote',
+  '--single-process',
+];
 
 /**
  * Servicio de generación de PDFs usando Playwright.
@@ -54,6 +62,7 @@ export class VoucherPdfService implements OnModuleDestroy {
       this.browserPromise = chromium
         .launch({ headless: true, args: LAUNCH_ARGS, logger: this.pwLogger })
         .then((browser) => {
+          this.logger.log('Chromium listo');
           browser.on('disconnected', () => {
             this.browserPromise = null;
           });
