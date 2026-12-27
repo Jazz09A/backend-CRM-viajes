@@ -20,6 +20,16 @@ import { type CampoDef, type MomentoComida, esCampoComida, horaLegible } from '.
 import { asignarRolesCobro } from '../reservas/domain/precio';
 import { CATEGORIA_A_FE } from '../serializacion/serializers';
 
+const TIPOS_VALIDOS: TipoExportacion[] = [
+  'reservas',
+  'tours',
+  'pasajeros_tour',
+  'clientes',
+  'pagos',
+  'manifest',
+  'cocina',
+];
+
 const PERMISOS_POR_TIPO: Record<TipoExportacion, Rol[]> = {
   reservas: ['superadmin', 'administrador', 'operador', 'validador'],
   tours: ['superadmin', 'administrador', 'operador'],
@@ -133,22 +143,27 @@ export class ExportacionesService {
    * Solicita una exportación. Valida permisos y encola el job.
    */
   async solicitar(
-    tipo: TipoExportacion,
+    tipo: string,
     filtros: Record<string, unknown>,
     usuario: UsuarioActual,
   ): Promise<Exportacion> {
+    if (!TIPOS_VALIDOS.includes(tipo as TipoExportacion)) {
+      throw DomainError.validacion(`Tipo de exportación inválido: ${tipo}`);
+    }
+    const t = tipo as TipoExportacion;
+
     // Validar permisos
-    const rolesPermitidos = PERMISOS_POR_TIPO[tipo];
+    const rolesPermitidos = PERMISOS_POR_TIPO[t];
     const tienePermiso = usuario.roles.some((r) => rolesPermitidos.includes(r));
     if (!tienePermiso) {
-      throw DomainError.sinPermiso(`exportar ${tipo}`);
+      throw DomainError.sinPermiso(`exportar ${t}`);
     }
 
     // Validar filtros requeridos
-    this.validarFiltros(tipo, filtros);
+    this.validarFiltros(t, filtros);
 
     const exportacion = this.exportaciones.create({
-      tipo,
+      tipo: t,
       filtros,
       estado: 'en_cola',
       solicitada_por: usuario.id,
@@ -159,7 +174,7 @@ export class ExportacionesService {
     // Encolar job
     await this.outbox('exportacion.generar', { exportacion_id: guardada.id });
 
-    this.logger.log(`Exportación ${guardada.id} (${tipo}) solicitada por ${usuario.id}`);
+    this.logger.log(`Exportación ${guardada.id} (${t}) solicitada por ${usuario.id}`);
     return guardada;
   }
 
