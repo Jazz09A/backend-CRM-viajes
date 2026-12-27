@@ -1,32 +1,35 @@
-import { Injectable, Logger } from '@nestjs/common';
-import { chromium } from 'playwright';
+import { Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
+import { chromium, type Browser } from 'playwright';
 
 const PDF_TIMEOUT_MS = 20_000;
+
+// Contenedores: /dev/shm chico tumba el renderer (Target crashed).
+const LAUNCH_ARGS = ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--disable-gpu'];
 
 /**
  * Servicio de generación de PDFs usando Playwright.
  *
  * Renderiza HTML a PDF con Chromium headless.
  * Timeout: 20 segundos por voucher.
+ * Browser singleton: lanzar Chromium por voucher cuesta ~1-2 s y ~200 MB;
+ * se reutiliza un proceso y se relanza si se desconecta/crashea.
  */
 @Injectable()
-export class VoucherPdfService {
+export class VoucherPdfService implements OnModuleDestroy {
   private readonly logger = new Logger(VoucherPdfService.name);
+  private browserPromise: Promise<Browser> | null = null;
 
-  /**
-   * Genera un PDF a partir de HTML.
-   * @param html - contenido HTML completo
-   * @returns Buffer con el PDF
-   */
   async generarPdf(html: string): Promise<Buffer> {
-    let browser;
+    let browser: Browser;
     try {
-      browser = await chromium.launch({
-        headless: true,
-        args: ['--no-sandbox', '--disable-setuid-sandbox'],
-      });
+      browser = await this.obtenerBrowser();
+    } catch (error) {
+      this.logger.error(`No se pudo lanzar Chromium: ${error}`);
+      throw error;
+    }
 
-      const page = await browser.newPage();
+    const page = await browser.newPage();
+    try {
       page.setDefaultTimeout(PDF_TIMEOUT_MS);
       await page.setContent(html, { waitUntil: 'load' });
 
@@ -39,9 +42,34 @@ export class VoucherPdfService {
       return Buffer.from(pdf);
     } catch (error) {
       this.logger.error(`Error generando PDF: ${error}`);
+      if (!browser.isConnected()) this.browserPromise = null;
       throw error;
     } finally {
-      if (browser) await browser.close();
+      await page.close().catch(() => {});
     }
+  }
+
+  private obtenerBrowser(): Promise<Browser> {
+    if (!this.browserPromise) {
+      this.browserPromise = chromium
+        .launch({ headless: true, args: LAUNCH_ARGS })
+        .then((browser) => {
+          browser.on('disconnected', () => {
+            this.browserPromise = null;
+          });
+          return browser;
+        })
+        .catch((error) => {
+          this.browserPromise = null;
+          throw error;
+        });
+    }
+    return this.browserPromise;
+  }
+
+  async onModuleDestroy() {
+    const browser = this.browserPromise ? await this.browserPromise.catch(() => null) : null;
+    this.browserPromise = null;
+    if (browser?.isConnected()) await browser.close();
   }
 }
