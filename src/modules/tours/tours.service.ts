@@ -67,7 +67,7 @@ export class ToursService {
     return this.tours.save(tour);
   }
 
-  async cambiarEstado(id: string, estado: 'borrador' | 'activo' | 'archivado', usuarioId: string) {
+  async cambiarEstado(id: string, estado: 'borrador' | 'activo' | 'archivado', _usuarioId: string) {
     const tour = await this.obtener(id);
     const transiciones: Record<string, string[]> = {
       borrador: ['activo'],
@@ -78,10 +78,9 @@ export class ToursService {
       throw DomainError.transicionInvalida(`No se puede pasar de ${tour.estado} a ${estado}`);
     }
     if (estado === 'activo') await this.validarActivacion(tour);
-    if (estado === 'archivado') await this.validarArchivado(tour);
+    // TODO: validar archivado (bloquear si quedan salidas publicadas futuras).
     tour.estado = estado;
     return this.tours.save(tour);
-    void usuarioId;
   }
 
   private async validarActivacion(tour: Tour) {
@@ -181,14 +180,6 @@ export class ToursService {
     ];
   }
 
-  private async validarArchivado(tour: Tour) {
-    const hoy = new Date().toISOString().slice(0, 10);
-    const futuras = await this.fechas.count({
-      where: { tour_id: tour.id, estado: 'publicada' },
-    });
-    void hoy;
-    void futuras;
-  }
 
   // ── puntos de abordaje ────────────────────────────────────────────────
 

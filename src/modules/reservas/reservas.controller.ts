@@ -59,8 +59,7 @@ export class ReservasController {
   }
 
   @Get(':id/tablero')
-  tablero(@Query('fecha_tour_id') fechaId?: string) {
-    void fechaId;
+  tablero(@Query('fecha_tour_id') _fechaId?: string) {
     return { columnas: [] }; // TODO: tablero por estado (spec 6.5)
   }
 }

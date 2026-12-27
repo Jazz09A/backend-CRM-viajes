@@ -5,7 +5,6 @@ import {
   CupoOpcion,
   FechaTour,
   MetodoPago,
-  Pasajero,
   PlantillaMensaje,
   PlantillaTerminos,
   PlantillaTerminosVersion,
@@ -28,8 +27,6 @@ import { hashPassword } from '../common/crypto.util';
 
 const DIAS = 86400000;
 const isoFecha = (dias: number) => new Date(Date.now() + dias * DIAS).toISOString().slice(0, 10);
-const isoHace = (dias: number, horas = 0) => new Date(Date.now() - dias * DIAS - horas * 3600000).toISOString();
-
 const PRECIOS: Record<string, { Adulto: string; Niño: string; 'Tercera Edad': string }> = {
   tour_roques: { Adulto: '55.00', Niño: '35.00', 'Tercera Edad': '50.00' },
   tour_merida: { Adulto: '90.00', Niño: '60.00', 'Tercera Edad': '80.00' },
@@ -353,7 +350,7 @@ export async function ejecutarSeedDemo(ds: DataSource): Promise<void> {
         publicada_en: new Date(Date.now() - 180 * DIAS),
       }),
     );
-    const v2 = await plantTermVer.save(
+    await plantTermVer.save(
       plantTermVer.create({
         plantilla_id: plantillaTerm.id,
         version: 2,
@@ -363,7 +360,6 @@ export async function ejecutarSeedDemo(ds: DataSource): Promise<void> {
         publicada_en: new Date(Date.now() - 25 * DIAS),
       }),
     );
-    void v2;
   }
 
   // ── tours ──────────────────────────────────────────────────────────
@@ -742,7 +738,3 @@ export async function ejecutarSeedDemo(ds: DataSource): Promise<void> {
 
   console.log('Seed demo completado (usuarios, catálogo, fechas, tarifas, métodos, tasa, promos)');
 }
-
-// Referencias para evitar unused imports en builds estrictos.
-void Pasajero;
-void isoHace;

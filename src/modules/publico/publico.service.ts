@@ -1028,7 +1028,7 @@ export class PublicoService {
     const porRef = new Map(companionsActuales.map((p) => [p.ref_cliente ?? p.id, p]));
     const nuevos: Pasajero[] = [];
     let orden = 1;
-    for (const [i, p] of companionsIn.entries()) {
+    for (const p of companionsIn) {
       const ref = p.ref_cliente ? String(p.ref_cliente) : randomUUID();
       const existente = porRef.get(ref);
       const tipoDoc = String(p.tipo_doc ?? 'V').toUpperCase();
@@ -1074,7 +1074,6 @@ export class PublicoService {
       } else {
         nuevos.push(this.pasajeros.create(datos));
       }
-      void i;
     }
     // Los acompañantes que ya no vienen en la lista se eliminan.
     const eliminados = [...porRef.values()];
@@ -1504,8 +1503,8 @@ export class PublicoService {
   // -------------------------------------------------------------------------
 
   async terminos(token: string) {
-    const { reserva } = await this.stateMachine.resolverPorToken(token);
-    void reserva;
+    // resolverPorToken valida que el enlace exista y siga vigente.
+    await this.stateMachine.resolverPorToken(token);
     const t = await this.terminosVigente();
     if (!t) throw DomainError.noEncontrado('No encontramos los términos publicados.');
     return terminosPublico(t.version, t.plantilla);
@@ -1746,8 +1745,7 @@ export class PublicoService {
   // -------------------------------------------------------------------------
 
   async metodosPago(token: string) {
-    const { reserva } = await this.stateMachine.resolverPorToken(token);
-    void reserva;
+    await this.stateMachine.resolverPorToken(token);
     const metodos = await this.metodos.find({ where: { activo: true }, order: { orden: 'ASC' } });
     const tasa = await this.tasaVigente();
     return {
