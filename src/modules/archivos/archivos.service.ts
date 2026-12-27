@@ -8,6 +8,7 @@ import { Archivo } from '../../database/entities';
 import { createStorageAdapter } from './storage/storage.factory';
 import { ArchivoStorage } from './storage/storage.types';
 import { LocalStorageAdapter } from './storage/local-storage.adapter';
+import { AuditoriaService } from '../auditoria/auditoria.service';
 
 @Injectable()
 export class ArchivosService {
@@ -17,6 +18,7 @@ export class ArchivosService {
   constructor(
     @InjectRepository(Archivo) private readonly archivos: Repository<Archivo>,
     private readonly config: ConfigService<AppConfig, true>,
+    private readonly auditoria: AuditoriaService,
   ) {
     this.storage = createStorageAdapter(config);
     this.signedUrlTtl = config.get('signedUrlTtlSeconds', { infer: true });
@@ -78,12 +80,23 @@ export class ArchivosService {
   }
 
   /**
-   * Genera una URL firmada temporal para descarga.
+   * Genera una URL firmada temporal para descarga. Con `usuarioId` registra
+   * en auditoría la consulta de fotos de documento de identidad (SPEC/SEG).
    */
-  async obtenerUrlFirmada(archivoId: string): Promise<string> {
+  async obtenerUrlFirmada(archivoId: string, usuarioId?: string): Promise<string> {
     const archivo = await this.archivos.findOne({ where: { id: archivoId } });
     if (!archivo) throw new Error('Archivo no encontrado');
-    return this.storage.signedDownloadUrl(archivo.bucket_key, this.signedUrlTtl);
+    const url = this.storage.signedDownloadUrl(archivo.bucket_key, this.signedUrlTtl);
+    if (usuarioId && archivo.proposito === 'documento_identidad') {
+      await this.auditoria.registrar({
+        actorTipo: 'usuario',
+        usuarioId,
+        entidad: 'archivo',
+        entidadId: archivoId,
+        accion: 'archivo.foto_documento_consultada',
+      });
+    }
+    return url;
   }
 
   /**
