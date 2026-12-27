@@ -1,51 +1,23 @@
 import { Controller, Get, Query } from '@nestjs/common';
-import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { ApiHttpException } from '../../common/errors-http';
-import { filas, ph } from '../../common/sql.util';
+import { ReportesService } from './reportes.service';
 
 /** Reportes y dashboard (spec 6.7). Consultas agregadas portables. */
 @Controller()
 export class ReportesController {
-  constructor(@InjectDataSource() private readonly ds: DataSource) {}
-
-  private get driver() {
-    return this.ds.options.type as string;
-  }
+  constructor(private readonly service: ReportesService) {}
 
   @Get('dashboard')
   @Roles('superadmin', 'administrador', 'operador', 'validador')
-  async dashboard() {
-    const reservasPorEstado = await this.ds.query(
-      `SELECT estado, COUNT(*) AS n FROM reserva GROUP BY estado`,
-    );
-    const porConfirmar = await this.ds.query(
-      `SELECT COUNT(*) AS n FROM reserva WHERE estado = 'pendiente_pago'`,
-    );
-    const ocupacion = await this.ds.query(
-      `SELECT ft.fecha_salida, ft.cupos_total, ft.cupos_vendidos, ft.cupos_retenidos
-       FROM fecha_tour ft WHERE ft.estado = 'publicada' ORDER BY ft.fecha_salida LIMIT 30`,
-    );
-    return {
-      reservas_por_estado: this.normalizar(reservasPorEstado),
-      por_confirmar: Number(this.primera(porConfirmar)?.n ?? 0),
-      proximas_fechas: this.normalizar(ocupacion),
-    };
+  dashboard() {
+    return this.service.dashboard();
   }
 
   @Get('reportes/ocupacion')
   @Roles('superadmin', 'administrador', 'operador', 'guia')
   ocupacion(@Query('desde') desde?: string, @Query('hasta') hasta?: string) {
-    const valores: string[] = [];
-    let sql = `SELECT ft.id, ft.fecha_salida, ft.hora_salida, t.nombre AS tour,
-                      ft.cupos_total, ft.cupos_vendidos, ft.cupos_retenidos, ft.sobrecupo_autorizado
-               FROM fecha_tour ft JOIN tour t ON t.id = ft.tour_id
-               WHERE ft.estado = 'publicada'`;
-    if (desde) { sql += ` AND ft.fecha_salida >= ${ph(this.driver, valores.length)}`; valores.push(desde); }
-    if (hasta) { sql += ` AND ft.fecha_salida <= ${ph(this.driver, valores.length)}`; valores.push(hasta); }
-    sql += ` ORDER BY ft.fecha_salida`;
-    return this.ds.query(sql, valores);
+    return this.service.ocupacion(desde, hasta);
   }
 
   @Get('reportes/ventas')
@@ -53,14 +25,5 @@ export class ReportesController {
   ventas(@Query('desde') _desde?: string, @Query('hasta') _hasta?: string) {
     // TODO: ingresos por dimensión (tour|fecha|metodo) — RF-11.4.
     throw ApiHttpException.noEncontrado('Reporte');
-  }
-
-  private normalizar(res: unknown) {
-    return filas(this.driver, res);
-  }
-
-  private primera(res: unknown): Record<string, unknown> | undefined {
-    const filas = this.normalizar(res);
-    return filas[0];
   }
 }
