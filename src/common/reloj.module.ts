@@ -3,6 +3,7 @@ import { RELOJ, SystemClock } from './reloj';
 
 @Global()
 @Module({
+  // Enlace puerto → adaptador (global)
   providers: [{ provide: RELOJ, useClass: SystemClock }],
   exports: [RELOJ],
 })

@@ -1,8 +1,10 @@
 import { Controller, Get, Param, Post } from '@nestjs/common';
 import { NotificacionesService } from './notificaciones.service';
 import { CurrentUser, UsuarioActual } from '../../common/decorators/current-user.decorator';
+import { Roles } from '../../common/decorators/roles.decorator';
 
 @Controller('notificaciones')
+@Roles('superadmin', 'administrador', 'operador', 'validador', 'guia')
 export class NotificacionesController {
   constructor(private readonly service: NotificacionesService) {}
 

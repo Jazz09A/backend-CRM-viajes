@@ -1,8 +1,10 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import QRCode from 'qrcode';
+import { OUTBOX_PORT, type OutboxOps, type OutboxPort } from '../../common/outbox.port';
+import { OutboxLegacy } from '../../common/infrastructure/outbox.legacy';
 import { Archivo, Configuracion, Firma, PlantillaTerminosVersion, Reserva, Voucher, Pasajero, FechaTour, Tour, PuntoSalida, TourFormVersion, TourPuntoAbordaje } from '../../database/entities';
 import { DomainError } from '../../common/errors';
 import { ArchivosService } from '../archivos/archivos.service';
@@ -125,6 +127,8 @@ export class VouchersService {
     private readonly vouchersGateway: VouchersGateway,
     private readonly config: ConfigService,
     private readonly correo: EmailOtpService,
+    @Inject(OUTBOX_PORT) private readonly outboxPort: OutboxPort,
+    private readonly outboxLegacy: OutboxLegacy,
   ) {}
 
   listarPorReserva(reservaId: string) {
@@ -333,13 +337,14 @@ export class VouchersService {
     });
   }
 
-  private async outbox(tipo: string, payload: Record<string, unknown>) {
-    const d = this.ds.options.type as string;
-    await this.ds.query(
-      `INSERT INTO outbox_evento (tipo, payload, estado, intentos, proximo_intento, creado_en)
-       VALUES (${ph(d, 0)}, ${ph(d, 1)}, 'pendiente', 0, ${ph(d, 2)}, ${ph(d, 3)})`,
-      [tipo, JSON.stringify(payload), new Date().toISOString(), new Date().toISOString()],
-    );
+  private outboxOps(): OutboxOps {
+    return this.config.get('caFlags', { infer: true })?.OUTBOX_PORT
+      ? this.outboxPort
+      : this.outboxLegacy;
+  }
+
+  private outbox(tipo: string, payload: Record<string, unknown>) {
+    return this.outboxOps().encolar(tipo, payload);
   }
 
   private async cargarDatosVoucher(reservaId: string) {

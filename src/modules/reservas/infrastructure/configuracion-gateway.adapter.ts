@@ -13,4 +13,12 @@ export class ConfiguracionGatewayAdapter implements ConfiguracionGateway {
   obtenerOpcional(clave: string) {
     return this.config.obtenerOpcional(clave);
   }
+
+  listar() {
+    return this.config.listar();
+  }
+
+  tasaVigente() {
+    return this.config.tasaVigente();
+  }
 }

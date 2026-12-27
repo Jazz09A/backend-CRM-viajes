@@ -14,6 +14,7 @@ import {
   TODAS_ENTIDADES,
 } from '../../database/entities';
 import { ExportacionesService } from './exportaciones.service';
+import { OutboxLegacy } from '../../common/infrastructure/outbox.legacy';
 
 /**
  * Exportación `cocina` por salida: hoja **Resumen** con el conteo por
@@ -67,6 +68,8 @@ describe('ExportacionesService · cocina', () => {
       ds.getRepository(Exportacion),
       {} as never,
       {} as never,
+      {} as never,
+      new OutboxLegacy(ds),
     );
 
     const tour = await ds.getRepository(Tour).save(

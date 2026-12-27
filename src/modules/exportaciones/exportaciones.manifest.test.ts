@@ -14,6 +14,7 @@ import {
 } from '../../database/entities';
 import { cifrarTexto } from '../../common/datos-sensibles';
 import { ExportacionesService } from './exportaciones.service';
+import { OutboxLegacy } from '../../common/infrastructure/outbox.legacy';
 
 /**
  * Exportación `manifest` por salida: una fila por pasajero de reservas no
@@ -46,6 +47,8 @@ describe('ExportacionesService · manifest', () => {
       ds.getRepository(Exportacion),
       {} as never,
       {} as never,
+      {} as never,
+      new OutboxLegacy(ds),
     );
 
     const tour = await ds.getRepository(Tour).save(

@@ -25,7 +25,10 @@ import { DomainError } from '../../../common/errors';
 import { CacheTtl } from '../../../common/cache-ttl';
 import { RELOJ, Reloj } from '../../../common/reloj';
 import { Inject } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import type { AppConfig } from '../../../config/configuration';
 import { ConfiguracionService } from '../../configuracion/configuracion.service';
+import { CONFIG_GW, type ConfiguracionGateway } from '../../reservas/application/ports';
 import type { ContextoFlujo, ContextoGateway, IdempotenciaGateway } from '../application/contexto';
 
 @Injectable()
@@ -51,8 +54,16 @@ export class TypeOrmContextoGateway implements ContextoGateway {
     @InjectRepository(TasaCambio) private readonly tasas: Repository<TasaCambio>,
     @InjectRepository(ReservaLinea) private readonly lineasRepo: Repository<ReservaLinea>,
     private readonly configService: ConfiguracionService,
+    @Inject(CONFIG_GW) private readonly configGw: ConfiguracionGateway,
+    private readonly appConfig: ConfigService<AppConfig, true>,
     @Inject(RELOJ) private readonly reloj: Reloj,
   ) {}
+
+  private listarConfig(): Promise<Record<string, unknown>> {
+    return this.appConfig.get('caFlags', { infer: true })?.CONFIG_GW
+      ? this.configGw.listar()
+      : this.configService.listar();
+  }
 
   async cargar(reservaId: string, enlace?: EnlaceReserva): Promise<ContextoFlujo> {
     const reserva = await this.reservas.findOne({ where: { id: reservaId } });
@@ -119,7 +130,7 @@ export class TypeOrmContextoGateway implements ContextoGateway {
 
   private mapaConfig(): Promise<Map<string, unknown>> {
     return this.cacheEstatico.obtener('config:mapa', 30_000, async () => {
-      const lista = (await this.configService.listar()) as Record<string, unknown>;
+      const lista = await this.listarConfig();
       return new Map(Object.entries(lista));
     });
   }

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { VouchersService, agruparSelecciones } from './vouchers.service';
+import { OutboxLegacy } from '../../common/infrastructure/outbox.legacy';
 
 type CorreoEnviado = {
   to: string;
@@ -112,6 +113,8 @@ function fixture(opts: { correoVerificado?: string | null; claimOk?: boolean } =
     gateway as never,
     config as never,
     correo as never,
+    {} as never,
+    new OutboxLegacy(ds as never),
   );
 
   return {

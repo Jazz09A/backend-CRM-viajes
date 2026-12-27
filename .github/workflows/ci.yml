@@ -38,6 +38,12 @@ jobs:
       - name: Lint
         run: pnpm lint
 
+      # Guardrails arquitectónicos (CA-601): las reglas del §8 del plan ya
+      # pasan en 'error' (0 violaciones al introducirlo) — gate directo,
+      # sin periodo warn.
+      - name: Dependency cruiser
+        run: pnpm depcruiser
+
       - name: Typecheck
         run: pnpm typecheck
 
@@ -59,6 +65,16 @@ jobs:
           echo "Cobertura de líneas: ${LINE}% (mínimo: ${COV_MIN}%)"
           test -n "$LINE"
           awk -v cov="$LINE" -v min="$COV_MIN" 'BEGIN { exit (cov+0 < min+0) ? 1 : 0 }'
+
+      # Ratchet de god classes (CA-602): no pueden crecer; bajar el techo
+      # de forma explícita al refactorizar. Meta del plan: <400 líneas.
+      - name: God classes ratchet
+        run: |
+          ADMINFX=$(wc -l < src/modules/adminfx/adminfx.service.ts)
+          PUBLICO=$(wc -l < src/modules/publico/publico.service.ts)
+          echo "adminfx.service.ts: $ADMINFX (techo 3121) · publico.service.ts: $PUBLICO (techo 1999)"
+          test "$ADMINFX" -le 3121
+          test "$PUBLICO" -le 1999
 
       - name: Build
         run: pnpm build

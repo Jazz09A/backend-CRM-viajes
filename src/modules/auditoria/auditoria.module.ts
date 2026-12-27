@@ -10,6 +10,7 @@ import { APP_LOG } from '../../common/auditoria.port';
 @Module({
   imports: [TypeOrmModule.forFeature([AuditLog, EmailLog, AppLog])],
   controllers: [AuditoriaController],
+  // Enlace puerto → adaptador: APP_LOG = LogsService
   providers: [AuditoriaService, LogsService, { provide: APP_LOG, useExisting: LogsService }],
   exports: [AuditoriaService, LogsService, APP_LOG],
 })

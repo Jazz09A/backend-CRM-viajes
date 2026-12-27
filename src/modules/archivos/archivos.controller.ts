@@ -4,7 +4,6 @@ import { ApiHttpException } from '../../common/errors-http';
 import { Roles, Public } from '../../common/decorators/roles.decorator';
 import { CurrentUser, UsuarioActual } from '../../common/decorators/current-user.decorator';
 import { ArchivosService } from './archivos.service';
-import { AuditoriaService } from '../auditoria/auditoria.service';
 
 const MAX_BYTES = 10 * 1024 * 1024; // 10 MB (spec 7)
 const MIMES_OK = new Set(['image/jpeg', 'image/png', 'image/webp', 'application/pdf']);
@@ -15,10 +14,7 @@ const MIMES_OK = new Set(['image/jpeg', 'image/png', 'image/webp', 'application/
  */
 @Controller('archivos')
 export class ArchivosController {
-  constructor(
-    private readonly archivosService: ArchivosService,
-    private readonly auditoria: AuditoriaService,
-  ) {}
+  constructor(private readonly archivosService: ArchivosService) {}
 
   @Post()
   @Roles('operador', 'superadmin', 'administrador', 'validador')
@@ -73,19 +69,7 @@ export class ArchivosController {
   @Get(':id/url')
   @Roles('operador', 'superadmin', 'administrador', 'validador')
   async obtenerUrl(@Param('id') id: string, @CurrentUser() user: UsuarioActual) {
-    const url = await this.archivosService.obtenerUrlFirmada(id);
-    // La foto del documento de identidad es un dato sensible: cada consulta
-    // de su URL firmada queda registrada en la auditoría (SPEC/SEG).
-    const archivo = await this.archivosService.obtener(id);
-    if (archivo?.proposito === 'documento_identidad') {
-      await this.auditoria.registrar({
-        actorTipo: 'usuario',
-        usuarioId: user.id,
-        entidad: 'archivo',
-        entidadId: id,
-        accion: 'archivo.foto_documento_consultada',
-      });
-    }
+    const url = await this.archivosService.obtenerUrlFirmada(id, user.id);
     return { url };
   }
 

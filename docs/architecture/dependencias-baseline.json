@@ -1,7 +1,7 @@
 {
   "descripcion": "Línea base del grafo de dependencias internas (CA-008). Tests excluidos. aristasArchivo: desde -> hacia (archivos sin extensión, relativos a src/). aristasModulo: módulo -> módulo con nº de archivos origen que importan.",
-  "archivos": 150,
-  "aristasInternas": 465,
+  "archivos": 206,
+  "aristasInternas": 740,
   "aristasModulo": [
     {
       "desde": "(raiz)",
@@ -26,7 +26,7 @@
     {
       "desde": "(raiz)",
       "hacia": "catalogo",
-      "archivos": 1
+      "archivos": 2
     },
     {
       "desde": "(raiz)",
@@ -36,7 +36,7 @@
     {
       "desde": "(raiz)",
       "hacia": "config",
-      "archivos": 3
+      "archivos": 4
     },
     {
       "desde": "(raiz)",
@@ -46,7 +46,7 @@
     {
       "desde": "(raiz)",
       "hacia": "database",
-      "archivos": 2
+      "archivos": 3
     },
     {
       "desde": "(raiz)",
@@ -126,17 +126,22 @@
     {
       "desde": "adminfx",
       "hacia": "catalogo",
-      "archivos": 2
+      "archivos": 4
     },
     {
       "desde": "adminfx",
       "hacia": "common",
+      "archivos": 9
+    },
+    {
+      "desde": "adminfx",
+      "hacia": "config",
       "archivos": 2
     },
     {
       "desde": "adminfx",
       "hacia": "configuracion",
-      "archivos": 2
+      "archivos": 3
     },
     {
       "desde": "adminfx",
@@ -146,32 +151,32 @@
     {
       "desde": "adminfx",
       "hacia": "database",
-      "archivos": 1
+      "archivos": 11
     },
     {
       "desde": "adminfx",
       "hacia": "fechas",
-      "archivos": 2
+      "archivos": 3
     },
     {
       "desde": "adminfx",
       "hacia": "pagos",
-      "archivos": 2
+      "archivos": 3
     },
     {
       "desde": "adminfx",
       "hacia": "reservas",
-      "archivos": 2
+      "archivos": 4
     },
     {
       "desde": "adminfx",
       "hacia": "serializacion",
-      "archivos": 1
+      "archivos": 3
     },
     {
       "desde": "adminfx",
       "hacia": "tours",
-      "archivos": 2
+      "archivos": 3
     },
     {
       "desde": "adminfx",
@@ -181,7 +186,7 @@
     {
       "desde": "adminfx",
       "hacia": "vouchers",
-      "archivos": 2
+      "archivos": 3
     },
     {
       "desde": "archivos",
@@ -256,17 +261,17 @@
     {
       "desde": "configuracion",
       "hacia": "database",
-      "archivos": 2
+      "archivos": 3
     },
     {
       "desde": "correo",
       "hacia": "common",
-      "archivos": 1
+      "archivos": 2
     },
     {
       "desde": "correo",
       "hacia": "config",
-      "archivos": 1
+      "archivos": 2
     },
     {
       "desde": "correo",
@@ -290,23 +295,13 @@
     },
     {
       "desde": "database",
-      "hacia": "catalogo",
-      "archivos": 1
-    },
-    {
-      "desde": "database",
       "hacia": "common",
       "archivos": 5
     },
     {
       "desde": "database",
       "hacia": "config",
-      "archivos": 6
-    },
-    {
-      "desde": "database",
-      "hacia": "configuracion",
-      "archivos": 1
+      "archivos": 5
     },
     {
       "desde": "exportaciones",
@@ -326,7 +321,7 @@
     {
       "desde": "exportaciones",
       "hacia": "database",
-      "archivos": 3
+      "archivos": 2
     },
     {
       "desde": "exportaciones",
@@ -361,6 +356,11 @@
     {
       "desde": "jobs",
       "hacia": "common",
+      "archivos": 1
+    },
+    {
+      "desde": "jobs",
+      "hacia": "config",
       "archivos": 1
     },
     {
@@ -431,22 +431,22 @@
     {
       "desde": "publico",
       "hacia": "archivos",
-      "archivos": 2
+      "archivos": 3
     },
     {
       "desde": "publico",
       "hacia": "common",
-      "archivos": 4
+      "archivos": 13
     },
     {
       "desde": "publico",
       "hacia": "config",
-      "archivos": 1
+      "archivos": 2
     },
     {
       "desde": "publico",
       "hacia": "configuracion",
-      "archivos": 2
+      "archivos": 3
     },
     {
       "desde": "publico",
@@ -461,22 +461,22 @@
     {
       "desde": "publico",
       "hacia": "database",
-      "archivos": 3
+      "archivos": 11
     },
     {
       "desde": "publico",
       "hacia": "pagos",
-      "archivos": 2
-    },
-    {
-      "desde": "publico",
-      "hacia": "reservas",
       "archivos": 3
     },
     {
       "desde": "publico",
+      "hacia": "reservas",
+      "archivos": 10
+    },
+    {
+      "desde": "publico",
       "hacia": "serializacion",
-      "archivos": 1
+      "archivos": 5
     },
     {
       "desde": "publico",
@@ -486,12 +486,22 @@
     {
       "desde": "reportes",
       "hacia": "common",
+      "archivos": 3
+    },
+    {
+      "desde": "reportes",
+      "hacia": "config",
       "archivos": 1
     },
     {
       "desde": "reservas",
       "hacia": "common",
-      "archivos": 4
+      "archivos": 12
+    },
+    {
+      "desde": "reservas",
+      "hacia": "config",
+      "archivos": 2
     },
     {
       "desde": "reservas",
@@ -501,12 +511,12 @@
     {
       "desde": "reservas",
       "hacia": "cupos",
-      "archivos": 3
+      "archivos": 5
     },
     {
       "desde": "reservas",
       "hacia": "database",
-      "archivos": 4
+      "archivos": 11
     },
     {
       "desde": "serializacion",
@@ -599,37 +609,15 @@
       "archivos": 3
     }
   ],
-  "ciclosModulo": [
-    [
-      "database",
-      "catalogo",
-      "database"
-    ],
-    [
-      "database",
-      "catalogo",
-      "reservas",
-      "configuracion",
-      "database"
-    ],
-    [
-      "database",
-      "catalogo",
-      "reservas",
-      "cupos",
-      "database"
-    ],
-    [
-      "database",
-      "catalogo",
-      "reservas",
-      "database"
-    ]
-  ],
+  "ciclosModulo": [],
   "aristasArchivo": [
     {
       "desde": "app.module",
       "hacia": "common/guards/auth.guard"
+    },
+    {
+      "desde": "app.module",
+      "hacia": "common/outbox.module"
     },
     {
       "desde": "app.module",
@@ -758,6 +746,38 @@
     {
       "desde": "common/guards/limite-intentos.guard",
       "hacia": "common/errors-http"
+    },
+    {
+      "desde": "common/infrastructure/outbox.legacy",
+      "hacia": "common/outbox.port"
+    },
+    {
+      "desde": "common/infrastructure/outbox.legacy",
+      "hacia": "common/sql.util"
+    },
+    {
+      "desde": "common/infrastructure/typeorm-outbox.publisher",
+      "hacia": "common/outbox.port"
+    },
+    {
+      "desde": "common/infrastructure/typeorm-outbox.publisher",
+      "hacia": "common/reloj"
+    },
+    {
+      "desde": "common/infrastructure/typeorm-outbox.publisher",
+      "hacia": "common/sql.util"
+    },
+    {
+      "desde": "common/outbox.module",
+      "hacia": "common/infrastructure/outbox.legacy"
+    },
+    {
+      "desde": "common/outbox.module",
+      "hacia": "common/infrastructure/typeorm-outbox.publisher"
+    },
+    {
+      "desde": "common/outbox.module",
+      "hacia": "common/outbox.port"
     },
     {
       "desde": "common/refresh-cookie",
@@ -916,26 +936,6 @@
       "hacia": "database/entities/base.entity"
     },
     {
-      "desde": "database/importar-escapate",
-      "hacia": "config/configuration"
-    },
-    {
-      "desde": "database/importar-escapate",
-      "hacia": "database/data-source"
-    },
-    {
-      "desde": "database/importar-escapate",
-      "hacia": "database/entities/index"
-    },
-    {
-      "desde": "database/importar-escapate",
-      "hacia": "modules/catalogo/documento"
-    },
-    {
-      "desde": "database/importar-escapate",
-      "hacia": "modules/catalogo/documento"
-    },
-    {
       "desde": "database/migrate",
       "hacia": "config/configuration"
     },
@@ -1013,6 +1013,10 @@
     },
     {
       "desde": "database/seed",
+      "hacia": "database/config-por-defecto"
+    },
+    {
+      "desde": "database/seed",
       "hacia": "database/data-source"
     },
     {
@@ -1030,10 +1034,6 @@
     {
       "desde": "database/seed",
       "hacia": "database/seed-demo"
-    },
-    {
-      "desde": "database/seed",
-      "hacia": "modules/configuracion/constantes"
     },
     {
       "desde": "database/seed-demo",
@@ -1093,11 +1093,55 @@
     },
     {
       "desde": "modules/adminfx/adminfx.module",
+      "hacia": "common/reloj"
+    },
+    {
+      "desde": "modules/adminfx/adminfx.module",
       "hacia": "modules/adminfx/adminfx.controller"
     },
     {
       "desde": "modules/adminfx/adminfx.module",
       "hacia": "modules/adminfx/adminfx.service"
+    },
+    {
+      "desde": "modules/adminfx/adminfx.module",
+      "hacia": "modules/adminfx/application/crear-reserva-admin"
+    },
+    {
+      "desde": "modules/adminfx/adminfx.module",
+      "hacia": "modules/adminfx/application/crud-fechas"
+    },
+    {
+      "desde": "modules/adminfx/adminfx.module",
+      "hacia": "modules/adminfx/application/crud-tours"
+    },
+    {
+      "desde": "modules/adminfx/adminfx.module",
+      "hacia": "modules/adminfx/application/dashboard"
+    },
+    {
+      "desde": "modules/adminfx/adminfx.module",
+      "hacia": "modules/adminfx/application/pagos-admin"
+    },
+    {
+      "desde": "modules/adminfx/adminfx.module",
+      "hacia": "modules/adminfx/application/ports"
+    },
+    {
+      "desde": "modules/adminfx/adminfx.module",
+      "hacia": "modules/adminfx/infrastructure/lazy-catalogo-admin.ops"
+    },
+    {
+      "desde": "modules/adminfx/adminfx.module",
+      "hacia": "modules/adminfx/infrastructure/lazy-pagos-admin.ops"
+    },
+    {
+      "desde": "modules/adminfx/adminfx.module",
+      "hacia": "modules/adminfx/infrastructure/lazy-reserva-admin.ops"
+    },
+    {
+      "desde": "modules/adminfx/adminfx.module",
+      "hacia": "modules/adminfx/infrastructure/typeorm-dashboard.gateway"
     },
     {
       "desde": "modules/adminfx/adminfx.module",
@@ -1173,11 +1217,35 @@
     },
     {
       "desde": "modules/adminfx/adminfx.service",
+      "hacia": "config/configuration"
+    },
+    {
+      "desde": "modules/adminfx/adminfx.service",
       "hacia": "database/entities/index"
     },
     {
       "desde": "modules/adminfx/adminfx.service",
       "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/adminfx/adminfx.service",
+      "hacia": "modules/adminfx/application/crear-reserva-admin"
+    },
+    {
+      "desde": "modules/adminfx/adminfx.service",
+      "hacia": "modules/adminfx/application/crud-fechas"
+    },
+    {
+      "desde": "modules/adminfx/adminfx.service",
+      "hacia": "modules/adminfx/application/crud-tours"
+    },
+    {
+      "desde": "modules/adminfx/adminfx.service",
+      "hacia": "modules/adminfx/application/dashboard"
+    },
+    {
+      "desde": "modules/adminfx/adminfx.service",
+      "hacia": "modules/adminfx/application/pagos-admin"
     },
     {
       "desde": "modules/adminfx/adminfx.service",
@@ -1221,7 +1289,11 @@
     },
     {
       "desde": "modules/adminfx/adminfx.service",
-      "hacia": "modules/reservas/domain"
+      "hacia": "modules/reservas/domain/precio"
+    },
+    {
+      "desde": "modules/adminfx/adminfx.service",
+      "hacia": "modules/reservas/domain/tipos"
     },
     {
       "desde": "modules/adminfx/adminfx.service",
@@ -1248,6 +1320,190 @@
       "hacia": "modules/vouchers/vouchers.service"
     },
     {
+      "desde": "modules/adminfx/application/crear-reserva-admin",
+      "hacia": "common/errors"
+    },
+    {
+      "desde": "modules/adminfx/application/crear-reserva-admin",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/adminfx/application/crear-reserva-admin",
+      "hacia": "modules/adminfx/application/ports"
+    },
+    {
+      "desde": "modules/adminfx/application/crud-fechas",
+      "hacia": "common/errors"
+    },
+    {
+      "desde": "modules/adminfx/application/crud-fechas",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/adminfx/application/crud-fechas",
+      "hacia": "modules/adminfx/application/ports"
+    },
+    {
+      "desde": "modules/adminfx/application/crud-fechas",
+      "hacia": "modules/serializacion/serializers"
+    },
+    {
+      "desde": "modules/adminfx/application/crud-tours",
+      "hacia": "common/errors"
+    },
+    {
+      "desde": "modules/adminfx/application/crud-tours",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/adminfx/application/crud-tours",
+      "hacia": "modules/adminfx/application/ports"
+    },
+    {
+      "desde": "modules/adminfx/application/crud-tours",
+      "hacia": "modules/catalogo/documento"
+    },
+    {
+      "desde": "modules/adminfx/application/crud-tours",
+      "hacia": "modules/serializacion/serializers"
+    },
+    {
+      "desde": "modules/adminfx/application/dashboard",
+      "hacia": "common/reloj"
+    },
+    {
+      "desde": "modules/adminfx/application/dashboard",
+      "hacia": "modules/adminfx/application/ports"
+    },
+    {
+      "desde": "modules/adminfx/application/pagos-admin",
+      "hacia": "common/crypto.util"
+    },
+    {
+      "desde": "modules/adminfx/application/pagos-admin",
+      "hacia": "common/errors"
+    },
+    {
+      "desde": "modules/adminfx/application/pagos-admin",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/adminfx/application/pagos-admin",
+      "hacia": "modules/adminfx/application/ports"
+    },
+    {
+      "desde": "modules/adminfx/application/ports",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/adminfx/application/testing/fakes",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/adminfx/application/testing/fakes",
+      "hacia": "modules/adminfx/application/ports"
+    },
+    {
+      "desde": "modules/adminfx/infrastructure/lazy-catalogo-admin.ops",
+      "hacia": "common/pagination"
+    },
+    {
+      "desde": "modules/adminfx/infrastructure/lazy-catalogo-admin.ops",
+      "hacia": "common/sql.util"
+    },
+    {
+      "desde": "modules/adminfx/infrastructure/lazy-catalogo-admin.ops",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/adminfx/infrastructure/lazy-catalogo-admin.ops",
+      "hacia": "modules/adminfx/adminfx.service"
+    },
+    {
+      "desde": "modules/adminfx/infrastructure/lazy-catalogo-admin.ops",
+      "hacia": "modules/adminfx/application/ports"
+    },
+    {
+      "desde": "modules/adminfx/infrastructure/lazy-catalogo-admin.ops",
+      "hacia": "modules/catalogo/catalogo.service"
+    },
+    {
+      "desde": "modules/adminfx/infrastructure/lazy-catalogo-admin.ops",
+      "hacia": "modules/catalogo/documento"
+    },
+    {
+      "desde": "modules/adminfx/infrastructure/lazy-catalogo-admin.ops",
+      "hacia": "modules/fechas/fechas.service"
+    },
+    {
+      "desde": "modules/adminfx/infrastructure/lazy-catalogo-admin.ops",
+      "hacia": "modules/tours/tours.service"
+    },
+    {
+      "desde": "modules/adminfx/infrastructure/lazy-pagos-admin.ops",
+      "hacia": "config/configuration"
+    },
+    {
+      "desde": "modules/adminfx/infrastructure/lazy-pagos-admin.ops",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/adminfx/infrastructure/lazy-pagos-admin.ops",
+      "hacia": "modules/adminfx/adminfx.service"
+    },
+    {
+      "desde": "modules/adminfx/infrastructure/lazy-pagos-admin.ops",
+      "hacia": "modules/adminfx/application/ports"
+    },
+    {
+      "desde": "modules/adminfx/infrastructure/lazy-pagos-admin.ops",
+      "hacia": "modules/configuracion/configuracion.service"
+    },
+    {
+      "desde": "modules/adminfx/infrastructure/lazy-pagos-admin.ops",
+      "hacia": "modules/pagos/comprobante.service"
+    },
+    {
+      "desde": "modules/adminfx/infrastructure/lazy-pagos-admin.ops",
+      "hacia": "modules/pagos/pagos.service"
+    },
+    {
+      "desde": "modules/adminfx/infrastructure/lazy-pagos-admin.ops",
+      "hacia": "modules/reservas/application/ports"
+    },
+    {
+      "desde": "modules/adminfx/infrastructure/lazy-pagos-admin.ops",
+      "hacia": "modules/reservas/reserva-state-machine"
+    },
+    {
+      "desde": "modules/adminfx/infrastructure/lazy-pagos-admin.ops",
+      "hacia": "modules/vouchers/vouchers.service"
+    },
+    {
+      "desde": "modules/adminfx/infrastructure/lazy-reserva-admin.ops",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/adminfx/infrastructure/lazy-reserva-admin.ops",
+      "hacia": "modules/adminfx/adminfx.service"
+    },
+    {
+      "desde": "modules/adminfx/infrastructure/lazy-reserva-admin.ops",
+      "hacia": "modules/adminfx/application/ports"
+    },
+    {
+      "desde": "modules/adminfx/infrastructure/lazy-reserva-admin.ops",
+      "hacia": "modules/reservas/reservas.service"
+    },
+    {
+      "desde": "modules/adminfx/infrastructure/typeorm-dashboard.gateway",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/adminfx/infrastructure/typeorm-dashboard.gateway",
+      "hacia": "modules/adminfx/application/ports"
+    },
+    {
       "desde": "modules/archivos/archivos.controller",
       "hacia": "common/decorators/current-user.decorator"
     },
@@ -1262,10 +1518,6 @@
     {
       "desde": "modules/archivos/archivos.controller",
       "hacia": "modules/archivos/archivos.service"
-    },
-    {
-      "desde": "modules/archivos/archivos.controller",
-      "hacia": "modules/auditoria/auditoria.service"
     },
     {
       "desde": "modules/archivos/archivos.module",
@@ -1298,6 +1550,10 @@
     {
       "desde": "modules/archivos/archivos.service",
       "hacia": "modules/archivos/storage/storage.types"
+    },
+    {
+      "desde": "modules/archivos/archivos.service",
+      "hacia": "modules/auditoria/auditoria.service"
     },
     {
       "desde": "modules/archivos/storage/local-storage.adapter",
@@ -1469,7 +1725,7 @@
     },
     {
       "desde": "modules/catalogo/documento",
-      "hacia": "modules/reservas/domain"
+      "hacia": "modules/reservas/domain/tipos"
     },
     {
       "desde": "modules/configuracion/configuracion.controller",
@@ -1512,8 +1768,16 @@
       "hacia": "modules/configuracion/constantes"
     },
     {
+      "desde": "modules/configuracion/constantes",
+      "hacia": "database/config-por-defecto"
+    },
+    {
       "desde": "modules/configuracion/tiempos-reserva",
       "hacia": "common/errors"
+    },
+    {
+      "desde": "modules/correo/application/testing/correo-fake",
+      "hacia": "modules/correo/application/ports"
     },
     {
       "desde": "modules/correo/correo.module",
@@ -1529,11 +1793,31 @@
     },
     {
       "desde": "modules/correo/correo.module",
+      "hacia": "modules/correo/application/ports"
+    },
+    {
+      "desde": "modules/correo/correo.module",
+      "hacia": "modules/correo/infrastructure/resend-correo.adapter"
+    },
+    {
+      "desde": "modules/correo/correo.module",
       "hacia": "modules/correo/otp.service"
     },
     {
       "desde": "modules/correo/correo.module",
       "hacia": "modules/correo/otp.store"
+    },
+    {
+      "desde": "modules/correo/infrastructure/resend-correo.adapter",
+      "hacia": "common/errors"
+    },
+    {
+      "desde": "modules/correo/infrastructure/resend-correo.adapter",
+      "hacia": "config/configuration"
+    },
+    {
+      "desde": "modules/correo/infrastructure/resend-correo.adapter",
+      "hacia": "modules/correo/application/ports"
     },
     {
       "desde": "modules/correo/otp.service",
@@ -1542,6 +1826,10 @@
     {
       "desde": "modules/correo/otp.service",
       "hacia": "config/configuration"
+    },
+    {
+      "desde": "modules/correo/otp.service",
+      "hacia": "modules/correo/application/ports"
     },
     {
       "desde": "modules/correo/otp.service",
@@ -1589,14 +1877,6 @@
     },
     {
       "desde": "modules/exportaciones/exportaciones.controller",
-      "hacia": "common/errors-http"
-    },
-    {
-      "desde": "modules/exportaciones/exportaciones.controller",
-      "hacia": "database/entities/index"
-    },
-    {
-      "desde": "modules/exportaciones/exportaciones.controller",
       "hacia": "modules/exportaciones/exportaciones.service"
     },
     {
@@ -1633,6 +1913,14 @@
     },
     {
       "desde": "modules/exportaciones/exportaciones.service",
+      "hacia": "common/infrastructure/outbox.legacy"
+    },
+    {
+      "desde": "modules/exportaciones/exportaciones.service",
+      "hacia": "common/outbox.port"
+    },
+    {
+      "desde": "modules/exportaciones/exportaciones.service",
       "hacia": "common/sql.util"
     },
     {
@@ -1649,7 +1937,11 @@
     },
     {
       "desde": "modules/exportaciones/exportaciones.service",
-      "hacia": "modules/reservas/domain"
+      "hacia": "modules/reservas/domain/precio"
+    },
+    {
+      "desde": "modules/exportaciones/exportaciones.service",
+      "hacia": "modules/reservas/domain/tipos"
     },
     {
       "desde": "modules/exportaciones/exportaciones.service",
@@ -1708,8 +2000,24 @@
       "hacia": "common/errors-http"
     },
     {
+      "desde": "modules/health/health.controller",
+      "hacia": "modules/health/application/ports"
+    },
+    {
+      "desde": "modules/health/health.module",
+      "hacia": "modules/health/application/ports"
+    },
+    {
       "desde": "modules/health/health.module",
       "hacia": "modules/health/health.controller"
+    },
+    {
+      "desde": "modules/health/health.module",
+      "hacia": "modules/health/infrastructure/typeorm-salud.adapter"
+    },
+    {
+      "desde": "modules/health/infrastructure/typeorm-salud.adapter",
+      "hacia": "modules/health/application/ports"
     },
     {
       "desde": "modules/jobs/jobs.module",
@@ -1729,7 +2037,19 @@
     },
     {
       "desde": "modules/jobs/jobs.service",
+      "hacia": "common/infrastructure/outbox.legacy"
+    },
+    {
+      "desde": "modules/jobs/jobs.service",
+      "hacia": "common/outbox.port"
+    },
+    {
+      "desde": "modules/jobs/jobs.service",
       "hacia": "common/sql.util"
+    },
+    {
+      "desde": "modules/jobs/jobs.service",
+      "hacia": "config/configuration"
     },
     {
       "desde": "modules/jobs/jobs.service",
@@ -1770,6 +2090,10 @@
     {
       "desde": "modules/notificaciones/notificaciones.controller",
       "hacia": "common/decorators/current-user.decorator"
+    },
+    {
+      "desde": "modules/notificaciones/notificaciones.controller",
+      "hacia": "common/decorators/roles.decorator"
     },
     {
       "desde": "modules/notificaciones/notificaciones.controller",
@@ -1833,7 +2157,7 @@
     },
     {
       "desde": "modules/pagos/comprobante.service",
-      "hacia": "modules/reservas/domain"
+      "hacia": "modules/reservas/domain/precio"
     },
     {
       "desde": "modules/pagos/comprobante.service",
@@ -1904,6 +2228,230 @@
       "hacia": "database/entities/operacion.entities"
     },
     {
+      "desde": "modules/publico/application/confirmar-resumen",
+      "hacia": "common/errors"
+    },
+    {
+      "desde": "modules/publico/application/confirmar-resumen",
+      "hacia": "common/reloj"
+    },
+    {
+      "desde": "modules/publico/application/confirmar-resumen",
+      "hacia": "modules/publico/application/contexto"
+    },
+    {
+      "desde": "modules/publico/application/confirmar-resumen",
+      "hacia": "modules/publico/application/contexto-helpers"
+    },
+    {
+      "desde": "modules/publico/application/confirmar-resumen",
+      "hacia": "modules/reservas/application/ports"
+    },
+    {
+      "desde": "modules/publico/application/confirmar-resumen",
+      "hacia": "modules/reservas/domain/validadores"
+    },
+    {
+      "desde": "modules/publico/application/confirmar-resumen",
+      "hacia": "modules/reservas/reserva-state-machine"
+    },
+    {
+      "desde": "modules/publico/application/confirmar-resumen",
+      "hacia": "modules/serializacion/serializers"
+    },
+    {
+      "desde": "modules/publico/application/contexto",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/publico/application/contexto-helpers",
+      "hacia": "common/datos-sensibles"
+    },
+    {
+      "desde": "modules/publico/application/contexto-helpers",
+      "hacia": "common/errors"
+    },
+    {
+      "desde": "modules/publico/application/contexto-helpers",
+      "hacia": "common/reloj"
+    },
+    {
+      "desde": "modules/publico/application/contexto-helpers",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/publico/application/contexto-helpers",
+      "hacia": "modules/publico/application/contexto"
+    },
+    {
+      "desde": "modules/publico/application/contexto-helpers",
+      "hacia": "modules/reservas/application/ports"
+    },
+    {
+      "desde": "modules/publico/application/contexto-helpers",
+      "hacia": "modules/reservas/domain/precio"
+    },
+    {
+      "desde": "modules/publico/application/contexto-helpers",
+      "hacia": "modules/reservas/domain/tipos"
+    },
+    {
+      "desde": "modules/publico/application/contexto-helpers",
+      "hacia": "modules/reservas/reserva-state-machine"
+    },
+    {
+      "desde": "modules/publico/application/contexto-helpers",
+      "hacia": "modules/serializacion/serializers"
+    },
+    {
+      "desde": "modules/publico/application/firmar",
+      "hacia": "common/crypto.util"
+    },
+    {
+      "desde": "modules/publico/application/firmar",
+      "hacia": "common/errors"
+    },
+    {
+      "desde": "modules/publico/application/firmar",
+      "hacia": "common/reloj"
+    },
+    {
+      "desde": "modules/publico/application/firmar",
+      "hacia": "modules/publico/application/contexto"
+    },
+    {
+      "desde": "modules/publico/application/firmar",
+      "hacia": "modules/publico/application/contexto-helpers"
+    },
+    {
+      "desde": "modules/publico/application/firmar",
+      "hacia": "modules/publico/application/ports"
+    },
+    {
+      "desde": "modules/publico/application/firmar",
+      "hacia": "modules/reservas/application/ports"
+    },
+    {
+      "desde": "modules/publico/application/firmar",
+      "hacia": "modules/reservas/domain/validadores"
+    },
+    {
+      "desde": "modules/publico/application/firmar",
+      "hacia": "modules/reservas/reserva-state-machine"
+    },
+    {
+      "desde": "modules/publico/application/firmar",
+      "hacia": "modules/serializacion/serializers"
+    },
+    {
+      "desde": "modules/publico/application/guardar-titular",
+      "hacia": "common/datos-sensibles"
+    },
+    {
+      "desde": "modules/publico/application/guardar-titular",
+      "hacia": "common/errors"
+    },
+    {
+      "desde": "modules/publico/application/guardar-titular",
+      "hacia": "common/reloj"
+    },
+    {
+      "desde": "modules/publico/application/guardar-titular",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/publico/application/guardar-titular",
+      "hacia": "modules/publico/application/ports"
+    },
+    {
+      "desde": "modules/publico/application/guardar-titular",
+      "hacia": "modules/reservas/application/ports"
+    },
+    {
+      "desde": "modules/publico/application/guardar-titular",
+      "hacia": "modules/reservas/domain/precio"
+    },
+    {
+      "desde": "modules/publico/application/guardar-titular",
+      "hacia": "modules/reservas/domain/tipos"
+    },
+    {
+      "desde": "modules/publico/application/guardar-titular",
+      "hacia": "modules/reservas/domain/validadores"
+    },
+    {
+      "desde": "modules/publico/application/guardar-titular",
+      "hacia": "modules/reservas/reserva-state-machine"
+    },
+    {
+      "desde": "modules/publico/application/guardar-titular",
+      "hacia": "modules/serializacion/serializers"
+    },
+    {
+      "desde": "modules/publico/application/iniciar-registro",
+      "hacia": "common/errors"
+    },
+    {
+      "desde": "modules/publico/application/iniciar-registro",
+      "hacia": "common/reloj"
+    },
+    {
+      "desde": "modules/publico/application/iniciar-registro",
+      "hacia": "modules/reservas/application/ports"
+    },
+    {
+      "desde": "modules/publico/application/iniciar-registro",
+      "hacia": "modules/reservas/reserva-state-machine"
+    },
+    {
+      "desde": "modules/publico/application/ports",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/publico/application/reportar-pago",
+      "hacia": "common/errors"
+    },
+    {
+      "desde": "modules/publico/application/reportar-pago",
+      "hacia": "common/reloj"
+    },
+    {
+      "desde": "modules/publico/application/reportar-pago",
+      "hacia": "modules/publico/application/contexto"
+    },
+    {
+      "desde": "modules/publico/application/reportar-pago",
+      "hacia": "modules/publico/application/contexto-helpers"
+    },
+    {
+      "desde": "modules/publico/application/reportar-pago",
+      "hacia": "modules/publico/application/ports"
+    },
+    {
+      "desde": "modules/publico/application/reportar-pago",
+      "hacia": "modules/reservas/application/ports"
+    },
+    {
+      "desde": "modules/publico/application/reportar-pago",
+      "hacia": "modules/reservas/domain/validadores"
+    },
+    {
+      "desde": "modules/publico/application/reportar-pago",
+      "hacia": "modules/reservas/reserva-state-machine"
+    },
+    {
+      "desde": "modules/publico/application/testing/fakes",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/publico/application/testing/fakes",
+      "hacia": "modules/publico/application/contexto"
+    },
+    {
+      "desde": "modules/publico/application/testing/fakes",
+      "hacia": "modules/publico/application/ports"
+    },
+    {
       "desde": "modules/publico/enlace-auth.guard",
       "hacia": "common/errors-http"
     },
@@ -1914,6 +2462,70 @@
     {
       "desde": "modules/publico/enlace-auth.guard",
       "hacia": "modules/reservas/reserva-state-machine"
+    },
+    {
+      "desde": "modules/publico/infrastructure/publico.gateways",
+      "hacia": "common/errors"
+    },
+    {
+      "desde": "modules/publico/infrastructure/publico.gateways",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/publico/infrastructure/publico.gateways",
+      "hacia": "modules/archivos/archivos.service"
+    },
+    {
+      "desde": "modules/publico/infrastructure/publico.gateways",
+      "hacia": "modules/publico/application/ports"
+    },
+    {
+      "desde": "modules/publico/infrastructure/typeorm-contexto.gateway",
+      "hacia": "common/cache-ttl"
+    },
+    {
+      "desde": "modules/publico/infrastructure/typeorm-contexto.gateway",
+      "hacia": "common/errors"
+    },
+    {
+      "desde": "modules/publico/infrastructure/typeorm-contexto.gateway",
+      "hacia": "common/reloj"
+    },
+    {
+      "desde": "modules/publico/infrastructure/typeorm-contexto.gateway",
+      "hacia": "config/configuration"
+    },
+    {
+      "desde": "modules/publico/infrastructure/typeorm-contexto.gateway",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/publico/infrastructure/typeorm-contexto.gateway",
+      "hacia": "modules/configuracion/configuracion.service"
+    },
+    {
+      "desde": "modules/publico/infrastructure/typeorm-contexto.gateway",
+      "hacia": "modules/publico/application/contexto"
+    },
+    {
+      "desde": "modules/publico/infrastructure/typeorm-contexto.gateway",
+      "hacia": "modules/reservas/application/ports"
+    },
+    {
+      "desde": "modules/publico/infrastructure/typeorm-pago.gateway",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/publico/infrastructure/typeorm-pago.gateway",
+      "hacia": "modules/pagos/comprobante.service"
+    },
+    {
+      "desde": "modules/publico/infrastructure/typeorm-pago.gateway",
+      "hacia": "modules/pagos/pagos.service"
+    },
+    {
+      "desde": "modules/publico/infrastructure/typeorm-pago.gateway",
+      "hacia": "modules/publico/application/ports"
     },
     {
       "desde": "modules/publico/otp-limite.guard",
@@ -1937,6 +2549,10 @@
     },
     {
       "desde": "modules/publico/publico.module",
+      "hacia": "common/reloj"
+    },
+    {
+      "desde": "modules/publico/publico.module",
       "hacia": "database/entities/index"
     },
     {
@@ -1953,6 +2569,10 @@
     },
     {
       "desde": "modules/publico/publico.module",
+      "hacia": "modules/correo/otp.service"
+    },
+    {
+      "desde": "modules/publico/publico.module",
       "hacia": "modules/cupos/cupos.module"
     },
     {
@@ -1961,7 +2581,47 @@
     },
     {
       "desde": "modules/publico/publico.module",
+      "hacia": "modules/publico/application/confirmar-resumen"
+    },
+    {
+      "desde": "modules/publico/publico.module",
+      "hacia": "modules/publico/application/contexto"
+    },
+    {
+      "desde": "modules/publico/publico.module",
+      "hacia": "modules/publico/application/firmar"
+    },
+    {
+      "desde": "modules/publico/publico.module",
+      "hacia": "modules/publico/application/guardar-titular"
+    },
+    {
+      "desde": "modules/publico/publico.module",
+      "hacia": "modules/publico/application/iniciar-registro"
+    },
+    {
+      "desde": "modules/publico/publico.module",
+      "hacia": "modules/publico/application/ports"
+    },
+    {
+      "desde": "modules/publico/publico.module",
+      "hacia": "modules/publico/application/reportar-pago"
+    },
+    {
+      "desde": "modules/publico/publico.module",
       "hacia": "modules/publico/enlace-auth.guard"
+    },
+    {
+      "desde": "modules/publico/publico.module",
+      "hacia": "modules/publico/infrastructure/publico.gateways"
+    },
+    {
+      "desde": "modules/publico/publico.module",
+      "hacia": "modules/publico/infrastructure/typeorm-contexto.gateway"
+    },
+    {
+      "desde": "modules/publico/publico.module",
+      "hacia": "modules/publico/infrastructure/typeorm-pago.gateway"
     },
     {
       "desde": "modules/publico/publico.module",
@@ -1977,11 +2637,23 @@
     },
     {
       "desde": "modules/publico/publico.module",
+      "hacia": "modules/reservas/application/ports"
+    },
+    {
+      "desde": "modules/publico/publico.module",
+      "hacia": "modules/reservas/reserva-state-machine"
+    },
+    {
+      "desde": "modules/publico/publico.module",
       "hacia": "modules/reservas/reservas.module"
     },
     {
       "desde": "modules/publico/publico.module",
       "hacia": "modules/vouchers/vouchers.module"
+    },
+    {
+      "desde": "modules/publico/publico.module",
+      "hacia": "modules/vouchers/vouchers.service"
     },
     {
       "desde": "modules/publico/publico.service",
@@ -2037,7 +2709,35 @@
     },
     {
       "desde": "modules/publico/publico.service",
-      "hacia": "modules/reservas/domain"
+      "hacia": "modules/publico/application/confirmar-resumen"
+    },
+    {
+      "desde": "modules/publico/publico.service",
+      "hacia": "modules/publico/application/firmar"
+    },
+    {
+      "desde": "modules/publico/publico.service",
+      "hacia": "modules/publico/application/guardar-titular"
+    },
+    {
+      "desde": "modules/publico/publico.service",
+      "hacia": "modules/publico/application/iniciar-registro"
+    },
+    {
+      "desde": "modules/publico/publico.service",
+      "hacia": "modules/publico/application/reportar-pago"
+    },
+    {
+      "desde": "modules/publico/publico.service",
+      "hacia": "modules/reservas/domain/precio"
+    },
+    {
+      "desde": "modules/publico/publico.service",
+      "hacia": "modules/reservas/domain/tipos"
+    },
+    {
+      "desde": "modules/publico/publico.service",
+      "hacia": "modules/reservas/domain/validadores"
     },
     {
       "desde": "modules/publico/publico.service",
@@ -2052,6 +2752,22 @@
       "hacia": "modules/vouchers/vouchers.service"
     },
     {
+      "desde": "modules/reportes/application/reportes",
+      "hacia": "modules/reportes/application/ports"
+    },
+    {
+      "desde": "modules/reportes/application/testing/fakes",
+      "hacia": "modules/reportes/application/ports"
+    },
+    {
+      "desde": "modules/reportes/infrastructure/typeorm-reportes.repository",
+      "hacia": "common/sql.util"
+    },
+    {
+      "desde": "modules/reportes/infrastructure/typeorm-reportes.repository",
+      "hacia": "modules/reportes/application/ports"
+    },
+    {
       "desde": "modules/reportes/reportes.controller",
       "hacia": "common/decorators/roles.decorator"
     },
@@ -2061,55 +2777,319 @@
     },
     {
       "desde": "modules/reportes/reportes.controller",
-      "hacia": "common/sql.util"
+      "hacia": "modules/reportes/reportes.service"
+    },
+    {
+      "desde": "modules/reportes/reportes.module",
+      "hacia": "modules/reportes/application/ports"
+    },
+    {
+      "desde": "modules/reportes/reportes.module",
+      "hacia": "modules/reportes/application/reportes"
+    },
+    {
+      "desde": "modules/reportes/reportes.module",
+      "hacia": "modules/reportes/infrastructure/typeorm-reportes.repository"
     },
     {
       "desde": "modules/reportes/reportes.module",
       "hacia": "modules/reportes/reportes.controller"
     },
     {
-      "desde": "modules/reservas/domain",
-      "hacia": "common/errors"
+      "desde": "modules/reportes/reportes.module",
+      "hacia": "modules/reportes/reportes.service"
     },
     {
-      "desde": "modules/reservas/progreso",
-      "hacia": "database/entities/index"
-    },
-    {
-      "desde": "modules/reservas/reserva-state-machine",
-      "hacia": "common/crypto.util"
-    },
-    {
-      "desde": "modules/reservas/reserva-state-machine",
-      "hacia": "common/errors"
-    },
-    {
-      "desde": "modules/reservas/reserva-state-machine",
-      "hacia": "common/reloj"
-    },
-    {
-      "desde": "modules/reservas/reserva-state-machine",
+      "desde": "modules/reportes/reportes.service",
       "hacia": "common/sql.util"
     },
     {
+      "desde": "modules/reportes/reportes.service",
+      "hacia": "config/configuration"
+    },
+    {
+      "desde": "modules/reportes/reportes.service",
+      "hacia": "modules/reportes/application/reportes"
+    },
+    {
+      "desde": "modules/reservas/application/cancelar-reserva",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/reservas/application/cancelar-reserva",
+      "hacia": "modules/reservas/reserva-state-machine"
+    },
+    {
+      "desde": "modules/reservas/application/cancelar-reserva",
+      "hacia": "modules/reservas/reservas.dto"
+    },
+    {
+      "desde": "modules/reservas/application/crear-reserva",
+      "hacia": "common/errors"
+    },
+    {
+      "desde": "modules/reservas/application/crear-reserva",
+      "hacia": "common/reloj"
+    },
+    {
+      "desde": "modules/reservas/application/crear-reserva",
+      "hacia": "modules/reservas/application/detalle-reserva"
+    },
+    {
+      "desde": "modules/reservas/application/crear-reserva",
+      "hacia": "modules/reservas/application/ports"
+    },
+    {
+      "desde": "modules/reservas/application/crear-reserva",
+      "hacia": "modules/reservas/reserva-state-machine"
+    },
+    {
+      "desde": "modules/reservas/application/crear-reserva",
+      "hacia": "modules/reservas/reservas.dto"
+    },
+    {
+      "desde": "modules/reservas/application/detalle-reserva",
+      "hacia": "common/errors"
+    },
+    {
+      "desde": "modules/reservas/application/detalle-reserva",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/reservas/application/detalle-reserva",
+      "hacia": "modules/reservas/application/ports"
+    },
+    {
+      "desde": "modules/reservas/application/detalle-reserva",
+      "hacia": "modules/reservas/domain/progreso"
+    },
+    {
+      "desde": "modules/reservas/application/extender-hold",
+      "hacia": "common/errors"
+    },
+    {
+      "desde": "modules/reservas/application/extender-hold",
+      "hacia": "common/reloj"
+    },
+    {
+      "desde": "modules/reservas/application/extender-hold",
+      "hacia": "modules/reservas/application/detalle-reserva"
+    },
+    {
+      "desde": "modules/reservas/application/extender-hold",
+      "hacia": "modules/reservas/application/ports"
+    },
+    {
+      "desde": "modules/reservas/application/motor-transiciones",
+      "hacia": "common/crypto.util"
+    },
+    {
+      "desde": "modules/reservas/application/motor-transiciones",
+      "hacia": "common/errors"
+    },
+    {
+      "desde": "modules/reservas/application/motor-transiciones",
+      "hacia": "common/reloj"
+    },
+    {
+      "desde": "modules/reservas/application/motor-transiciones",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/reservas/application/motor-transiciones",
+      "hacia": "modules/cupos/cupos.service"
+    },
+    {
+      "desde": "modules/reservas/application/motor-transiciones",
+      "hacia": "modules/reservas/application/ports"
+    },
+    {
+      "desde": "modules/reservas/application/motor-transiciones",
+      "hacia": "modules/reservas/domain/reglas-estado"
+    },
+    {
+      "desde": "modules/reservas/application/ports",
+      "hacia": "common/outbox.port"
+    },
+    {
+      "desde": "modules/reservas/application/ports",
+      "hacia": "common/outbox.port"
+    },
+    {
+      "desde": "modules/reservas/application/ports",
+      "hacia": "common/outbox.port"
+    },
+    {
+      "desde": "modules/reservas/application/ports",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/reservas/application/ports",
+      "hacia": "database/entities/soporte.entities"
+    },
+    {
+      "desde": "modules/reservas/application/ports",
+      "hacia": "modules/cupos/cupos.service"
+    },
+    {
+      "desde": "modules/reservas/application/regenerar-enlace",
+      "hacia": "common/errors"
+    },
+    {
+      "desde": "modules/reservas/application/regenerar-enlace",
+      "hacia": "common/reloj"
+    },
+    {
+      "desde": "modules/reservas/application/regenerar-enlace",
+      "hacia": "modules/reservas/application/detalle-reserva"
+    },
+    {
+      "desde": "modules/reservas/application/regenerar-enlace",
+      "hacia": "modules/reservas/application/ports"
+    },
+    {
+      "desde": "modules/reservas/application/regenerar-enlace",
+      "hacia": "modules/reservas/reserva-state-machine"
+    },
+    {
+      "desde": "modules/reservas/application/testing/fakes",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/reservas/application/testing/fakes",
+      "hacia": "modules/reservas/application/ports"
+    },
+    {
+      "desde": "modules/reservas/domain/precio",
+      "hacia": "modules/reservas/domain/tipos"
+    },
+    {
+      "desde": "modules/reservas/domain/progreso",
+      "hacia": "modules/reservas/domain/tipos"
+    },
+    {
+      "desde": "modules/reservas/domain/reglas-estado",
+      "hacia": "modules/reservas/domain/tipos"
+    },
+    {
+      "desde": "modules/reservas/domain/validadores",
+      "hacia": "common/errors"
+    },
+    {
+      "desde": "modules/reservas/domain/validadores",
+      "hacia": "modules/reservas/domain/tipos"
+    },
+    {
+      "desde": "modules/reservas/domain/validadores",
+      "hacia": "modules/reservas/domain/tipos"
+    },
+    {
+      "desde": "modules/reservas/infrastructure/configuracion-gateway.adapter",
+      "hacia": "modules/configuracion/configuracion.service"
+    },
+    {
+      "desde": "modules/reservas/infrastructure/configuracion-gateway.adapter",
+      "hacia": "modules/reservas/application/ports"
+    },
+    {
+      "desde": "modules/reservas/infrastructure/cupos-gateway.adapter",
+      "hacia": "modules/cupos/cupos.service"
+    },
+    {
+      "desde": "modules/reservas/infrastructure/cupos-gateway.adapter",
+      "hacia": "modules/reservas/application/ports"
+    },
+    {
+      "desde": "modules/reservas/infrastructure/reserva-state-machine.legacy",
+      "hacia": "common/crypto.util"
+    },
+    {
+      "desde": "modules/reservas/infrastructure/reserva-state-machine.legacy",
+      "hacia": "common/errors"
+    },
+    {
+      "desde": "modules/reservas/infrastructure/reserva-state-machine.legacy",
+      "hacia": "common/reloj"
+    },
+    {
+      "desde": "modules/reservas/infrastructure/reserva-state-machine.legacy",
+      "hacia": "common/sql.util"
+    },
+    {
+      "desde": "modules/reservas/infrastructure/reserva-state-machine.legacy",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/reservas/infrastructure/reserva-state-machine.legacy",
+      "hacia": "modules/cupos/cupos.service"
+    },
+    {
+      "desde": "modules/reservas/infrastructure/reserva-state-machine.legacy",
+      "hacia": "modules/reservas/application/ports"
+    },
+    {
+      "desde": "modules/reservas/infrastructure/reserva-state-machine.legacy",
+      "hacia": "modules/reservas/domain/reglas-estado"
+    },
+    {
+      "desde": "modules/reservas/infrastructure/typeorm-reserva-tx",
+      "hacia": "common/sql.util"
+    },
+    {
+      "desde": "modules/reservas/infrastructure/typeorm-reserva-tx",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/reservas/infrastructure/typeorm-reserva-tx",
+      "hacia": "modules/reservas/application/ports"
+    },
+    {
+      "desde": "modules/reservas/infrastructure/typeorm-reserva.repository",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "modules/reservas/infrastructure/typeorm-reserva.repository",
+      "hacia": "modules/reservas/application/ports"
+    },
+    {
+      "desde": "modules/reservas/infrastructure/typeorm-unidad-trabajo",
+      "hacia": "modules/reservas/application/ports"
+    },
+    {
+      "desde": "modules/reservas/infrastructure/typeorm-unidad-trabajo",
+      "hacia": "modules/reservas/infrastructure/typeorm-reserva-tx"
+    },
+    {
+      "desde": "modules/reservas/reserva-state-machine",
+      "hacia": "config/configuration"
+    },
+    {
       "desde": "modules/reservas/reserva-state-machine",
       "hacia": "database/entities/index"
     },
     {
       "desde": "modules/reservas/reserva-state-machine",
-      "hacia": "database/entities/reserva.entities"
+      "hacia": "modules/reservas/application/motor-transiciones"
     },
     {
       "desde": "modules/reservas/reserva-state-machine",
-      "hacia": "database/entities/soporte.entities"
+      "hacia": "modules/reservas/application/ports"
     },
     {
       "desde": "modules/reservas/reserva-state-machine",
-      "hacia": "modules/configuracion/configuracion.service"
+      "hacia": "modules/reservas/application/ports"
     },
     {
       "desde": "modules/reservas/reserva-state-machine",
-      "hacia": "modules/cupos/cupos.service"
+      "hacia": "modules/reservas/domain/reglas-estado"
+    },
+    {
+      "desde": "modules/reservas/reserva-state-machine",
+      "hacia": "modules/reservas/domain/reglas-estado"
+    },
+    {
+      "desde": "modules/reservas/reserva-state-machine",
+      "hacia": "modules/reservas/infrastructure/reserva-state-machine.legacy"
     },
     {
       "desde": "modules/reservas/reservas.controller",
@@ -2129,6 +3109,10 @@
     },
     {
       "desde": "modules/reservas/reservas.module",
+      "hacia": "common/reloj"
+    },
+    {
+      "desde": "modules/reservas/reservas.module",
       "hacia": "database/entities/index"
     },
     {
@@ -2138,6 +3122,54 @@
     {
       "desde": "modules/reservas/reservas.module",
       "hacia": "modules/cupos/cupos.module"
+    },
+    {
+      "desde": "modules/reservas/reservas.module",
+      "hacia": "modules/reservas/application/cancelar-reserva"
+    },
+    {
+      "desde": "modules/reservas/reservas.module",
+      "hacia": "modules/reservas/application/crear-reserva"
+    },
+    {
+      "desde": "modules/reservas/reservas.module",
+      "hacia": "modules/reservas/application/extender-hold"
+    },
+    {
+      "desde": "modules/reservas/reservas.module",
+      "hacia": "modules/reservas/application/motor-transiciones"
+    },
+    {
+      "desde": "modules/reservas/reservas.module",
+      "hacia": "modules/reservas/application/ports"
+    },
+    {
+      "desde": "modules/reservas/reservas.module",
+      "hacia": "modules/reservas/application/ports"
+    },
+    {
+      "desde": "modules/reservas/reservas.module",
+      "hacia": "modules/reservas/application/regenerar-enlace"
+    },
+    {
+      "desde": "modules/reservas/reservas.module",
+      "hacia": "modules/reservas/infrastructure/configuracion-gateway.adapter"
+    },
+    {
+      "desde": "modules/reservas/reservas.module",
+      "hacia": "modules/reservas/infrastructure/cupos-gateway.adapter"
+    },
+    {
+      "desde": "modules/reservas/reservas.module",
+      "hacia": "modules/reservas/infrastructure/reserva-state-machine.legacy"
+    },
+    {
+      "desde": "modules/reservas/reservas.module",
+      "hacia": "modules/reservas/infrastructure/typeorm-reserva.repository"
+    },
+    {
+      "desde": "modules/reservas/reservas.module",
+      "hacia": "modules/reservas/infrastructure/typeorm-unidad-trabajo"
     },
     {
       "desde": "modules/reservas/reservas.module",
@@ -2161,15 +3193,35 @@
     },
     {
       "desde": "modules/reservas/reservas.service",
+      "hacia": "config/configuration"
+    },
+    {
+      "desde": "modules/reservas/reservas.service",
       "hacia": "database/entities/index"
     },
     {
       "desde": "modules/reservas/reservas.service",
-      "hacia": "modules/cupos/cupos.service"
+      "hacia": "modules/reservas/application/cancelar-reserva"
     },
     {
       "desde": "modules/reservas/reservas.service",
-      "hacia": "modules/reservas/progreso"
+      "hacia": "modules/reservas/application/crear-reserva"
+    },
+    {
+      "desde": "modules/reservas/reservas.service",
+      "hacia": "modules/reservas/application/detalle-reserva"
+    },
+    {
+      "desde": "modules/reservas/reservas.service",
+      "hacia": "modules/reservas/application/extender-hold"
+    },
+    {
+      "desde": "modules/reservas/reservas.service",
+      "hacia": "modules/reservas/application/ports"
+    },
+    {
+      "desde": "modules/reservas/reservas.service",
+      "hacia": "modules/reservas/application/regenerar-enlace"
     },
     {
       "desde": "modules/reservas/reservas.service",
@@ -2425,6 +3477,14 @@
     },
     {
       "desde": "modules/vouchers/vouchers.service",
+      "hacia": "common/infrastructure/outbox.legacy"
+    },
+    {
+      "desde": "modules/vouchers/vouchers.service",
+      "hacia": "common/outbox.port"
+    },
+    {
+      "desde": "modules/vouchers/vouchers.service",
       "hacia": "common/sql.util"
     },
     {
@@ -2441,7 +3501,11 @@
     },
     {
       "desde": "modules/vouchers/vouchers.service",
-      "hacia": "modules/reservas/domain"
+      "hacia": "modules/reservas/domain/precio"
+    },
+    {
+      "desde": "modules/vouchers/vouchers.service",
+      "hacia": "modules/reservas/domain/tipos"
     },
     {
       "desde": "modules/vouchers/vouchers.service",
@@ -2482,6 +3546,26 @@
     {
       "desde": "scripts/duplicar-tour",
       "hacia": "modules/tours/tours.service"
+    },
+    {
+      "desde": "scripts/importar-escapate",
+      "hacia": "config/configuration"
+    },
+    {
+      "desde": "scripts/importar-escapate",
+      "hacia": "database/data-source"
+    },
+    {
+      "desde": "scripts/importar-escapate",
+      "hacia": "database/entities/index"
+    },
+    {
+      "desde": "scripts/importar-escapate",
+      "hacia": "modules/catalogo/documento"
+    },
+    {
+      "desde": "scripts/importar-escapate",
+      "hacia": "modules/catalogo/documento"
     },
     {
       "desde": "scripts/reset-password-prod",

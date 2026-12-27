@@ -6,6 +6,7 @@ import type {
   PlantillaTerminosVersion,
   Reserva,
   ReservaEstadoHistorial,
+  TasaCambio,
   Tarifa,
   Tour,
   TourFormVersion,
@@ -155,11 +156,18 @@ export class CuposFake implements CupoGateway {
 
 export class ConfigFake implements ConfiguracionGateway {
   valores: Record<string, unknown> = {};
+  tasa: TasaCambio | null = null;
   obtener(clave: string) {
     return Promise.resolve(this.valores[clave] ?? null);
   }
   obtenerOpcional(clave: string) {
     return Promise.resolve(clave in this.valores ? this.valores[clave] : undefined);
+  }
+  listar() {
+    return Promise.resolve({ ...this.valores });
+  }
+  tasaVigente() {
+    return Promise.resolve(this.tasa);
   }
 }
 
@@ -167,6 +175,19 @@ export class OutboxFake implements OutboxPort {
   eventos: { tipo: string; payload: Record<string, unknown> }[] = [];
   publicar(_tx: HandleTx, tipo: string, payload: Record<string, unknown>) {
     this.eventos.push({ tipo, payload });
+    return Promise.resolve();
+  }
+  encolar(tipo: string, payload: Record<string, unknown>) {
+    this.eventos.push({ tipo, payload });
+    return Promise.resolve();
+  }
+  pendientes() {
+    return Promise.resolve([]);
+  }
+  marcarProcesado() {
+    return Promise.resolve();
+  }
+  marcarReintento() {
     return Promise.resolve();
   }
 }

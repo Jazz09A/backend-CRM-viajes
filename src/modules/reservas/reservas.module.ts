@@ -35,7 +35,6 @@ import type {
   UnidadTrabajo,
 } from './application/ports';
 import { TypeOrmReservaRepository } from './infrastructure/typeorm-reserva.repository';
-import { TypeOrmOutboxPublisher } from './infrastructure/typeorm-outbox.publisher';
 import { CuposGatewayAdapter } from './infrastructure/cupos-gateway.adapter';
 import { ConfiguracionGatewayAdapter } from './infrastructure/configuracion-gateway.adapter';
 
@@ -62,11 +61,14 @@ import { ConfiguracionGatewayAdapter } from './infrastructure/configuracion-gate
     ReservasService,
     ReservaStateMachine,
     ReservaStateMachineLegacy,
+
+    // Enlace puerto → adaptador (composition root)
     { provide: RESERVA_REPO, useClass: TypeOrmReservaRepository },
     { provide: CUPO_GW, useClass: CuposGatewayAdapter },
     { provide: CONFIG_GW, useClass: ConfiguracionGatewayAdapter },
-    { provide: OUTBOX_PORT, useClass: TypeOrmOutboxPublisher },
     { provide: UNIDAD_TRABAJO, useClass: TypeOrmUnidadTrabajo },
+
+    // Casos de uso
     {
       provide: MotorTransiciones,
       useFactory: (

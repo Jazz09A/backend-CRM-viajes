@@ -3,7 +3,7 @@ import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ConfigService } from '@nestjs/config';
 import { IsNull, Repository } from 'typeorm';
-import { createHash, randomBytes, randomUUID } from 'crypto';
+import { randomBytes, randomUUID } from 'crypto';
 import { AppConfig } from '../../config/configuration';
 import { Usuario, Sesion, UsuarioRecoveryCode } from '../../database/entities';
 import { DomainError } from '../../common/errors';
@@ -210,7 +210,7 @@ export class AuthService {
     );
   }
 
-  private async registrarIntentoFallido(ip: string | undefined, correo: string, usuario?: Usuario) {
+  private async registrarIntentoFallido(_ip: string | undefined, _correo: string, usuario?: Usuario) {
     if (usuario) {
       usuario.intentos_fallidos += 1;
       if (usuario.intentos_fallidos >= MAX_INTENTOS) {
@@ -220,8 +220,5 @@ export class AuthService {
       await this.usuarios.save(usuario);
     }
     // En producción: rate limit distribuido por IP+cuenta en Redis (spec 10.9).
-    void ip;
-    void correo;
-    void createHash; // placeholder para futura ventana por IP
   }
 }

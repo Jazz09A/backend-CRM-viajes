@@ -17,7 +17,6 @@ import { OtpLimiteGuard } from './otp-limite.guard';
 import { PublicoService } from './publico.service';
 import { Public } from '../../common/decorators/roles.decorator';
 
-type ReqConReserva = FastifyRequest;
 
 /**
  * API pública del cliente (contrato del frontend, spec 7).
@@ -39,8 +38,7 @@ export class PublicoController {
 
   @Get('reserva')
   @UseGuards(EnlaceAuthGuard)
-  async reserva(@Req() req: ReqConReserva, @Headers('x-enlace-token') token: string) {
-    void req;
+  async reserva(@Headers('x-enlace-token') token: string) {
     return this.service.reserva(token);
   }
 

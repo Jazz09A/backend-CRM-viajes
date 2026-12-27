@@ -111,7 +111,7 @@ export class FechasService {
     return fecha;
   }
 
-  async cambiarEstado(id: string, accion: 'publicar' | 'cerrar' | 'reabrir' | 'cancelar', usuarioId: string, motivo?: string) {
+  async cambiarEstado(id: string, accion: 'publicar' | 'cerrar' | 'reabrir' | 'cancelar', _usuarioId: string, motivo?: string) {
     const fecha = await this.obtenerSimple(id);
     const tour = await this.tours.findOne({ where: { id: fecha.tour_id } });
 
@@ -145,7 +145,6 @@ export class FechasService {
     }
     fecha.version += 1;
     await this.fechas.save(fecha);
-    void usuarioId;
     return this.obtener(id);
   }
 

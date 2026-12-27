@@ -1,6 +1,8 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { ConfigService } from '@nestjs/config';
+import { OUTBOX_PORT, type OutboxOps, type OutboxPort } from '../../common/outbox.port';
+import { OutboxLegacy } from '../../common/infrastructure/outbox.legacy';
 import { DataSource, Repository } from 'typeorm';
 import { Workbook, Worksheet } from 'exceljs';
 import { AppConfig } from '../../config/configuration';
@@ -17,6 +19,16 @@ import { Rol } from '../../common/decorators/roles.decorator';
 import { type CampoDef, type MomentoComida, esCampoComida, horaLegible } from '../reservas/domain/tipos';
 import { asignarRolesCobro } from '../reservas/domain/precio';
 import { CATEGORIA_A_FE } from '../serializacion/serializers';
+
+const TIPOS_VALIDOS: TipoExportacion[] = [
+  'reservas',
+  'tours',
+  'pasajeros_tour',
+  'clientes',
+  'pagos',
+  'manifest',
+  'cocina',
+];
 
 const PERMISOS_POR_TIPO: Record<TipoExportacion, Rol[]> = {
   reservas: ['superadmin', 'administrador', 'operador', 'validador'],
@@ -123,28 +135,35 @@ export class ExportacionesService {
     @InjectRepository(Exportacion) private readonly exportaciones: Repository<Exportacion>,
     private readonly archivosService: ArchivosService,
     private readonly config: ConfigService<AppConfig, true>,
+    @Inject(OUTBOX_PORT) private readonly outboxPort: OutboxPort,
+    private readonly outboxLegacy: OutboxLegacy,
   ) {}
 
   /**
    * Solicita una exportación. Valida permisos y encola el job.
    */
   async solicitar(
-    tipo: TipoExportacion,
+    tipo: string,
     filtros: Record<string, unknown>,
     usuario: UsuarioActual,
   ): Promise<Exportacion> {
+    if (!TIPOS_VALIDOS.includes(tipo as TipoExportacion)) {
+      throw DomainError.validacion(`Tipo de exportación inválido: ${tipo}`);
+    }
+    const t = tipo as TipoExportacion;
+
     // Validar permisos
-    const rolesPermitidos = PERMISOS_POR_TIPO[tipo];
+    const rolesPermitidos = PERMISOS_POR_TIPO[t];
     const tienePermiso = usuario.roles.some((r) => rolesPermitidos.includes(r));
     if (!tienePermiso) {
-      throw DomainError.sinPermiso(`exportar ${tipo}`);
+      throw DomainError.sinPermiso(`exportar ${t}`);
     }
 
     // Validar filtros requeridos
-    this.validarFiltros(tipo, filtros);
+    this.validarFiltros(t, filtros);
 
     const exportacion = this.exportaciones.create({
-      tipo,
+      tipo: t,
       filtros,
       estado: 'en_cola',
       solicitada_por: usuario.id,
@@ -155,7 +174,7 @@ export class ExportacionesService {
     // Encolar job
     await this.outbox('exportacion.generar', { exportacion_id: guardada.id });
 
-    this.logger.log(`Exportación ${guardada.id} (${tipo}) solicitada por ${usuario.id}`);
+    this.logger.log(`Exportación ${guardada.id} (${t}) solicitada por ${usuario.id}`);
     return guardada;
   }
 
@@ -1192,13 +1211,14 @@ export class ExportacionesService {
     ws.pageSetup = { orientation: 'landscape', fitToPage: true, fitToWidth: 1 };
   }
 
-  private async outbox(tipo: string, payload: Record<string, unknown>) {
-    const d = this.ds.options.type as string;
-    await this.ds.query(
-      `INSERT INTO outbox_evento (tipo, payload, estado, intentos, proximo_intento, creado_en)
-       VALUES (${ph(d, 0)}, ${ph(d, 1)}, 'pendiente', 0, ${ph(d, 2)}, ${ph(d, 3)})`,
-      [tipo, JSON.stringify(payload), new Date().toISOString(), new Date().toISOString()],
-    );
+  private outboxOps(): OutboxOps {
+    return this.config.get('caFlags', { infer: true })?.OUTBOX_PORT
+      ? this.outboxPort
+      : this.outboxLegacy;
+  }
+
+  private outbox(tipo: string, payload: Record<string, unknown>) {
+    return this.outboxOps().encolar(tipo, payload);
   }
 
   private validarFiltros(tipo: TipoExportacion, filtros: Record<string, unknown>) {

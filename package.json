@@ -18,7 +18,9 @@
     "test:contrato": "node -r ts-node/register/transpile-only --test test/contrato/*.test.ts",
     "seed": "ts-node --transpile-only src/database/seed.ts",
     "deps:baseline": "ts-node --transpile-only src/scripts/dependencias-baseline.ts",
-    "importar:escapate": "ts-node --transpile-only src/database/importar-escapate.ts",
+    "audit:controllers": "ts-node --transpile-only src/scripts/audit-controllers.ts",
+    "depcruiser": "depcruise src --config .dependency-cruiser.cjs",
+    "importar:escapate": "ts-node --transpile-only src/scripts/importar-escapate.ts",
     "cambiar:password": "ts-node --transpile-only src/scripts/cambiar-password.ts",
     "duplicar:tour": "ts-node --transpile-only src/scripts/duplicar-tour.ts",
     "reset:password:prod": "ts-node --transpile-only src/scripts/reset-password-prod.ts"
@@ -63,6 +65,7 @@
     "@types/ws": "^8.18.2",
     "commitizen": "^6.0.0",
     "cz-conventional-changelog": "^6.1.1",
+    "dependency-cruiser": "^18.9.1",
     "eslint": "^10.17.0",
     "globals": "^17.15.0",
     "husky": "^9.1.7",
