@@ -1,7 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, type EntityManager } from 'typeorm';
-import { OutboxEvento } from '../../database/entities';
 import { RELOJ, type Reloj } from '../reloj';
 import { filas, ph } from '../sql.util';
 import type { HandleTx, OutboxEventoPendiente, OutboxPort } from '../outbox.port';
@@ -19,11 +18,12 @@ export class TypeOrmOutboxPublisher implements OutboxPort {
 
   async publicar(tx: HandleTx, tipo: string, payload: Record<string, unknown>) {
     const em = tx as EntityManager;
-    await em.save(OutboxEvento, this.nuevoEvento(tipo, payload));
+    // Por nombre de entidad: common/ no puede importar database/ (ciclo).
+    await em.save('OutboxEvento', this.nuevoEvento(tipo, payload));
   }
 
   encolar(tipo: string, payload: Record<string, unknown>) {
-    return this.ds.manager.save(OutboxEvento, this.nuevoEvento(tipo, payload)).then(() => undefined);
+    return this.ds.manager.save('OutboxEvento', this.nuevoEvento(tipo, payload)).then(() => undefined);
   }
 
   async pendientes(limite: number) {
@@ -58,6 +58,6 @@ export class TypeOrmOutboxPublisher implements OutboxPort {
       intentos: 0,
       proximo_intento: this.reloj.ahora(),
       creado_en: this.reloj.ahora(),
-    } as OutboxEvento;
+    };
   }
 }
