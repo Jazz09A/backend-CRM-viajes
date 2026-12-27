@@ -1,6 +1,10 @@
-import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
+import type { AppConfig } from '../../config/configuration';
+import { OUTBOX_PORT, type OutboxOps, type OutboxPort } from '../../common/outbox.port';
+import { OutboxLegacy } from '../../common/infrastructure/outbox.legacy';
 import { afectados, filas, max2, ph } from '../../common/sql.util';
 import { ExportacionesService } from '../exportaciones/exportaciones.service';
 import { VouchersService } from '../vouchers/vouchers.service';
@@ -24,7 +28,16 @@ export class JobsService implements OnModuleInit, OnModuleDestroy {
     private readonly exportacionesService: ExportacionesService,
     private readonly notificaciones: NotificacionesService,
     private readonly logs: LogsService,
+    private readonly config: ConfigService<AppConfig, true>,
+    @Inject(OUTBOX_PORT) private readonly outboxPort: OutboxPort,
+    private readonly outboxLegacy: OutboxLegacy,
   ) {}
+
+  private outboxOps(): OutboxOps {
+    return this.config.get('caFlags', { infer: true })?.OUTBOX_PORT
+      ? this.outboxPort
+      : this.outboxLegacy;
+  }
 
   onModuleInit() {
     // Tick cada 60 s en desarrollo; en producción esto lo hace el worker.
@@ -75,35 +88,19 @@ export class JobsService implements OnModuleInit, OnModuleDestroy {
     // La transición real pasa por ReservaStateMachine; el loop de desarrollo
     // marca el outbox para que el worker lo procese con la máquina de estados.
     for (const c of candidatas) {
-      const res = await this.ds.query(
-        `INSERT INTO outbox_evento (tipo, payload, estado, intentos, proximo_intento, creado_en)
-         VALUES (${ph(d, 0)}, ${ph(d, 1)}, 'pendiente', 0, ${ph(d, 2)}, ${ph(d, 3)})`,
-        ['reserva.expirar', JSON.stringify({ reserva_id: c.id }), new Date().toISOString(), new Date().toISOString()],
-      );
-      void res;
+      await this.outboxOps().encolar('reserva.expirar', { reserva_id: c.id });
     }
     this.logger.log(`Outbox: ${candidatas.length} reservas por expirar`);
   }
 
   /** Despacha eventos del outbox transaccional (spec 2). */
   private async procesarOutbox() {
-    const d = this.ds.options.type as string;
-    const pendientes = filas<{ id: number; tipo: string; payload: string; intentos: number }>(
-      d,
-      await this.ds.query(
-        `SELECT id, tipo, payload, intentos FROM outbox_evento
-         WHERE estado IN ('pendiente','fallido') AND proximo_intento <= ${ph(d, 0)}
-         ORDER BY id LIMIT 20`,
-        [new Date().toISOString()],
-      ),
-    );
+    const ops = this.outboxOps();
+    const pendientes = await ops.pendientes(20);
     for (const ev of pendientes) {
       try {
         await this.despachar(ev.tipo, JSON.parse(ev.payload));
-        await this.ds.query(
-          `UPDATE outbox_evento SET estado = ${ph(d, 0)} WHERE id = ${ph(d, 1)}`,
-          ['procesado', ev.id],
-        );
+        await ops.marcarProcesado(ev.id);
         await this.notificarTrabajo(ev.tipo, JSON.parse(ev.payload) as Record<string, unknown>);
       } catch (e) {
         this.logger.warn(`Outbox ${ev.id} (${ev.tipo}) falló: ${(e as Error).message}`);
@@ -118,10 +115,7 @@ export class JobsService implements OnModuleInit, OnModuleDestroy {
             ruta: 'jobs/outbox',
           });
         }
-        await this.ds.query(
-          `UPDATE outbox_evento SET intentos = intentos + 1, estado = ${ph(d, 0)}, proximo_intento = ${ph(d, 1)} WHERE id = ${ph(d, 2)}`,
-          ['pendiente', new Date(Date.now() + 60_000).toISOString(), ev.id],
-        );
+        await ops.marcarReintento(ev.id, new Date(Date.now() + 60_000).toISOString());
       }
     }
   }

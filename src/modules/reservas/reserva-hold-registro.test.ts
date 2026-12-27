@@ -19,7 +19,7 @@ import { type Actor } from '../reservas/reserva-state-machine';
 import { ReservaStateMachineLegacy } from '../reservas/infrastructure/reserva-state-machine.legacy';
 import { CuposService } from '../cupos/cupos.service';
 import type { ConfiguracionGateway } from './application/ports';
-import { TypeOrmOutboxPublisher } from './infrastructure/typeorm-outbox.publisher';
+import { TypeOrmOutboxPublisher } from '../../common/infrastructure/typeorm-outbox.publisher';
 import { RelojFijo } from '../../common/reloj';
 
 /**
@@ -144,7 +144,7 @@ describe('ReservaStateMachine · cupo reservado tras iniciar el registro', () =>
       repo(ReservaEstadoHistorial),
       cupos,
       config,
-      new TypeOrmOutboxPublisher(reloj),
+      new TypeOrmOutboxPublisher(ds, reloj),
       reloj,
     );
   });

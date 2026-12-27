@@ -169,6 +169,19 @@ export class OutboxFake implements OutboxPort {
     this.eventos.push({ tipo, payload });
     return Promise.resolve();
   }
+  encolar(tipo: string, payload: Record<string, unknown>) {
+    this.eventos.push({ tipo, payload });
+    return Promise.resolve();
+  }
+  pendientes() {
+    return Promise.resolve([]);
+  }
+  marcarProcesado() {
+    return Promise.resolve();
+  }
+  marcarReintento() {
+    return Promise.resolve();
+  }
 }
 
 export class SmFake {
