@@ -18,7 +18,7 @@ import { Usuario } from './entities/auth.entities';
 import { Configuracion } from './entities/config.entities';
 import { hashPassword, sha256Hex } from '../common/crypto.util';
 import { ejecutarSeedDemo } from './seed-demo';
-import { CONFIG_POR_DEFECTO } from '../modules/configuracion/constantes';
+import { CONFIG_POR_DEFECTO } from './config-por-defecto';
 
 /** Puntos de salida globales con los que arranca toda instalación. */
 export const PUNTOS_SALIDA_INICIALES = [

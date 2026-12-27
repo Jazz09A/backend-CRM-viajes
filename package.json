@@ -18,7 +18,7 @@
     "test:contrato": "node -r ts-node/register/transpile-only --test test/contrato/*.test.ts",
     "seed": "ts-node --transpile-only src/database/seed.ts",
     "deps:baseline": "ts-node --transpile-only src/scripts/dependencias-baseline.ts",
-    "importar:escapate": "ts-node --transpile-only src/database/importar-escapate.ts",
+    "importar:escapate": "ts-node --transpile-only src/scripts/importar-escapate.ts",
     "cambiar:password": "ts-node --transpile-only src/scripts/cambiar-password.ts",
     "duplicar:tour": "ts-node --transpile-only src/scripts/duplicar-tour.ts",
     "reset:password:prod": "ts-node --transpile-only src/scripts/reset-password-prod.ts"

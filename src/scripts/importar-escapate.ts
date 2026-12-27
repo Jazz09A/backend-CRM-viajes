@@ -36,8 +36,8 @@ if (existsSync('.env')) {
 }
 
 import { loadConfig } from '../config/configuration';
-import { crearDataSource } from './data-source';
-import { Tour } from './entities';
+import { crearDataSource } from '../database/data-source';
+import { Tour } from '../database/entities';
 import { aplicarCatalogo } from '../modules/catalogo/documento';
 import type { DocumentoCatalogo } from '../modules/catalogo/documento';
 
