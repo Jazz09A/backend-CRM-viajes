@@ -63,6 +63,22 @@ jobs:
           MAIL_LOGO_URL: ${{ secrets.MAIL_LOGO_URL }}
           CORREO_DOMINIO: ${{ secrets.CORREO_DOMINIO }}
           VOUCHER_EMAIL_LINK_TTL_DAYS: ${{ secrets.VOUCHER_EMAIL_LINK_TTL_DAYS }}
+          # Feature flags Clean Architecture (Fase 3). Son repo vars, no secrets:
+          # ausente o vacío = camino legacy; "1"/"true" = camino UC.
+          CA_UC_RESERVAS_CREAR: ${{ vars.CA_UC_RESERVAS_CREAR }}
+          CA_UC_RESERVAS_CANCELAR: ${{ vars.CA_UC_RESERVAS_CANCELAR }}
+          CA_UC_RESERVAS_ENLACES: ${{ vars.CA_UC_RESERVAS_ENLACES }}
+          CA_SM_RESERVAS: ${{ vars.CA_SM_RESERVAS }}
+          CA_CORREO_PORT: ${{ vars.CA_CORREO_PORT }}
+          CA_UC_PUBLICO_INICIAR: ${{ vars.CA_UC_PUBLICO_INICIAR }}
+          CA_UC_PUBLICO_TITULAR: ${{ vars.CA_UC_PUBLICO_TITULAR }}
+          CA_UC_PUBLICO_RESUMEN: ${{ vars.CA_UC_PUBLICO_RESUMEN }}
+          CA_UC_PUBLICO_FIRMAR: ${{ vars.CA_UC_PUBLICO_FIRMAR }}
+          CA_UC_PUBLICO_PAGO: ${{ vars.CA_UC_PUBLICO_PAGO }}
+          CA_UC_ADMIN_DASHBOARD: ${{ vars.CA_UC_ADMIN_DASHBOARD }}
+          CA_UC_ADMIN_RESERVA: ${{ vars.CA_UC_ADMIN_RESERVA }}
+          CA_UC_ADMIN_CATALOGO: ${{ vars.CA_UC_ADMIN_CATALOGO }}
+          CA_UC_ADMIN_PAGOS: ${{ vars.CA_UC_ADMIN_PAGOS }}
         run: |
           set -euo pipefail
           mkdir -p ~/.ssh && echo "$DEPLOY_SSH_KEY" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
@@ -100,7 +116,14 @@ jobs:
           # pisaría los defaults de configuration.ts (p.ej. templates).
           for var in RESEND_API_KEY MAIL_FROM OTP_SECRET RESEND_TEMPLATE_OTP \
                      RESEND_TEMPLATE_VOUCHER SUPPORT_WHATSAPP MAIL_LOGO_URL \
-                     CORREO_DOMINIO VOUCHER_EMAIL_LINK_TTL_DAYS; do
+                     CORREO_DOMINIO VOUCHER_EMAIL_LINK_TTL_DAYS \
+                     CA_UC_RESERVAS_CREAR CA_UC_RESERVAS_CANCELAR \
+                     CA_UC_RESERVAS_ENLACES CA_SM_RESERVAS CA_CORREO_PORT \
+                     CA_UC_PUBLICO_INICIAR CA_UC_PUBLICO_TITULAR \
+                     CA_UC_PUBLICO_RESUMEN CA_UC_PUBLICO_FIRMAR \
+                     CA_UC_PUBLICO_PAGO CA_UC_ADMIN_DASHBOARD \
+                     CA_UC_ADMIN_RESERVA CA_UC_ADMIN_CATALOGO \
+                     CA_UC_ADMIN_PAGOS; do
             val="${!var:-}"
             if [ -n "$val" ]; then printf '%s=%s\n' "$var" "$val" >> /tmp/env.production; fi
           done
