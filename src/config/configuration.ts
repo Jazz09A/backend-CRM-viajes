@@ -55,6 +55,12 @@ export interface AppConfig {
   voucherEmailLinkTtlDays?: number;
   /** Dominio del correo corporativo generado para los usuarios del panel. */
   correoDominio?: string;
+  /**
+   * Feature flags de la migración Clean Architecture (`CA_*`).
+   * Clave = nombre de la env sin prefijo (`CA_UC_RESERVAS_CREAR` →
+   * `caFlags.UC_RESERVAS_CREAR`). Ausente = camino legacy.
+   */
+  caFlags: Record<string, boolean>;
 }
 
 export function loadConfig(): AppConfig {
@@ -77,6 +83,16 @@ export function loadConfig(): AppConfig {
     .replace(/\/+$/, '')
     .replace(/\/api\/v1$/i, '');
   const nodeEnv = process.env.NODE_ENV ?? 'development';
+  const caFlags = (() => {
+    const flags: Record<string, boolean> = {};
+    for (const [clave, valor] of Object.entries(process.env)) {
+      const normalizado = valor?.trim().toLowerCase();
+      if (clave.startsWith('CA_') && (normalizado === '1' || normalizado === 'true')) {
+        flags[clave.slice(3)] = true;
+      }
+    }
+    return flags;
+  })();
   const correoHabilitado = (() => {
     const valor = process.env.CORREO_HABILITADO?.trim().toLowerCase();
     if (!valor) return nodeEnv !== 'production';
@@ -130,5 +146,6 @@ export function loadConfig(): AppConfig {
     resendTemplateVoucher: process.env.RESEND_TEMPLATE_VOUCHER ?? 'booking-confirmation',
     voucherEmailLinkTtlDays: Number(process.env.VOUCHER_EMAIL_LINK_TTL_DAYS ?? 30),
     correoDominio: process.env.CORREO_DOMINIO ?? 'escapatetour.app',
+    caFlags,
   };
 }

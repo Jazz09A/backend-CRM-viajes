@@ -34,6 +34,11 @@ import { RELOJ, Reloj } from '../../common/reloj';
 import { sha256Hex, verificarEnlaceVoucher } from '../../common/crypto.util';
 import { cifrarTexto, descifrarONull, indiceDocumento, ultimos4 } from '../../common/datos-sensibles';
 import { ReservaStateMachine } from '../reservas/reserva-state-machine';
+import { IniciarRegistroUC } from './application/iniciar-registro';
+import { GuardarTitularUC } from './application/guardar-titular';
+import { ConfirmarResumenUC } from './application/confirmar-resumen';
+import { FirmarUC } from './application/firmar';
+import { ReportarPagoUC } from './application/reportar-pago';
 import { ConfiguracionService } from '../configuracion/configuracion.service';
 import { CuposService } from '../cupos/cupos.service';
 import { PagosService } from '../pagos/pagos.service';
@@ -125,6 +130,11 @@ export class PublicoService {
     private readonly vouchersService: VouchersService,
     private readonly correo: EmailOtpService,
     private readonly comprobanteService: ComprobanteService,
+    private readonly iniciarRegistroUC: IniciarRegistroUC,
+    private readonly guardarTitularUC: GuardarTitularUC,
+    private readonly confirmarResumenUC: ConfirmarResumenUC,
+    private readonly firmarUC: FirmarUC,
+    private readonly reportarPagoUC: ReportarPagoUC,
     @Inject(RELOJ) private readonly reloj: Reloj,
   ) {}
 
@@ -601,6 +611,13 @@ export class PublicoService {
   // -------------------------------------------------------------------------
 
   async iniciar(token: string, body: { acepta_aviso_privacidad?: boolean }) {
+    if (this.config.get('caFlags', { infer: true })?.UC_PUBLICO_INICIAR) {
+      return this.iniciarRegistroUC.ejecutar(token, body);
+    }
+    return this.iniciarLegacy(token, body);
+  }
+
+  private async iniciarLegacy(token: string, body: { acepta_aviso_privacidad?: boolean }) {
     const { reserva, enlace } = await this.stateMachine.resolverPorToken(token);
     if (reserva.estado !== 'enlace_creado') {
       return { reserva_id: reserva.id, ya_iniciada: true };
@@ -638,6 +655,13 @@ export class PublicoService {
   }
 
   async guardarTitular(token: string, body: Record<string, unknown>, version?: number) {
+    if (this.config.get('caFlags', { infer: true })?.UC_PUBLICO_TITULAR) {
+      return this.guardarTitularUC.ejecutar(token, body, version);
+    }
+    return this.guardarTitularLegacy(token, body, version);
+  }
+
+  private async guardarTitularLegacy(token: string, body: Record<string, unknown>, version?: number) {
     const { reserva } = await this.stateMachine.resolverPorToken(token);
     const ctx = await this.cargarContexto(reserva.id);
     this.validarAbierta(ctx);
@@ -1360,6 +1384,13 @@ export class PublicoService {
   }
 
   async confirmarResumen(token: string, body: { version?: number; total_visto_usd?: string; acepta_politica?: boolean }, idem?: string) {
+    if (this.config.get('caFlags', { infer: true })?.UC_PUBLICO_RESUMEN) {
+      return this.confirmarResumenUC.ejecutar(token, body, idem);
+    }
+    return this.confirmarResumenLegacy(token, body, idem);
+  }
+
+  private async confirmarResumenLegacy(token: string, body: { version?: number; total_visto_usd?: string; acepta_politica?: boolean }, idem?: string) {
     const { reserva } = await this.stateMachine.resolverPorToken(token);
 
     // Idempotencia (spec §8.2): un reintento con la misma clave devuelve la
@@ -1481,6 +1512,13 @@ export class PublicoService {
   }
 
   async firmar(token: string, body: Record<string, unknown>, ip?: string, userAgent?: string, idem?: string) {
+    if (this.config.get('caFlags', { infer: true })?.UC_PUBLICO_FIRMAR) {
+      return this.firmarUC.ejecutar(token, body, ip, userAgent, idem);
+    }
+    return this.firmarLegacy(token, body, ip, userAgent, idem);
+  }
+
+  private async firmarLegacy(token: string, body: Record<string, unknown>, ip?: string, userAgent?: string, idem?: string) {
     const { reserva } = await this.stateMachine.resolverPorToken(token);
 
     // Idempotencia (spec §8.2): un reintento con la misma clave devuelve la
@@ -1719,6 +1757,9 @@ export class PublicoService {
   }
 
   async reportarPago(token: string, body: Record<string, unknown>, _idem?: string) {
+    if (this.config.get('caFlags', { infer: true })?.UC_PUBLICO_PAGO) {
+      return this.reportarPagoUC.ejecutar(token, body, _idem);
+    }
     const { reserva } = await this.stateMachine.resolverPorToken(token);
     const ctx = await this.cargarContexto(reserva.id);
     this.validarAbierta(ctx);

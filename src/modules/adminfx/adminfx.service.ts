@@ -1,4 +1,5 @@
 import { Injectable, HttpStatus } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, IsNull, Repository } from 'typeorm';
 import { createHash } from 'crypto';
@@ -48,6 +49,12 @@ import {
 import { patronBusqueda } from '../../common/sql.util';
 import { CacheTtl } from '../../common/cache-ttl';
 import { ArchivosService } from '../archivos/archivos.service';
+import type { AppConfig } from '../../config/configuration';
+import { DashboardUC } from './application/dashboard';
+import { CrearReservaAdminUC } from './application/crear-reserva-admin';
+import { CrudToursUC } from './application/crud-tours';
+import { CrudFechasUC } from './application/crud-fechas';
+import { PagosAdminUC } from './application/pagos-admin';
 import { ReservasService } from '../reservas/reservas.service';
 import { ReservaStateMachine } from '../reservas/reserva-state-machine';
 import { PagosService } from '../pagos/pagos.service';
@@ -105,14 +112,14 @@ const ROL_A_BE: Record<string, string> = { SA: 'superadmin', AD: 'administrador'
 /** Tipos de documento que usa el índice ciego `documento_idx`. */
 const TIPOS_DOCUMENTO = ['V', 'E', 'P', 'OTRO'] as const;
 
-interface PrecargaTours {
+export interface PrecargaTours {
   puntos: PuntoSalida[];
   puntosPorTour: Map<string, TourPuntoAbordaje[]>;
   versionesForm: Map<string, TourFormVersion>;
   terminosPorPlantilla: Map<string, PlantillaTerminosVersion>;
 }
 
-interface PrecargaReservas {
+export interface PrecargaReservas {
   fechas: Map<string, FechaTour>;
   tours: Map<string, Tour>;
   pasajeros: Map<string, Pasajero[]>;
@@ -165,6 +172,12 @@ export class AdminFxService {
     private readonly archivosService: ArchivosService,
     private readonly vouchersService: VouchersService,
     private readonly comprobanteService: ComprobanteService,
+    private readonly config: ConfigService<AppConfig, true>,
+    private readonly dashboardUC: DashboardUC,
+    private readonly crearReservaAdminUC: CrearReservaAdminUC,
+    private readonly crudToursUC: CrudToursUC,
+    private readonly crudFechasUC: CrudFechasUC,
+    private readonly pagosAdminUC: PagosAdminUC,
   ) {}
 
   private readonly cacheEstatico = new CacheTtl();
@@ -172,6 +185,11 @@ export class AdminFxService {
   /** Limpia el caché TTL de datos estáticos (tests). */
   limpiarCacheEstatico(): void {
     this.cacheEstatico.limpiar();
+  }
+
+  /** Invalida sólo el caché de versiones de formulario (publicar/guardar). */
+  limpiarCacheForm(): void {
+    this.cacheEstatico.limpiar('form:versiones');
   }
 
   // =========================================================================
@@ -245,7 +263,7 @@ export class AdminFxService {
   }
 
   /** Precarga en batch (IN) de todo el contexto que `reservaFe` necesita por fila. */
-  private async precargarReservas(reservas: Reserva[]): Promise<PrecargaReservas> {
+  async precargarReservas(reservas: Reserva[]): Promise<PrecargaReservas> {
     const ids = reservas.map((r) => r.id);
     const fechaIds = [...new Set(reservas.map((r) => r.fecha_tour_id).filter(Boolean))];
     const [fechas, pasajeros, firmas, vouchers, ajustes, lineas] = await Promise.all([
@@ -470,12 +488,12 @@ export class AdminFxService {
     return Promise.all(lista.map(async (p) => this.pagoFe(p, claves)));
   }
 
-  private async clavesMetodo(): Promise<Map<string, string>> {
+  async clavesMetodo(): Promise<Map<string, string>> {
     const todos = await this.metodos.find();
     return new Map(todos.map((m) => [m.id, m.clave]));
   }
 
-  private async pagoFe(p: Pago, claves?: Map<string, string>): Promise<Record<string, unknown>> {
+  async pagoFe(p: Pago, claves?: Map<string, string>): Promise<Record<string, unknown>> {
     const mapa = claves ?? (await this.clavesMetodo());
     const fe = pagoPublico(p, mapa.get(p.metodo_id) ?? 'transferencia');
     if (p.comprobante_archivo_id) {
@@ -492,7 +510,7 @@ export class AdminFxService {
     );
   }
 
-  private async precargarTours(tours: Tour[]): Promise<PrecargaTours> {
+  async precargarTours(tours: Tour[]): Promise<PrecargaTours> {
     const ids = tours.map((t) => t.id);
     const plantillaIds = [
       ...new Set(tours.map((t) => t.plantilla_terminos_id).filter((x): x is string => Boolean(x))),
@@ -525,7 +543,7 @@ export class AdminFxService {
     };
   }
 
-  private async tourFe(t: Tour, pre?: PrecargaTours): Promise<Record<string, unknown>> {
+  async tourFe(t: Tour, pre?: PrecargaTours): Promise<Record<string, unknown>> {
     // Los puntos de salida son un catálogo global (Guatire, Guarenas,
     // Caracas…), pero **la hora de recogida es la de cada tour**: el mismo
     // punto se recoge a distinta hora según el viaje.
@@ -554,18 +572,18 @@ export class AdminFxService {
     };
   }
 
-  private async fechasConCupos(fechas: FechaTour[]): Promise<Record<string, unknown>[]> {
+  async fechasConCupos(fechas: FechaTour[]): Promise<Record<string, unknown>[]> {
     const ids = fechas.map((f) => f.id);
     const cupos = ids.length ? await this.cuposOpcion.find({ where: { fecha_tour_id: In(ids) } }) : [];
     const porFecha = AdminFxService.agruparPor(cupos, (c) => c.fecha_tour_id);
     return fechas.map((f) => fechaPublica(f, porFecha.get(f.id) ?? []));
   }
 
-  private async fechaFe(f: FechaTour): Promise<Record<string, unknown>> {
+  async fechaFe(f: FechaTour): Promise<Record<string, unknown>> {
     return (await this.fechasConCupos([f]))[0];
   }
 
-  private ultimasVersionesForm(): Promise<Map<string, TourFormVersion>> {
+  ultimasVersionesForm(): Promise<Map<string, TourFormVersion>> {
     // TTL corto: una versión nueva tarda ≤30 s en verse en listados (aceptable en panel).
     return this.cacheEstatico.obtener('form:versiones', 30_000, async () => {
       const versiones = await this.formVersions.find({ order: { creado_en: 'DESC' } });
@@ -606,6 +624,9 @@ export class AdminFxService {
   // =========================================================================
 
   async dashboard() {
+    if (this.config.get('caFlags', { infer: true })?.UC_ADMIN_DASHBOARD) {
+      return this.dashboardUC.ejecutar();
+    }
     const ahora = new Date();
     const inicioMes = new Date(ahora.getFullYear(), ahora.getMonth(), 1);
     const inicio12 = new Date(ahora.getFullYear(), ahora.getMonth() - 11, 1);
@@ -828,6 +849,9 @@ export class AdminFxService {
     },
     usuarioId: string,
   ) {
+    if (this.config.get('caFlags', { infer: true })?.UC_ADMIN_RESERVA) {
+      return this.crearReservaAdminUC.ejecutar(body, usuarioId);
+    }
     const lineas = Array.isArray(body.lineas) ? body.lineas : [];
     const ajustes = Array.isArray(body.ajustes) ? body.ajustes : [];
     const motivoAlta = 'Alta de reserva con cargos iniciales';
@@ -1428,6 +1452,9 @@ export class AdminFxService {
   // =========================================================================
 
   async pagos(f: Record<string, string | undefined>) {
+    if (this.config.get('caFlags', { infer: true })?.UC_ADMIN_PAGOS) {
+      return this.pagosAdminUC.listar(f);
+    }
     const qb = this.pagoRepo.createQueryBuilder('p').orderBy('p.creado_en', 'ASC');
     if (f.estado) qb.andWhere('p.estado IN (:...est)', { est: f.estado.split(',') });
     if (f.reserva_id) qb.andWhere('p.reserva_id = :rid', { rid: f.reserva_id });
@@ -1456,6 +1483,9 @@ export class AdminFxService {
   }
 
   async pagoDetalle(id: string) {
+    if (this.config.get('caFlags', { infer: true })?.UC_ADMIN_PAGOS) {
+      return this.pagosAdminUC.detalle(id);
+    }
     const p = await this.pagoRepo.findOne({ where: { id } });
     if (!p) throw DomainError.noEncontrado('Pago');
     const fe = await this.pagoFe(p);
@@ -1467,6 +1497,9 @@ export class AdminFxService {
 
   /** Comprobante de pago en PDF: lo genera si aún no existe. */
   async reciboPago(id: string) {
+    if (this.config.get('caFlags', { infer: true })?.UC_ADMIN_PAGOS) {
+      return this.pagosAdminUC.recibo(id);
+    }
     const p = await this.pagoRepo.findOne({ where: { id } });
     if (!p) throw DomainError.noEncontrado('Pago');
     return this.comprobanteService.urlRecibo(id);
@@ -1477,6 +1510,9 @@ export class AdminFxService {
    * nace aprobado al registrarse. Sólo queda **anular** (con motivo).
    */
   async validarPago(id: string, body: { accion: string; motivo?: string }, usuarioId: string) {
+    if (this.config.get('caFlags', { infer: true })?.UC_ADMIN_PAGOS) {
+      return this.pagosAdminUC.validar(id, body, usuarioId);
+    }
     if (body.accion !== 'anular') {
       throw DomainError.validacion('Los pagos ya no se aprueban ni se rechazan: se registran aprobados. Sólo queda anularlos.');
     }
@@ -1487,7 +1523,7 @@ export class AdminFxService {
   }
 
   /** Comprobante del abono: nunca debe tumbar el registro del pago. */
-  private async generarRecibo(pagoId: string): Promise<void> {
+  async generarRecibo(pagoId: string): Promise<void> {
     try {
       await this.comprobanteService.generarEnSegundoPlano(pagoId);
     } catch {
@@ -1533,6 +1569,9 @@ export class AdminFxService {
   }
 
   async registrarPagoEfectivo(id: string, body: { monto: string; referencia?: string; nota?: string }, usuarioId: string) {
+    if (this.config.get('caFlags', { infer: true })?.UC_ADMIN_PAGOS) {
+      return this.pagosAdminUC.registrarEfectivo(id, body, usuarioId);
+    }
     const reserva = await this.reservaRepo.findOne({ where: { id } });
     if (!reserva) throw DomainError.noEncontrado('Reserva');
     const efectivo = await this.metodos.findOne({ where: { clave: 'efectivo' } });
@@ -1597,6 +1636,9 @@ export class AdminFxService {
     },
     usuarioId: string,
   ) {
+    if (this.config.get('caFlags', { infer: true })?.UC_ADMIN_PAGOS) {
+      return this.pagosAdminUC.registrarPagoReserva(id, body, usuarioId);
+    }
     const reserva = await this.reservaRepo.findOne({ where: { id } });
     if (!reserva) throw DomainError.noEncontrado('Reserva');
 
@@ -1688,6 +1730,9 @@ export class AdminFxService {
   }
 
   async reembolsar(id: string, body: { monto: string; metodo: string; motivo: string }, usuarioId: string) {
+    if (this.config.get('caFlags', { infer: true })?.UC_ADMIN_PAGOS) {
+      return this.pagosAdminUC.reembolsar(id, body, usuarioId);
+    }
     const p = await this.pagoRepo.findOne({ where: { id } });
     if (!p) throw DomainError.noEncontrado('Pago');
     await this.pagosService.registrarReembolso(
@@ -1708,6 +1753,9 @@ export class AdminFxService {
   // =========================================================================
 
   async tours(f: Record<string, string | undefined> = {}) {
+    if (this.config.get('caFlags', { infer: true })?.UC_ADMIN_CATALOGO) {
+      return this.crudToursUC.listar(f);
+    }
     const orden: ColumnaOrden[] = [
       { campo: 'creado_en', dir: 'DESC' },
       { campo: 'id', dir: 'DESC' },
@@ -1739,7 +1787,7 @@ export class AdminFxService {
   }
 
   /** Conteo y próxima salida por tour, en una sola query para la página. */
-  private async statsSalidasPorTour(tourIds: string[]) {
+  async statsSalidasPorTour(tourIds: string[]) {
     const vacio = new Map<string, { salidas_total: number; salidas_futuras: number; proxima_salida: string | null }>();
     if (!tourIds.length) return vacio;
     const hoy = new Date().toISOString().slice(0, 10);
@@ -1761,6 +1809,9 @@ export class AdminFxService {
   }
 
   async tourDetalle(id: string) {
+    if (this.config.get('caFlags', { infer: true })?.UC_ADMIN_CATALOGO) {
+      return this.crudToursUC.detalle(id);
+    }
     const tour = await this.tourRepo.findOne({ where: { id } });
     if (!tour) throw DomainError.noEncontrado('Tour');
     const fechas = await this.fechaRepo.find({ where: { tour_id: id }, order: { fecha_salida: 'ASC' } });
@@ -1789,6 +1840,9 @@ export class AdminFxService {
   }
 
   async guardarTour(id: string | null, body: Record<string, unknown>) {
+    if (this.config.get('caFlags', { infer: true })?.UC_ADMIN_CATALOGO) {
+      return this.crudToursUC.guardar(id, body);
+    }
     const datos: Record<string, unknown> = {
       nombre: body.nombre,
       tipo: body.tipo,
@@ -1876,6 +1930,9 @@ export class AdminFxService {
    * fechas…) y `activar` para activarlo si cumple los requisitos.
    */
   async duplicarTour(id: string, body: Record<string, unknown>, usuarioId: string) {
+    if (this.config.get('caFlags', { infer: true })?.UC_ADMIN_CATALOGO) {
+      return this.crudToursUC.duplicar(id, body, usuarioId);
+    }
     const { activar, ...overrides } = body ?? {};
     const { tour } = await this.catalogoService.duplicar(
       id,
@@ -1906,17 +1963,26 @@ export class AdminFxService {
 
   /** Documento del tour con la forma del catálogo. */
   async documentoTour(id: string) {
+    if (this.config.get('caFlags', { infer: true })?.UC_ADMIN_CATALOGO) {
+      return this.crudToursUC.documento(id);
+    }
     return this.catalogoService.documento(id);
   }
 
   /** Crea o actualiza un tour a partir de su documento. */
   async guardarDocumento(id: string | null, body: Record<string, unknown>, usuarioId: string) {
+    if (this.config.get('caFlags', { infer: true })?.UC_ADMIN_CATALOGO) {
+      return this.crudToursUC.guardarDocumento(id, body, usuarioId);
+    }
     const resultado = await this.catalogoService.guardarDocumento(id, body as never, { usuarioId });
     return { tour: await this.tourFe(resultado.tour), documento: resultado.documento };
   }
 
   /** Crea varias salidas con sus tarifas (fechas explícitas o recurrentes). */
   async fechasMasivo(tourId: string, body: Record<string, unknown>) {
+    if (this.config.get('caFlags', { infer: true })?.UC_ADMIN_CATALOGO) {
+      return this.crudFechasUC.masivo(tourId, body);
+    }
     const resultado = await this.catalogoService.fechasMasivo(tourId, body as never);
     const fechas = await this.fechasConCupos(resultado.fechas);
     return {
@@ -1929,11 +1995,17 @@ export class AdminFxService {
 
   /** Publica el formulario base del tour (punto de salida, almuerzo, alergias). */
   async formularioPlantilla(tourId: string, usuarioId: string) {
+    if (this.config.get('caFlags', { infer: true })?.UC_ADMIN_CATALOGO) {
+      return this.crudToursUC.formularioPlantilla(tourId, usuarioId);
+    }
     return this.catalogoService.formularioPlantilla(tourId, usuarioId);
   }
 
   /** Publica la versión del formulario: crea la n+1 y archiva la anterior. */
   async publicarFormulario(tourId: string, usuarioId: string) {
+    if (this.config.get('caFlags', { infer: true })?.UC_ADMIN_CATALOGO) {
+      return this.crudToursUC.publicarFormulario(tourId, usuarioId);
+    }
     const resultado = await this.toursService.publicarFormulario(tourId, usuarioId);
     this.cacheEstatico.limpiar('form:versiones');
     return {
@@ -1945,12 +2017,18 @@ export class AdminFxService {
 
   /** Requisitos de activación: los calcula el servidor. */
   async requisitosTour(id: string) {
+    if (this.config.get('caFlags', { infer: true })?.UC_ADMIN_CATALOGO) {
+      return this.crudToursUC.requisitos(id);
+    }
     const requisitos = await this.toursService.requisitos(id);
     return { ok: requisitos.every((r) => r.ok), requisitos };
   }
 
   /** Horarios de recogida de los puntos de este tour. */
   async guardarPuntos(tourId: string, body: { puntos: { clave: string; hora: string; confirmar_hora?: boolean }[] }) {
+    if (this.config.get('caFlags', { infer: true })?.UC_ADMIN_CATALOGO) {
+      return this.crudToursUC.guardarPuntos(tourId, body);
+    }
     await this.catalogoService.guardarPuntos(tourId, body.puntos ?? []);
     const tour = await this.tourRepo.findOne({ where: { id: tourId } });
     if (!tour) throw DomainError.noEncontrado('Tour');
@@ -1959,10 +2037,16 @@ export class AdminFxService {
 
   /** Exporta todo el catálogo con la forma del JSON de referencia. */
   async exportarCatalogo() {
+    if (this.config.get('caFlags', { infer: true })?.UC_ADMIN_CATALOGO) {
+      return this.crudToursUC.exportarCatalogo();
+    }
     return this.catalogoService.exportarCatalogo();
   }
 
   async cambiarEstadoTour(id: string, estado: 'activo' | 'archivado', usuarioId: string) {
+    if (this.config.get('caFlags', { infer: true })?.UC_ADMIN_CATALOGO) {
+      return this.crudToursUC.cambiarEstado(id, estado, usuarioId);
+    }
     try {
       await this.toursService.cambiarEstado(id, estado === 'activo' ? 'activo' : 'archivado', usuarioId);
       return { ok: true, bloqueos: [] as string[] };
@@ -1975,16 +2059,25 @@ export class AdminFxService {
   }
 
   async fechas(tourId: string) {
+    if (this.config.get('caFlags', { infer: true })?.UC_ADMIN_CATALOGO) {
+      return this.crudFechasUC.listar(tourId);
+    }
     const fechas = await this.fechaRepo.find({ where: { tour_id: tourId }, order: { fecha_salida: 'ASC' } });
     return this.fechasConCupos(fechas);
   }
 
   async fechasTodas() {
+    if (this.config.get('caFlags', { infer: true })?.UC_ADMIN_CATALOGO) {
+      return this.crudFechasUC.listarTodas();
+    }
     const fechas = await this.fechaRepo.find({ order: { fecha_salida: 'ASC' } });
     return this.fechasConCupos(fechas);
   }
 
   async guardarFecha(body: Record<string, unknown>, usuarioId: string) {
+    if (this.config.get('caFlags', { infer: true })?.UC_ADMIN_CATALOGO) {
+      return this.crudFechasUC.guardar(body, usuarioId);
+    }
     const tourId = String(body.tour_id ?? '');
     const id = body.id ? String(body.id) : null;
     const estadoDeseado = (body.estado ? String(body.estado) : null) as EstadoFecha | null;
@@ -2053,6 +2146,9 @@ export class AdminFxService {
   }
 
   async publicarFecha(id: string, usuarioId: string) {
+    if (this.config.get('caFlags', { infer: true })?.UC_ADMIN_CATALOGO) {
+      return this.crudFechasUC.publicar(id, usuarioId);
+    }
     const fecha = await this.fechaRepo.findOne({ where: { id } });
     if (!fecha) throw DomainError.noEncontrado('Fecha');
     const nTarifas = await this.tarifas.count({ where: { fecha_tour_id: id } });
@@ -2062,7 +2158,7 @@ export class AdminFxService {
   }
 
   /** Transiciones alcanzables desde el guardado de salida (cancelar va por su flujo con confirmación). */
-  private accionEstadoFecha(actual: EstadoFecha, deseada: EstadoFecha): 'publicar' | 'cerrar' | 'reabrir' {
+  accionEstadoFecha(actual: EstadoFecha, deseada: EstadoFecha): 'publicar' | 'cerrar' | 'reabrir' {
     const accion = (
       {
         borrador: { publicada: 'publicar' },
@@ -2077,7 +2173,7 @@ export class AdminFxService {
   }
 
   /** Copia la matriz de precios del tour (`tour_precio`) como tarifas de la salida. */
-  private async copiarMatrizTarifas(tourId: string, fechaId: string) {
+  async copiarMatrizTarifas(tourId: string, fechaId: string) {
     const precios = await this.fechaRepo.manager.getRepository(TourPrecio).find({ where: { tour_id: tourId } });
     const matriz = new Map(precios.map((p) => [p.categoria, Number(p.precio_usd)]));
     const individuales = new Map(precios.map((p) => [p.categoria, p.precio_individual_usd ?? null]));
@@ -2095,11 +2191,17 @@ export class AdminFxService {
   }
 
   async cerrarFecha(id: string, body: { expirar_pendientes: boolean; motivo?: string }, usuarioId: string) {
+    if (this.config.get('caFlags', { infer: true })?.UC_ADMIN_CATALOGO) {
+      return this.crudFechasUC.cerrar(id, body, usuarioId);
+    }
     await this.fechasService.cambiarEstado(id, 'cerrar', usuarioId, body.motivo);
     return { ok: true };
   }
 
   async cancelarFecha(id: string, body: { motivo: string; confirmacion: string }, usuarioId: string) {
+    if (this.config.get('caFlags', { infer: true })?.UC_ADMIN_CATALOGO) {
+      return this.crudFechasUC.cancelar(id, body, usuarioId);
+    }
     if (body.confirmacion !== 'CANCELAR') {
       throw DomainError.validacion('La confirmación no coincide', [{ campo: 'confirmacion', codigo: 'CONFIRMACION', mensaje: 'Escribe CANCELAR para confirmar' }]);
     }
@@ -2112,11 +2214,17 @@ export class AdminFxService {
   }
 
   async autorizarSobrecupo(id: string, body: { cupos_extra: number; motivo: string; codigo_totp?: string }, usuarioId: string) {
+    if (this.config.get('caFlags', { infer: true })?.UC_ADMIN_CATALOGO) {
+      return this.crudFechasUC.sobrecupo(id, body, usuarioId);
+    }
     await this.fechasService.sobrecupo(id, { cantidad: body.cupos_extra, motivo: body.motivo }, usuarioId);
     return { ok: true };
   }
 
   async guardarTarifa(body: Record<string, unknown>) {
+    if (this.config.get('caFlags', { infer: true })?.UC_ADMIN_CATALOGO) {
+      return this.crudFechasUC.guardarTarifa(body);
+    }
     const id = body.id ? String(body.id) : null;
     const individual = body.precio_individual_usd;
     const datos = {
@@ -2142,11 +2250,17 @@ export class AdminFxService {
   }
 
   async eliminarTarifa(id: string) {
+    if (this.config.get('caFlags', { infer: true })?.UC_ADMIN_CATALOGO) {
+      return this.crudFechasUC.eliminarTarifa(id);
+    }
     await this.tarifas.delete({ id });
     return { ok: true };
   }
 
   async formulario(tourId: string) {
+    if (this.config.get('caFlags', { infer: true })?.UC_ADMIN_CATALOGO) {
+      return this.crudToursUC.formulario(tourId);
+    }
     const fv = await this.ultimasVersionesForm();
     const version = fv.get(tourId);
     // Todas las versiones del tour (para el constructor: historial y comparación).
@@ -2170,6 +2284,9 @@ export class AdminFxService {
   }
 
   async guardarFormulario(tourId: string, body: { definicion: { campos: Record<string, unknown>[] } }, _usuarioId: string) {
+    if (this.config.get('caFlags', { infer: true })?.UC_ADMIN_CATALOGO) {
+      return this.crudToursUC.guardarFormulario(tourId, body);
+    }
     const campos = body.definicion?.campos ?? [];
     // Validación básica de estructura (la validación de dominio completa corre en el flujo público).
     const ids = new Set<string>();

@@ -4,11 +4,15 @@ import { Repository } from 'typeorm';
 import {
   EnlaceReserva,
   FechaTour,
+  Firma,
   Pasajero,
+  PlantillaTerminosVersion,
   Reserva,
+  Tarifa,
   Tour,
   TourFormVersion,
 } from '../../../database/entities';
+import { In } from 'typeorm';
 import type { FiltroListadoReservas, ReservaRepository } from '../application/ports';
 
 @Injectable()
@@ -20,6 +24,9 @@ export class TypeOrmReservaRepository implements ReservaRepository {
     @InjectRepository(FechaTour) private readonly fechas: Repository<FechaTour>,
     @InjectRepository(Tour) private readonly tours: Repository<Tour>,
     @InjectRepository(TourFormVersion) private readonly formVersions: Repository<TourFormVersion>,
+    @InjectRepository(Tarifa) private readonly tarifas: Repository<Tarifa>,
+    @InjectRepository(Firma) private readonly firmas: Repository<Firma>,
+    @InjectRepository(PlantillaTerminosVersion) private readonly terminosVersions: Repository<PlantillaTerminosVersion>,
   ) {}
 
   buscarReserva(id: string) {
@@ -55,6 +62,53 @@ export class TypeOrmReservaRepository implements ReservaRepository {
     return this.pasajeros.find({ where: { reserva_id: reservaId }, order: { orden: 'ASC' } });
   }
 
+  buscarTitular(reservaId: string) {
+    return this.pasajeros.findOne({ where: { reserva_id: reservaId, es_titular: true } });
+  }
+
+  crearPasajero(datos: Partial<Pasajero>) {
+    return this.pasajeros.save(this.pasajeros.create(datos));
+  }
+
+  guardarPasajero(pasajero: Pasajero) {
+    return this.pasajeros.save(pasajero);
+  }
+
+  async guardarPasajeros(pasajeros: Pasajero[]) {
+    await this.pasajeros.save(pasajeros);
+  }
+
+  listarTitularesPorDocumentoIdx(documentoIdx: string) {
+    return this.pasajeros.find({
+      where: { documento_idx: documentoIdx, es_titular: true },
+      take: 50,
+    });
+  }
+
+  listarTarifas(fechaTourId: string) {
+    return this.tarifas.find({ where: { fecha_tour_id: fechaTourId } });
+  }
+
+  buscarReservaPorCorreoVerificado(reservaIds: string[], correo: string) {
+    if (!reservaIds.length) return Promise.resolve(null);
+    return this.reservas.findOne({ where: { id: In(reservaIds), correo_verificado: correo } });
+  }
+
+  buscarFirmaVigente(reservaId: string) {
+    return this.firmas.findOne({
+      where: { reserva_id: reservaId, vigente: true },
+      order: { creado_en: 'DESC' },
+    });
+  }
+
+  crearFirma(datos: Partial<Firma>) {
+    return this.firmas.save(this.firmas.create(datos));
+  }
+
+  buscarTerminosVersion(id: string) {
+    return this.terminosVersions.findOne({ where: { id } });
+  }
+
   listarEnlaces(reservaId: string) {
     return this.enlaces.find({ where: { reserva_id: reservaId }, order: { creado_en: 'DESC' } });
   }
@@ -64,6 +118,18 @@ export class TypeOrmReservaRepository implements ReservaRepository {
       { reserva_id: reservaId, estado: 'vigente' },
       { estado: 'revocado', revocado_en: revocadoEn, revocado_por: revocadoPor },
     );
+  }
+
+  crearEnlace(datos: Partial<EnlaceReserva>) {
+    return this.enlaces.save(this.enlaces.create(datos));
+  }
+
+  buscarEnlacePorHash(hash: string) {
+    return this.enlaces.findOne({ where: { token_hash: hash } });
+  }
+
+  guardarEnlace(enlace: EnlaceReserva) {
+    return this.enlaces.save(enlace);
   }
 
   buscarFechaTour(id: string) {

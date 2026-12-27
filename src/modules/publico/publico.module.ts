@@ -34,6 +34,37 @@ import { PublicoController } from './publico.controller';
 import { PublicoService } from './publico.service';
 import { EnlaceAuthGuard } from './enlace-auth.guard';
 import { OtpLimiteGuard } from './otp-limite.guard';
+import { IniciarRegistroUC } from './application/iniciar-registro';
+import { GuardarTitularUC } from './application/guardar-titular';
+import { ConfirmarResumenUC } from './application/confirmar-resumen';
+import { FirmarUC } from './application/firmar';
+import { ReportarPagoUC } from './application/reportar-pago';
+import { TypeOrmPagoGateway } from './infrastructure/typeorm-pago.gateway';
+import { CONTEXTO_GW, IDEMPOTENCIA_GW, type ContextoGateway, type IdempotenciaGateway } from './application/contexto';
+import { TypeOrmContextoGateway, TypeOrmIdempotenciaGateway } from './infrastructure/typeorm-contexto.gateway';
+import { VouchersService } from '../vouchers/vouchers.service';
+import { ReservaStateMachine } from '../reservas/reserva-state-machine';
+import { EmailOtpService } from '../correo/otp.service';
+import {
+  CONFIG_GW,
+  RESERVA_REPO,
+  type ConfiguracionGateway,
+  type ReservaRepository,
+} from '../reservas/application/ports';
+import {
+  CLIENTE_GW,
+  CORREO_ESTADO,
+  PUBLICO_ARCHIVO_GW,
+  VOUCHER_GW,
+  PAGO_GW,
+  type ArchivoGateway,
+  type ClienteGateway,
+  type CorreoEstado,
+  type PagoGateway,
+  type VoucherGateway,
+} from './application/ports';
+import { PublicoArchivoGateway, TypeOrmClienteGateway } from './infrastructure/publico.gateways';
+import { RELOJ, type Reloj } from '../../common/reloj';
 
 @Module({
   imports: [
@@ -69,6 +100,74 @@ import { OtpLimiteGuard } from './otp-limite.guard';
     CorreoModule,
   ],
   controllers: [PublicoController],
-  providers: [PublicoService, EnlaceAuthGuard, OtpLimiteGuard],
+  providers: [
+    PublicoService,
+    EnlaceAuthGuard,
+    OtpLimiteGuard,
+    { provide: CLIENTE_GW, useClass: TypeOrmClienteGateway },
+    { provide: PUBLICO_ARCHIVO_GW, useClass: PublicoArchivoGateway },
+    { provide: CORREO_ESTADO, useExisting: EmailOtpService },
+    {
+      provide: IniciarRegistroUC,
+      useFactory: (repo: ReservaRepository, sm: ReservaStateMachine, reloj: Reloj) =>
+        new IniciarRegistroUC(repo, sm, reloj),
+      inject: [RESERVA_REPO, ReservaStateMachine, RELOJ],
+    },
+    { provide: CONTEXTO_GW, useClass: TypeOrmContextoGateway },
+    { provide: IDEMPOTENCIA_GW, useClass: TypeOrmIdempotenciaGateway },
+    {
+      provide: GuardarTitularUC,
+      useFactory: (
+        repo: ReservaRepository,
+        sm: ReservaStateMachine,
+        clientes: ClienteGateway,
+        archivos: ArchivoGateway,
+        config: ConfiguracionGateway,
+        correo: CorreoEstado,
+        reloj: Reloj,
+      ) => new GuardarTitularUC(repo, sm, clientes, archivos, config, correo, reloj),
+      inject: [RESERVA_REPO, ReservaStateMachine, CLIENTE_GW, PUBLICO_ARCHIVO_GW, CONFIG_GW, CORREO_ESTADO, RELOJ],
+    },
+    {
+      provide: ConfirmarResumenUC,
+      useFactory: (
+        ctxGw: ContextoGateway,
+        repo: ReservaRepository,
+        idem: IdempotenciaGateway,
+        sm: ReservaStateMachine,
+        config: ConfiguracionGateway,
+        reloj: Reloj,
+      ) => new ConfirmarResumenUC(ctxGw, repo, idem, sm, config, reloj),
+      inject: [CONTEXTO_GW, RESERVA_REPO, IDEMPOTENCIA_GW, ReservaStateMachine, CONFIG_GW, RELOJ],
+    },
+    { provide: VOUCHER_GW, useExisting: VouchersService },
+    {
+      provide: FirmarUC,
+      useFactory: (
+        ctxGw: ContextoGateway,
+        repo: ReservaRepository,
+        idem: IdempotenciaGateway,
+        sm: ReservaStateMachine,
+        config: ConfiguracionGateway,
+        archivos: ArchivoGateway,
+        vouchers: VoucherGateway,
+        reloj: Reloj,
+      ) => new FirmarUC(ctxGw, repo, idem, sm, config, archivos, vouchers, reloj),
+      inject: [CONTEXTO_GW, RESERVA_REPO, IDEMPOTENCIA_GW, ReservaStateMachine, CONFIG_GW, PUBLICO_ARCHIVO_GW, VOUCHER_GW, RELOJ],
+    },
+    { provide: PAGO_GW, useClass: TypeOrmPagoGateway },
+    {
+      provide: ReportarPagoUC,
+      useFactory: (
+        ctxGw: ContextoGateway,
+        sm: ReservaStateMachine,
+        config: ConfiguracionGateway,
+        archivos: ArchivoGateway,
+        pagos: PagoGateway,
+        reloj: Reloj,
+      ) => new ReportarPagoUC(ctxGw, sm, config, archivos, pagos, reloj),
+      inject: [CONTEXTO_GW, ReservaStateMachine, CONFIG_GW, PUBLICO_ARCHIVO_GW, PAGO_GW, RELOJ],
+    },
+  ],
 })
 export class PublicoModule {}

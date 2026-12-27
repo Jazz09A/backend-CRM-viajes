@@ -15,7 +15,8 @@ import {
   Voucher,
   TODAS_ENTIDADES,
 } from '../../database/entities';
-import { ReservaStateMachine, type Actor } from '../reservas/reserva-state-machine';
+import { type Actor } from '../reservas/reserva-state-machine';
+import { ReservaStateMachineLegacy } from '../reservas/infrastructure/reserva-state-machine.legacy';
 import { CuposService } from '../cupos/cupos.service';
 import type { ConfiguracionGateway } from './application/ports';
 import { TypeOrmOutboxPublisher } from './infrastructure/typeorm-outbox.publisher';
@@ -33,7 +34,7 @@ import { RelojFijo } from '../../common/reloj';
  */
 describe('ReservaStateMachine · cupo reservado tras iniciar el registro', () => {
   let ds: DataSource;
-  let sm: ReservaStateMachine;
+  let sm: ReservaStateMachineLegacy;
   const usuarioId = uuidv7();
   const actor: Actor = { tipo: 'cliente', id: null };
   let fechaId = '';
@@ -136,7 +137,7 @@ describe('ReservaStateMachine · cupo reservado tras iniciar el registro', () =>
     await ds.initialize();
     const cupos = new CuposService(ds, repo(FechaTour), repo(CupoOpcion), repo(CupoMovimiento));
     const reloj = new RelojFijo(new Date());
-    sm = new ReservaStateMachine(
+    sm = new ReservaStateMachineLegacy(
       ds,
       repo(Reserva),
       repo(EnlaceReserva),

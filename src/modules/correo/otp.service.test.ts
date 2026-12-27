@@ -7,6 +7,7 @@ import type { AppConfig } from '../../config/configuration';
 import { EmailOtpService } from './otp.service';
 import type { EmailOtpStore } from './otp.store';
 import type { MetricsService } from '../metrics/metrics.service';
+import { CorreoFake } from './application/testing/correo-fake';
 
 interface Registro {
   id: string;
@@ -130,6 +131,7 @@ function servicioCon(
   store: StoreMemoria,
   valores: Record<string, unknown>,
   fetchMock: (url: string, init: RequestInit) => Promise<Response>,
+  correo = new CorreoFake(),
 ) {
   const config = { get: (clave: string) => valores[clave] } as unknown as ConfigService<
     AppConfig,
@@ -139,7 +141,7 @@ function servicioCon(
     getEmailsTotalCounter: () => ({ inc: () => {} }),
   } as unknown as MetricsService;
   (globalThis as { fetch: typeof fetch }).fetch = fetchMock as typeof fetch;
-  return new EmailOtpService(config, store as unknown as EmailOtpStore, metricas);
+  return new EmailOtpService(config, store as unknown as EmailOtpStore, metricas, correo);
 }
 
 const CORREO = 'Titular@Example.com';
@@ -287,6 +289,48 @@ describe('EmailOtpService — envío real por Resend (template id)', () => {
     assert.equal(store.otps.length, 0);
     assert.equal(store.logs.at(-1)?.estado, 'fallido');
     assert.equal(store.logs.at(-1)?.plantilla_clave, 'otp');
+  });
+});
+
+describe('EmailOtpService — flag CA_CORREO_PORT', () => {
+  it('con el flag activo envía por el puerto sin tocar fetch', async () => {
+    const store = new StoreMemoria();
+    const llamadas: LlamadaResend[] = [];
+    const correo = new CorreoFake();
+    correo.resultado = { enviado: true, msgId: 'msg_puerto_1' };
+    const servicio = servicioCon(
+      store,
+      { ...configEnvio(), caFlags: { CORREO_PORT: true } },
+      fetchOk(llamadas),
+      correo,
+    );
+
+    const resultado = await servicio.solicitar(CORREO, 'Ana Pérez', 'res-1');
+
+    assert.equal(resultado.enviado, true);
+    assert.equal(llamadas.length, 0);
+    assert.equal(correo.envios.length, 1);
+    assert.equal(correo.envios[0].to, CORREO_NORM);
+    assert.equal(correo.envios[0].templateId, 'email-verification');
+    const log = store.logs.at(-1) as Record<string, unknown>;
+    assert.equal(log['proveedor_msg_id'], 'msg_puerto_1');
+  });
+
+  it('en modo eco el flag no llega al puerto', async () => {
+    const store = new StoreMemoria();
+    const correo = new CorreoFake();
+    const servicio = servicioCon(
+      store,
+      { nodeEnv: 'development', otpSecret: 'secreto-de-prueba', caFlags: { CORREO_PORT: true } },
+      fetchOk([]),
+      correo,
+    );
+
+    const resultado = await servicio.solicitar(CORREO, 'Ana');
+
+    assert.equal(resultado.enviado, false);
+    assert.ok(resultado.codigo_dev);
+    assert.equal(correo.envios.length, 0);
   });
 });
 

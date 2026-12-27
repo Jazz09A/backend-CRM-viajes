@@ -98,6 +98,12 @@ describe('AdminFxService.guardarPrecio (pagos registrados)', () => {
       {} as never,
       {} as never,
       { generarEnSegundoPlano: async () => undefined } as never,
+      { get: () => undefined } as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
     );
   });
 

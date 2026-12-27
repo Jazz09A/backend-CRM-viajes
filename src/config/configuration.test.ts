@@ -2,7 +2,12 @@ import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
 import { loadConfig } from './configuration';
 
-const CLAVES = ['NODE_ENV', 'CORREO_HABILITADO', 'PUBLIC_API_URL'] as const;
+const CLAVES = [
+  'NODE_ENV',
+  'CORREO_HABILITADO',
+  'PUBLIC_API_URL',
+  'CA_UC_RESERVAS_CREAR',
+] as const;
 const originales = new Map(CLAVES.map((clave) => [clave, process.env[clave]]));
 
 function prepararEnv(nodeEnv: string, correo?: string) {
@@ -43,6 +48,28 @@ describe('loadConfig · CORREO_HABILITADO', () => {
   it('rechaza valores que no sean true ni false', () => {
     prepararEnv('development', 'quizá');
     assert.throws(() => loadConfig(), /CORREO_HABILITADO inválido/);
+  });
+});
+
+describe('loadConfig · caFlags', () => {
+  it('sin variables CA_* devuelve un mapa vacío (camino legacy)', () => {
+    delete process.env.CA_UC_RESERVAS_CREAR;
+    assert.equal(loadConfig().caFlags.UC_RESERVAS_CREAR, undefined);
+  });
+
+  it('activa el flag con valor 1', () => {
+    process.env.CA_UC_RESERVAS_CREAR = '1';
+    assert.equal(loadConfig().caFlags.UC_RESERVAS_CREAR, true);
+  });
+
+  it('activa el flag con valor true', () => {
+    process.env.CA_UC_RESERVAS_CREAR = 'TRUE';
+    assert.equal(loadConfig().caFlags.UC_RESERVAS_CREAR, true);
+  });
+
+  it('no activa el flag con otros valores', () => {
+    process.env.CA_UC_RESERVAS_CREAR = '0';
+    assert.equal(loadConfig().caFlags.UC_RESERVAS_CREAR, undefined);
   });
 });
 

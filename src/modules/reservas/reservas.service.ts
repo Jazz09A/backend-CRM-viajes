@@ -1,10 +1,15 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { randomBytes } from 'crypto';
-import type { Pasajero, Reserva } from '../../database/entities';
+import { ConfigService } from '@nestjs/config';
+import type { Reserva } from '../../database/entities';
+import type { AppConfig } from '../../config/configuration';
 import { DomainError } from '../../common/errors';
 import { ReservaStateMachine } from './reserva-state-machine';
 import { RELOJ, Reloj } from '../../common/reloj';
-import { construirProgreso } from './domain/progreso';
+import { detalleReserva, whatsappUrl } from './application/detalle-reserva';
+import { CrearReservaUC, generarRefCorta } from './application/crear-reserva';
+import { CancelarReservaUC } from './application/cancelar-reserva';
+import { RegenerarEnlaceUC } from './application/regenerar-enlace';
+import { ExtenderHoldUC } from './application/extender-hold';
 import {
   CUPO_GW,
   RESERVA_REPO,
@@ -20,10 +25,22 @@ export class ReservasService {
     @Inject(CUPO_GW) private readonly cupos: CupoGateway,
     private readonly stateMachine: ReservaStateMachine,
     @Inject(RELOJ) private readonly reloj: Reloj,
+    private readonly crearUC: CrearReservaUC,
+    private readonly cancelarUC: CancelarReservaUC,
+    private readonly regenerarEnlaceUC: RegenerarEnlaceUC,
+    private readonly extenderHoldUC: ExtenderHoldUC,
+    private readonly config: ConfigService<AppConfig, true>,
   ) {}
 
   /** POST /admin/reservas — crea reserva en enlace_creado + enlace (spec 6.5). */
-  async crear(dto: CrearReservaDto, usuarioId: string) {
+  crear(dto: CrearReservaDto, usuarioId: string) {
+    if (this.config.get('caFlags', { infer: true }).UC_RESERVAS_CREAR) {
+      return this.crearUC.ejecutar(dto, usuarioId);
+    }
+    return this.crearLegacy(dto, usuarioId);
+  }
+
+  private async crearLegacy(dto: CrearReservaDto, usuarioId: string) {
     const fecha = await this.repo.buscarFechaTour(dto.fecha_tour_id);
     if (!fecha) throw DomainError.noEncontrado('Fecha');
     if (fecha.estado !== 'publicada') {
@@ -52,7 +69,7 @@ export class ReservasService {
     const formVersion = await this.repo.buscarFormVersionPublicada(fecha.tour_id);
 
     const reserva = await this.repo.crearReserva({
-      ref_corta: this.generarRefCorta(),
+      ref_corta: generarRefCorta(),
       fecha_tour_id: fecha.id,
       form_version_id: formVersion?.id ?? null,
       referencia_interna: dto.referencia_interna ?? null,
@@ -73,7 +90,7 @@ export class ReservasService {
         url: `/r/${token}`,
         expira_en: enlace.expira_en.toISOString(),
       },
-      whatsapp_url: this.whatsappUrl(token, reserva.id),
+      whatsapp_url: whatsappUrl(token, reserva.id),
       advertencias,
     };
   }
@@ -96,26 +113,14 @@ export class ReservasService {
     return { datos: datos.map((r) => this.resumenAdmin(r)), siguiente_cursor: null };
   }
 
-  async detalle(id: string) {
-    const reserva = await this.repo.buscarReserva(id);
-    if (!reserva) throw DomainError.noEncontrado('Reserva');
-    const fecha = await this.repo.buscarFechaTour(reserva.fecha_tour_id);
-    const [tour, pasajeros, enlaces] = await Promise.all([
-      this.repo.buscarTour(fecha?.tour_id ?? ''),
-      this.repo.listarPasajeros(id),
-      this.repo.listarEnlaces(id),
-    ]);
-    return {
-      ...reserva,
-      pasajeros: pasajeros.map((p) => this.enmascararPasajero(p)),
-      fecha,
-      tour,
-      enlaces: enlaces.map((e) => ({ id: e.id, estado: e.estado, expira_en: e.expira_en, creado_en: e.creado_en })),
-      progreso: construirProgreso(reserva),
-    };
+  detalle(id: string) {
+    return detalleReserva(this.repo, id);
   }
 
-  async cancelar(id: string, dto: { origen: 'cliente' | 'agencia' | 'fuerza_mayor'; motivo: string; forzar?: boolean }, usuarioId: string) {
+  cancelar(id: string, dto: { origen: 'cliente' | 'agencia' | 'fuerza_mayor'; motivo: string; forzar?: boolean }, usuarioId: string) {
+    if (this.config.get('caFlags', { infer: true }).UC_RESERVAS_CANCELAR) {
+      return this.cancelarUC.ejecutar(id, dto, usuarioId);
+    }
     return this.stateMachine.transicionar(id, 'cancelar', { tipo: 'usuario', id: usuarioId }, {
       motivo: dto.motivo,
       datos: { origen: dto.origen },
@@ -128,15 +133,29 @@ export class ReservasService {
     return this.detalle(id);
   }
 
-  async regenerarEnlace(id: string, usuarioId: string) {
+  regenerarEnlace(id: string, usuarioId: string) {
+    if (this.config.get('caFlags', { infer: true }).UC_RESERVAS_ENLACES) {
+      return this.regenerarEnlaceUC.ejecutar(id, usuarioId);
+    }
+    return this.regenerarEnlaceLegacy(id, usuarioId);
+  }
+
+  private async regenerarEnlaceLegacy(id: string, usuarioId: string) {
     const reserva = await this.repo.buscarReserva(id);
     if (!reserva) throw DomainError.noEncontrado('Reserva');
     await this.repo.revocarEnlacesVigentes(id, this.reloj.ahora(), usuarioId);
     const { token } = await this.stateMachine.crearEnlace(id, usuarioId);
-    return { enlace: { token, url: `/r/${token}` }, whatsapp_url: this.whatsappUrl(token, id) };
+    return { enlace: { token, url: `/r/${token}` }, whatsapp_url: whatsappUrl(token, id) };
   }
 
-  async extenderHold(id: string, horas: number, _motivo: string, _usuarioId: string) {
+  extenderHold(id: string, horas: number, motivo: string, usuarioId: string) {
+    if (this.config.get('caFlags', { infer: true }).UC_RESERVAS_ENLACES) {
+      return this.extenderHoldUC.ejecutar(id, horas, motivo, usuarioId);
+    }
+    return this.extenderHoldLegacy(id, horas, motivo, usuarioId);
+  }
+
+  private async extenderHoldLegacy(id: string, horas: number, _motivo: string, _usuarioId: string) {
     const reserva = await this.repo.buscarReserva(id);
     if (!reserva) throw DomainError.noEncontrado('Reserva');
     if (reserva.cupo_estado !== 'retenido' || !reserva.expira_en) {
@@ -162,27 +181,6 @@ export class ReservasService {
       creada_en: r.creado_en,
       version: r.version,
     };
-  }
-
-  private enmascararPasajero(p: Pasajero) {
-    // Documentos nunca salen en claro por la API admin (spec 7.2 / 10.5).
-     
-    const { documento_enc, fecha_nacimiento_enc, documento_idx, ...resto } = p;
-    return {
-      ...resto,
-      documento_ultimos4: p.documento_ultimos4,
-      documento_enmascarado: p.documento_ultimos4 ? `***${p.documento_ultimos4}` : null,
-    };
-  }
-
-  private generarRefCorta(): string {
-    const alfabeto = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    const bytes = randomBytes(8);
-    return Array.from(bytes, (b) => alfabeto[b % alfabeto.length]).join('');
-  }
-
-  private whatsappUrl(_token: string, _reservaId: string): string | null {
-    return null; // TODO: armar wa.me con plantilla de PlantillaMensaje
   }
 
   // Expuesto para el módulo público.
