@@ -29,6 +29,7 @@ import {
   TODAS_ENTIDADES,
 } from '../../database/entities';
 import { DomainError } from '../../common/errors';
+import { cifrarTexto } from '../../common/datos-sensibles';
 import type { ReservaStateMachine } from '../reservas/reserva-state-machine';
 import type { ConfiguracionService } from '../configuracion/configuracion.service';
 import { RelojFijo } from '../../common/reloj';
@@ -114,6 +115,9 @@ describe('PublicoService — respuestas del formulario', () => {
         nombre: 'Titular Prueba',
         tipo_doc: 'V',
         categoria: 'adulto',
+        documento_enc: cifrarTexto('12345678'),
+        fecha_nacimiento_enc: cifrarTexto('1990-01-01'),
+        documento_imagen_id: 'arc-doc-titular',
         respuestas: {},
       }),
     );
@@ -269,6 +273,41 @@ describe('PublicoService — respuestas del formulario', () => {
         assert.equal(detalles.length, 1);
         assert.equal(detalles[0]?.campo, 'desayuno');
         assert.equal(detalles[0]?.pasajero_ref, REF_TITULAR);
+        return true;
+      },
+    );
+  });
+
+  it('completarPaso(preguntas) rechaza acompañante agregado después sin datos', async () => {
+    reservaActual = await crearReservaConForm();
+    // Borrador autoguardado tras completar «Tu grupo»: el paso ya quedó
+    // marcado, así que la compuerta de preguntas debe re-validar al grupo.
+    await repo(Pasajero).save(
+      repo(Pasajero).create({
+        reserva_id: reservaActual.id,
+        orden: 1,
+        es_titular: false,
+        ref_cliente: 'ref-nuevo',
+        nombre: '',
+        categoria: 'adulto',
+        respuestas: { desayuno: 'cazon' },
+      }),
+    );
+    await service.guardarRespuestas('token', {
+      por_pasajero: { [REF_TITULAR]: { desayuno: 'cazon' } },
+    });
+
+    await assert.rejects(
+      service.completarPaso('token', 'preguntas', {}),
+      (error: unknown) => {
+        assert.ok(error instanceof DomainError);
+        const apiError = error as DomainError;
+        assert.equal(apiError.codigo, 'VALIDACION');
+        const detalles = apiError.detalles ?? [];
+        assert.ok(detalles.length > 0);
+        assert.ok(detalles.every((d) => d.pasajero_ref === 'ref-nuevo'));
+        assert.ok(detalles.some((d) => d.campo === 'nombre'));
+        assert.ok(detalles.some((d) => d.campo === 'documento_imagen'));
         return true;
       },
     );

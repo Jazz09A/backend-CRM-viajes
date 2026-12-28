@@ -39,6 +39,7 @@ import { GuardarTitularUC } from './application/guardar-titular';
 import { ConfirmarResumenUC } from './application/confirmar-resumen';
 import { FirmarUC } from './application/firmar';
 import { ReportarPagoUC } from './application/reportar-pago';
+import { validarPasajerosCompletos } from './application/contexto-helpers';
 import { ConfiguracionService } from '../configuracion/configuracion.service';
 import { CuposService } from '../cupos/cupos.service';
 import { PagosService } from '../pagos/pagos.service';
@@ -1184,31 +1185,14 @@ export class PublicoService {
     }
 
     if (paso === 'acompanantes') {
-      const politicaDoc = String(ctx.config.get('documento_menores') ?? 'opcional');
-      for (const p of ctx.pasajeros) {
-        const ref = p.ref_cliente ?? p.id;
-        if (!p.nombre) {
-          detalles.push({ campo: 'nombre', pasajero_ref: ref, mensaje: 'Escribe el nombre del pasajero.' });
-        }
-        // Política: cada pasajero viaja con su documento de identidad fotografiado.
-        if (!p.documento_imagen_id) {
-          detalles.push({
-            campo: 'documento_imagen',
-            pasajero_ref: ref,
-            mensaje: 'Sube la foto del documento de identidad.',
-          });
-        }
-        const fn = descifrarONull(p.fecha_nacimiento_enc);
-        const edad = fn ? edadEn(fn, this.fechaSalida(ctx)) : null;
-        const esMenor = (edad ?? 99) < 18;
-        if (!fn) {
-          detalles.push({ campo: 'fecha_nacimiento', pasajero_ref: ref, mensaje: 'Escribe la fecha de nacimiento.' });
-        } else if (!esMenor || politicaDoc === 'obligatorio') {
-          if (!descifrarONull(p.documento_enc)) {
-            detalles.push({ campo: 'documento', pasajero_ref: ref, mensaje: 'Escribe el número de documento.' });
-          }
-        }
-      }
+      detalles.push(...validarPasajerosCompletos(ctx));
+    }
+
+    if (paso === 'preguntas' || paso === 'resumen') {
+      // Un pasajero agregado o editado después de completar "Tu grupo"
+      // también debe tener sus datos: el paso completado no vuelve a
+      // validarlo y el avance no puede llevarlo incompleto.
+      detalles.push(...validarPasajerosCompletos(ctx));
     }
 
     if (paso === 'preguntas') {
@@ -1402,6 +1386,13 @@ export class PublicoService {
     await this.validarHold(ctx);
     this.validarVersion(ctx, body.version);
 
+    // Re-valida el grupo: un pasajero agregado tras completar "Tu grupo"
+    // queda como borrador y no puede llegar a la confirmación.
+    const incompletosResumen = validarPasajerosCompletos(ctx);
+    if (incompletosResumen.length > 0) {
+      throw new DomainError(422, 'VALIDACION', 'Revisa los datos marcados antes de continuar.', incompletosResumen.map((d) => ({ campo: d.campo, pasajero_ref: d.pasajero_ref, codigo: 'VALIDACION', mensaje: d.mensaje })));
+    }
+
     if (!body.acepta_politica) {
       throw errorValidacion([{ campo: 'acepta_politica', mensaje: 'Marca la casilla para continuar.' }], 'Necesitamos que aceptes la política de cancelación.');
     }
@@ -1528,6 +1519,13 @@ export class PublicoService {
     const ctx = await this.cargarContexto(reserva.id);
     this.validarAbierta(ctx);
     await this.validarHold(ctx);
+
+    // Re-valida el grupo: en pendiente_firma aún se pueden editar pasajeros
+    // y ninguno puede firmarse con datos incompletos.
+    const incompletosFirma = validarPasajerosCompletos(ctx);
+    if (incompletosFirma.length > 0) {
+      throw new DomainError(422, 'VALIDACION', 'Revisa los datos marcados antes de continuar.', incompletosFirma.map((d) => ({ campo: d.campo, pasajero_ref: d.pasajero_ref, codigo: 'VALIDACION', mensaje: d.mensaje })));
+    }
 
     // Los términos se aceptan una sola vez y la aceptación queda registrada en
     // la reserva (`terminos_version_id`, ver `completarPaso('terminos')`).

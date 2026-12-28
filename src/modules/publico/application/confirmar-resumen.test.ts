@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { EnlaceReserva, Pasajero, Reserva } from '../../../database/entities';
+import { cifrarTexto } from '../../../common/datos-sensibles';
 import { DomainError } from '../../../common/errors';
 import { RelojFijo } from '../../../common/reloj';
 import { ConfirmarResumenUC } from './confirmar-resumen';
@@ -29,7 +30,11 @@ const pasajero = (parcial: Partial<Pasajero>): Pasajero =>
     id: `p-${Math.random().toString(36).slice(2, 8)}`,
     reserva_id: 'res-1',
     nombre: 'Ana Pérez',
+    tipo_doc: 'V',
     categoria: 'adulto',
+    documento_enc: cifrarTexto('12345678'),
+    fecha_nacimiento_enc: cifrarTexto('1990-01-01'),
+    documento_imagen_id: 'arc-doc',
     respuestas: {},
     ...parcial,
   }) as Pasajero;
@@ -115,6 +120,33 @@ describe('ConfirmarResumenUC', () => {
     const res = await uc.ejecutar('tok', bodyOk(), 'k-1');
 
     assert.equal(res.version, 9);
+    assert.equal(sm.transiciones.length, 0);
+  });
+
+  it('acompañante agregado después de «Tu grupo» sin datos → VALIDACION con su ref', async () => {
+    const reserva = reservaDe();
+    const ctx = ctxDe(reserva, {
+      pasajeros: [
+        pasajero({ es_titular: true, ref_cliente: 'ref-a' }),
+        pasajero({
+          ref_cliente: 'ref-nuevo',
+          nombre: '',
+          fecha_nacimiento_enc: null,
+          documento_enc: null,
+          documento_imagen_id: null,
+        }),
+      ],
+    });
+    const { sm, uc } = armar(reserva, ctx);
+
+    await assert.rejects(
+      uc.ejecutar('tok', bodyOk({ version: 4 })),
+      (e) =>
+        e instanceof DomainError &&
+        e.codigo === 'VALIDACION' &&
+        (e.detalles ?? []).every((d) => d.pasajero_ref === 'ref-nuevo') &&
+        (e.detalles ?? []).some((d) => d.campo === 'documento_imagen'),
+    );
     assert.equal(sm.transiciones.length, 0);
   });
 
