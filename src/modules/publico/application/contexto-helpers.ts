@@ -8,6 +8,7 @@ import type { ContextoFlujo } from './contexto';
 import {
   type CampoDef,
   type Respuesta,
+  edadEn,
   esCampoComida,
   esCampoPuntoSalida,
   horaLegible,
@@ -71,6 +72,44 @@ export function categoriaDe(p: Pasajero, ctx: ContextoFlujo): string {
     nac,
   );
   return cat ?? 'Adulto';
+}
+
+/**
+ * Datos mínimos de cada pasajero para que la reserva pueda avanzar. Se
+ * corre en todas las compuertas del flujo (no sólo al completar el paso de
+ * acompañantes): un pasajero agregado después queda como borrador
+ * autoguardado y no debe llegar a la confirmación.
+ */
+export function validarPasajerosCompletos(
+  ctx: ContextoFlujo,
+): { campo: string; pasajero_ref?: string; mensaje: string }[] {
+  const detalles: { campo: string; pasajero_ref?: string; mensaje: string }[] = [];
+  const politicaDoc = String(ctx.config.get('documento_menores') ?? 'opcional');
+  for (const p of ctx.pasajeros) {
+    const ref = p.ref_cliente ?? p.id;
+    if (!p.nombre) {
+      detalles.push({ campo: 'nombre', pasajero_ref: ref, mensaje: 'Escribe el nombre del pasajero.' });
+    }
+    // Política: cada pasajero viaja con su documento de identidad fotografiado.
+    if (!p.documento_imagen_id) {
+      detalles.push({
+        campo: 'documento_imagen',
+        pasajero_ref: ref,
+        mensaje: 'Sube la foto del documento de identidad.',
+      });
+    }
+    const fn = descifrarONull(p.fecha_nacimiento_enc);
+    const edad = fn ? edadEn(fn, fechaSalida(ctx)) : null;
+    const esMenor = (edad ?? 99) < 18;
+    if (!fn) {
+      detalles.push({ campo: 'fecha_nacimiento', pasajero_ref: ref, mensaje: 'Escribe la fecha de nacimiento.' });
+    } else if (!esMenor || politicaDoc === 'obligatorio') {
+      if (!descifrarONull(p.documento_enc)) {
+        detalles.push({ campo: 'documento', pasajero_ref: ref, mensaje: 'Escribe el número de documento.' });
+      }
+    }
+  }
+  return detalles;
 }
 
 export function respuestasPorPasajero(ctx: ContextoFlujo): Record<string, Record<string, Respuesta>> {

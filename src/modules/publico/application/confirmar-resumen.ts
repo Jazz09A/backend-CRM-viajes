@@ -8,6 +8,7 @@ import {
   construirResumen,
   validarAbierta,
   validarHold,
+  validarPasajerosCompletos,
   validarVersion,
 } from './contexto-helpers';
 import { errorValidacion } from '../../reservas/domain/validadores';
@@ -41,6 +42,13 @@ export class ConfirmarResumenUC {
     validarAbierta(ctx.reserva);
     await validarHold(ctx.reserva, this.stateMachine, this.config, this.reloj);
     validarVersion(ctx.reserva, body.version);
+
+    // Re-valida el grupo: un pasajero agregado tras completar "Tu grupo"
+    // queda como borrador y no puede llegar a la confirmación.
+    const incompletos = validarPasajerosCompletos(ctx);
+    if (incompletos.length > 0) {
+      throw new DomainError(422, 'VALIDACION', 'Revisa los datos marcados antes de continuar.', incompletos.map((d) => ({ campo: d.campo, pasajero_ref: d.pasajero_ref, codigo: 'VALIDACION', mensaje: d.mensaje })));
+    }
 
     if (!body.acepta_politica) {
       throw errorValidacion([{ campo: 'acepta_politica', mensaje: 'Marca la casilla para continuar.' }], 'Necesitamos que aceptes la política de cancelación.');
