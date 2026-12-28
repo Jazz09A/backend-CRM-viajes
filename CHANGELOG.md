@@ -4,6 +4,22 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.6.1](https://github.com/Jazz09A/backend-CRM-viajes/compare/v1.6.0...v1.6.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* **docker:** cmd apunta al CLI movido a dist/scripts (CA-318) ([#133](https://github.com/Jazz09A/backend-CRM-viajes/issues/133)) ([1841343](https://github.com/Jazz09A/backend-CRM-viajes/commit/184134332c409144913ca9b06a762057b842a2eb))
+* **reservas:** re-validar datos completos de pasajeros en todas las compuertas ([191264c](https://github.com/Jazz09A/backend-CRM-viajes/commit/191264c65b42182521f77a9f3b4afd3f96706adf))
+* **reservas:** re-validar datos completos de pasajeros en todas las compuertas ([0c483b6](https://github.com/Jazz09A/backend-CRM-viajes/commit/0c483b67aab186f57c10e6f042290653997d2883))
+* **vouchers:** lanzar Chromium en single-process + marcador de arranque ([#117](https://github.com/Jazz09A/backend-CRM-viajes/issues/117)) ([255a788](https://github.com/Jazz09A/backend-CRM-viajes/commit/255a78858bbabe4cb9928d43f92d90b048cb1a37))
+* **vouchers:** revertir single-process y acotar generarPdf a 30 s ([#118](https://github.com/Jazz09A/backend-CRM-viajes/issues/118)) ([9230342](https://github.com/Jazz09A/backend-CRM-viajes/commit/923034206f3ab12abee7d5fb65ecb182e380d5c6))
+
+
+### Performance Improvements
+
+* **vouchers:** reutilizar Chromium como singleton en generación de PDF ([#115](https://github.com/Jazz09A/backend-CRM-viajes/issues/115)) ([474d80f](https://github.com/Jazz09A/backend-CRM-viajes/commit/474d80f38448d35ba09ce90b41b0abb8a1a81fc0))
+
 ## [1.6.0](https://github.com/Jazz09A/backend-CRM-viajes/compare/v1.5.0...v1.6.0) (2026-12-14)
 
 
