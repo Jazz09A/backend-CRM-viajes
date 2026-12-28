@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import type { EnlaceReserva, Firma, PlantillaTerminosVersion, Reserva } from '../../../database/entities';
+import type { EnlaceReserva, Firma, Pasajero, PlantillaTerminosVersion, Reserva } from '../../../database/entities';
+import { cifrarTexto } from '../../../common/datos-sensibles';
 import { DomainError } from '../../../common/errors';
 import { RelojFijo } from '../../../common/reloj';
 import { FirmarUC } from './firmar';
@@ -25,7 +26,21 @@ const reservaDe = (parcial: Partial<Reserva> = {}): Reserva =>
 
 const enlaceDe = (): EnlaceReserva => ({ id: 'enl-1', reserva_id: 'res-1', estado: 'usado' }) as EnlaceReserva;
 
-const ctxDe = (reserva: Reserva): ContextoFlujo =>
+const pasajero = (parcial: Partial<Pasajero> = {}): Pasajero =>
+  ({
+    id: `p-${Math.random().toString(36).slice(2, 8)}`,
+    reserva_id: 'res-1',
+    nombre: 'Ana Pérez',
+    tipo_doc: 'V',
+    categoria: 'adulto',
+    documento_enc: cifrarTexto('12345678'),
+    fecha_nacimiento_enc: cifrarTexto('1990-01-01'),
+    documento_imagen_id: 'arc-doc',
+    respuestas: {},
+    ...parcial,
+  }) as Pasajero;
+
+const ctxDe = (reserva: Reserva, parcial: Partial<ContextoFlujo> = {}): ContextoFlujo =>
   ({
     enlace: enlaceDe(),
     reserva,
@@ -45,6 +60,7 @@ const ctxDe = (reserva: Reserva): ContextoFlujo =>
     config: new Map<string, unknown>(),
     politica: null,
     tasa: null,
+    ...parcial,
   }) as unknown as ContextoFlujo;
 
 const versionDe = (): PlantillaTerminosVersion =>
@@ -60,9 +76,9 @@ const bodyOk = (extra: Record<string, unknown> = {}): Record<string, unknown> =>
   ...extra,
 });
 
-const armar = (reserva: Reserva) => {
+const armar = (reserva: Reserva, ctx?: ContextoFlujo) => {
   const ctxGw = new ContextoFake();
-  ctxGw.ctx = ctxDe(reserva);
+  ctxGw.ctx = ctx ?? ctxDe(reserva);
   const repo = new RepoFake();
   repo.reservas.set(reserva.id, reserva);
   repo.terminosVersions.push(versionDe());
@@ -137,6 +153,27 @@ describe('FirmarUC', () => {
     const res = await uc.ejecutar('tok', bodyOk(), undefined, undefined, 'k-9');
 
     assert.equal(res.version, 42);
+    assert.equal(sm.transiciones.length, 0);
+  });
+
+  it('pasajero editado en pendiente_firma sin datos → VALIDACION sin firmar', async () => {
+    const reserva = reservaDe({ estado: 'pendiente_firma' });
+    const ctx = ctxDe(reserva, {
+      pasajeros: [
+        pasajero({ es_titular: true, ref_cliente: 'ref-a' }),
+        pasajero({ ref_cliente: 'ref-nuevo', nombre: '', documento_imagen_id: null }),
+      ],
+    });
+    const { repo, sm, uc } = armar(reserva, ctx);
+
+    await assert.rejects(
+      uc.ejecutar('tok', bodyOk()),
+      (e) =>
+        e instanceof DomainError &&
+        e.codigo === 'VALIDACION' &&
+        (e.detalles ?? []).every((d) => d.pasajero_ref === 'ref-nuevo'),
+    );
+    assert.equal(repo.firmas.length, 0);
     assert.equal(sm.transiciones.length, 0);
   });
 

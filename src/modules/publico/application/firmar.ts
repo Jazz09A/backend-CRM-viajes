@@ -5,7 +5,7 @@ import type { ReservaStateMachine } from '../../reservas/reserva-state-machine';
 import type { ConfiguracionGateway, ReservaRepository } from '../../reservas/application/ports';
 import type { ArchivoGateway, VoucherGateway } from './ports';
 import type { ContextoGateway, IdempotenciaGateway } from './contexto';
-import { validarAbierta, validarHold } from './contexto-helpers';
+import { validarAbierta, validarHold, validarPasajerosCompletos } from './contexto-helpers';
 import { errorValidacion } from '../../reservas/domain/validadores';
 import { firmaPublica } from '../../serializacion/serializers';
 
@@ -38,6 +38,13 @@ export class FirmarUC {
     const ctx = await this.ctxGw.cargar(reserva.id);
     validarAbierta(ctx.reserva);
     await validarHold(ctx.reserva, this.stateMachine, this.config, this.reloj);
+
+    // Re-valida el grupo: en pendiente_firma aún se pueden editar pasajeros
+    // y ninguno puede firmarse con datos incompletos.
+    const incompletos = validarPasajerosCompletos(ctx);
+    if (incompletos.length > 0) {
+      throw new DomainError(422, 'VALIDACION', 'Revisa los datos marcados antes de continuar.', incompletos.map((d) => ({ campo: d.campo, pasajero_ref: d.pasajero_ref, codigo: 'VALIDACION', mensaje: d.mensaje })));
+    }
 
     // Los términos se aceptan una sola vez y la aceptación queda registrada en
     // la reserva (`terminos_version_id`, ver `completarPaso('terminos')`).
